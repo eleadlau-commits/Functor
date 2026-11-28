@@ -41,6 +41,7 @@ Things to know:
 
 - The PDF starts a new page. In the `compact` style, the new page is a new page, not the next column.
 - The HTML preview shows a dashed line where the page starts. When you print the HTML page, the browser starts a new page there.
+- To see the real pages in the editor, click **Pages**. See [Editor and preview](help/editor.html).
 - A heading at the start of the text, after the title only, does not start a new page. To put the title on its own page, write `===` after the front matter.
 - Two breaks in a row give one break. A break at the end of the file does nothing.
 - `===` cannot go in a `:::` block.

@@ -44,6 +44,16 @@ try {
   if (svgs < 20) fail(`only ${svgs} math SVGs in the preview`);
   if (shots) await page.screenshot({ path: `${shots}/site.png` });
 
+  await page.click('#paged');
+  await page.waitForSelector('#pages .fn-sheet svg', { timeout: 10000 });
+  const sheets = await page.locator('#pages .fn-sheet').count();
+  const previewHidden = await page.locator('#preview').isHidden();
+  if (sheets < 1 || !previewHidden) fail(`page view: ${sheets} pages, preview hidden ${previewHidden}`);
+  console.log('page view:', sheets, 'pages');
+  if (shots) await page.screenshot({ path: `${shots}/site-pages.png` });
+  await page.click('#paged');
+  if (await page.locator('#pages').isVisible()) fail('page view did not turn off');
+
   const spot = (sel, word) => page.evaluate(([sel, word]) => {
     const el = document.querySelector(sel);
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);

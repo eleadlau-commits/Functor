@@ -33,6 +33,25 @@ When you scroll the preview, a bar at its top shows the section that you read. I
 
 Click a part of the bar to go to the start of that section. The bar is hidden above the first heading. HTML pages that `functor compile` writes have the same bar. Print and the PDF do not show it.
 
+# See the pages
+
+Click **Pages** to show the preview as pages, like the PDF. Click it again to go back to one long page.
+
+| | One long page | **Pages** |
+|:--|:--|:--|
+| Line breaks | fit the width of the preview | the same as the PDF |
+| Page breaks | a dashed line | a new page |
+| Margin notes, equation numbers | at the side | at the same place as in the PDF |
+| Double-click and **Locate** | yes | no |
+| Speed | each change shows at once | the pages update about a quarter second after you stop typing |
+
+```text
+ source ──► page layout ──┬──► PDF file      (PDF button)
+                          └──► SVG pages     (Pages view)
+```
+
+The pages and the PDF come from the same page layout, so they are the same. The pages stay white in **Dark** mode, like paper. **Print** prints the pages. The editor keeps your choice for the next time.
+
 # Spelling
 
 The editor checks the spelling of prose. A wavy line marks a word that is not in the dictionary. Math, code, labels, references, declarations and URLs are not checked.
@@ -56,4 +75,4 @@ Each block in the HTML output tells which source lines it comes from.
 
 The editor finds the block, and then finds the same word in the lines of that block. Math is found by its source text. So a jump is exact to the word, but a word that the line breaker splits with a hyphen goes to the start of its block.
 
-The PDF has no jumps. Use the preview to find a place, then export the PDF.
+The PDF and the **Pages** view have no jumps. Use the long page to find a place, then go back to **Pages** or export the PDF.

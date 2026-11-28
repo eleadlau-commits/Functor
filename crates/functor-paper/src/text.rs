@@ -122,6 +122,42 @@ pub fn glyph_advance(font: usize, gid: u16) -> f64 {
     face.glyph_hor_advance(rustybuzz::ttf_parser::GlyphId(gid)).unwrap_or(0) as f64 / face.units_per_em() as f64
 }
 
+struct PathOut(String);
+
+impl rustybuzz::ttf_parser::OutlineBuilder for PathOut {
+    fn move_to(&mut self, x: f32, y: f32) {
+        self.0.push_str(&format!("M{} {}", n(x), n(y)));
+    }
+    fn line_to(&mut self, x: f32, y: f32) {
+        self.0.push_str(&format!("L{} {}", n(x), n(y)));
+    }
+    fn quad_to(&mut self, x1: f32, y1: f32, x: f32, y: f32) {
+        self.0.push_str(&format!("Q{} {} {} {}", n(x1), n(y1), n(x), n(y)));
+    }
+    fn curve_to(&mut self, x1: f32, y1: f32, x2: f32, y2: f32, x: f32, y: f32) {
+        self.0.push_str(&format!("C{} {} {} {} {} {}", n(x1), n(y1), n(x2), n(y2), n(x), n(y)));
+    }
+    fn close(&mut self) {
+        self.0.push('Z');
+    }
+}
+
+fn n(v: f32) -> String {
+    let r = (v * 10.0).round() / 10.0;
+    if r == r.trunc() {
+        format!("{}", r as i64)
+    } else {
+        format!("{r}")
+    }
+}
+
+pub fn glyph_outline(font: usize, gid: u16) -> (String, f64) {
+    let face = &faces()[font];
+    let mut out = PathOut(String::new());
+    face.outline_glyph(rustybuzz::ttf_parser::GlyphId(gid), &mut out);
+    (out.0, face.units_per_em() as f64)
+}
+
 pub fn glyph_count(font: usize) -> u16 {
     faces()[font].number_of_glyphs()
 }
