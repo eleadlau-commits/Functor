@@ -207,7 +207,7 @@ window.functorHere = function functorHere(root) {
   function update() {
     frame = 0;
     const doc = root.matches && root.matches('.fn-doc') ? root : root.querySelector('.fn-doc');
-    const heads = doc ? [...doc.querySelectorAll('h2, h3, h4, h5, h6')].filter((h) => !h.closest('.fn-pop, .fn-side')) : [];
+    const heads = doc && doc.getClientRects().length ? [...doc.querySelectorAll('h2, h3, h4, h5, h6')].filter((h) => !h.closest('.fn-pop, .fn-side')) : [];
     const box = scroller();
     const view = box ? box.getBoundingClientRect() : { top: 0, left: 0, right: window.innerWidth };
     const top = Math.max(view.top, 0);
@@ -242,6 +242,6 @@ window.functorHere = function functorHere(root) {
   new MutationObserver((records) => {
     if (records.some((m) => !bar.contains(m.target) && m.target !== document.body)) later();
     else if (records.some((m) => m.target === document.body && [...m.addedNodes, ...m.removedNodes].some((n) => n !== bar && !(n.classList && (n.classList.contains('fn-pop') || n.classList.contains('fn-back')))))) later();
-  }).observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  }).observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
   later();
 };

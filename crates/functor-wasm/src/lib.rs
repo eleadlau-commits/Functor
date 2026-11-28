@@ -65,6 +65,12 @@ pub unsafe extern "C" fn compile_pdf(ptr: *const u8, len: usize) -> usize {
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn compile_pages(ptr: *const u8, len: usize) -> usize {
+    let src = input(ptr, len);
+    set_result(functor_paper::compile_pages(&src))
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn glyph(ptr: *const u8, len: usize) -> usize {
     let recipe = input(ptr, len);
     set_result(functor_paper::glyph_svg(&recipe).unwrap_or_default())

@@ -152,6 +152,7 @@ fn content(draws: &[Draw]) -> Vec<u8> {
     let mut c = Content::new();
     for d in draws {
         match d {
+            Draw::Block { .. } | Draw::EndBlock => {}
             Draw::Rect { x, y, w, h, color } => {
                 c.set_fill_rgb(color[0], color[1], color[2]);
                 c.rect(*x as f32, *y as f32, *w as f32, *h as f32);
@@ -194,7 +195,7 @@ fn content(draws: &[Draw]) -> Vec<u8> {
                 pos.finish();
                 c.end_text();
             }
-            Draw::Math { x, y, size, lbox, color } => {
+            Draw::Math { x, y, size, lbox, color, .. } => {
                 let k = *size / 1000.0;
                 let base = Affine([k, 0.0, 0.0, k, *x, *y]);
                 c.set_fill_rgb(color[0], color[1], color[2]);

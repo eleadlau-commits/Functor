@@ -9,6 +9,7 @@ pub mod page;
 pub mod pdf;
 pub mod reference;
 pub mod render;
+pub mod svg;
 pub mod text;
 
 use diag::{Diagnostic, Diagnostics, Severity};
@@ -102,6 +103,14 @@ pub fn compile_pdf(src: &str) -> PdfOutput {
     let (layout, _) = traced(&d.env, &mut diags, |diags| page::layout(&d, diags));
     let pages = layout.pages.len();
     PdfOutput { pdf: pdf::write(&layout), diagnostics: diags.finish(), pages }
+}
+
+pub fn compile_pages(src: &str) -> String {
+    let mut diags = Diagnostics::default();
+    let d = doc::parse(src, &mut diags);
+    let (layout, _) = traced(&d.env, &mut diags, |diags| page::layout(&d, diags));
+    let pages = json::array(svg::pages(&layout).iter().map(|p| json::string(p)));
+    json::Obj::new().num("width", layout.width).num("height", layout.height).raw("pages", pages).raw("diagnostics", diags_json(&diags.finish())).end()
 }
 
 pub fn glyph_svg(recipe: &str) -> Option<String> {
@@ -243,6 +252,20 @@ mod tests {
         let bad = compile("---\nfunctor: 1\n---\n\nset document(style: quite, accent: blue)\n");
         assert_eq!(bad.errors(), 2, "{:?}", bad.diagnostics);
         assert!(bad.diagnostics.iter().any(|d| d.hint.as_deref() == Some("Did you mean `quiet`?")));
+    }
+
+    #[test]
+    fn svg_pages_match_pdf() {
+        let src = "---\nfunctor: 1\ntitle: T\n---\n\nset heading(new_page: 1)\n\n# One\n\nText $sum_(n=1)^infty a_n$ and $sqrt(x)$.\n\n# Two\n\nMore.\n\n===\n\nLast.\n";
+        let out = compile_pages(src);
+        let pdf = compile_pdf(src);
+        assert_eq!(out.matches("<svg class=\\\"fn-page\\\"").count(), pdf.pages);
+        assert!(out.contains("data-fn-line=\\\"10\\\" data-fn-end-line=\\\"10\\\""));
+        assert!(out.contains("aria-label=\\\"sqrt(x)\\\""));
+        assert!(out.contains(">More.</text>"));
+        assert_eq!(pdf.pages, 3);
+        assert!(out.contains("\"diagnostics\":[]"));
+        assert!(out.contains("xlink:href=\\\"#fp2-"));
     }
 
     #[test]

@@ -133,6 +133,11 @@ fn compile_parts(app: AppHandle, src: String, width: Option<f64>, reset: bool) -
 }
 
 #[tauri::command]
+fn compile_pages(app: AppHandle, src: String) -> String {
+    with_glyph_cache(&app, || functor_paper::compile_pages(&src))
+}
+
+#[tauri::command]
 fn glyph(app: AppHandle, recipe: String) -> String {
     with_glyph_cache(&app, || functor_paper::glyph_svg(&recipe)).unwrap_or_default()
 }
@@ -262,6 +267,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             compile,
             compile_parts,
+            compile_pages,
             glyph,
             symbols,
             initial_file,

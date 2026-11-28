@@ -44,6 +44,16 @@ try {
   if (svgs < 20) fail(`only ${svgs} math SVGs in the preview`);
   if (shots) await page.screenshot({ path: `${shots}/site.png` });
 
+  await page.click('#paged');
+  await page.waitForSelector('#pages .fn-sheet svg', { timeout: 10000 });
+  const sheets = await page.locator('#pages .fn-sheet').count();
+  const previewHidden = await page.locator('#preview').isHidden();
+  if (sheets < 1 || !previewHidden) fail(`page view: ${sheets} pages, preview hidden ${previewHidden}`);
+  console.log('page view:', sheets, 'pages');
+  if (shots) await page.screenshot({ path: `${shots}/site-pages.png` });
+  await page.click('#paged');
+  if (await page.locator('#pages').isVisible()) fail('page view did not turn off');
+
   const spot = (sel, word) => page.evaluate(([sel, word]) => {
     const el = document.querySelector(sel);
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
@@ -96,6 +106,37 @@ try {
   if (hl.word !== 'related') fail('Alt+Enter did not mark the word in the preview');
   if (!hl.here || !hl.here.includes('An estimate')) fail('the preview does not mark the block at the cursor');
   if (shots) await page.screenshot({ path: `${shots}/site-locate.png` });
+
+  await page.click('#paged');
+  await page.waitForSelector('#pages .fn-sheet svg.fn-page');
+  at = await spot('#pages', 'related');
+  if (!at) fail('no word "related" in the pages');
+  else {
+    await page.mouse.dblclick(at.x, at.y);
+    await page.waitForTimeout(100);
+    const got = await lineOf();
+    console.log('page to source:', got.text, '|', got.line.slice(0, 40));
+    if (got.text !== 'related' || !got.line.includes('A related value')) fail('double-click in the pages did not select the word in the source');
+  }
+  const pageMath = page.locator('#pages svg.fn-math[aria-label="x in.not A"]').first();
+  await pageMath.scrollIntoViewIfNeeded();
+  const pm = await pageMath.boundingBox();
+  if (pm) {
+    await page.mouse.dblclick(pm.x + pm.width / 2, pm.y + pm.height / 2);
+    await page.waitForTimeout(100);
+    const got = await lineOf();
+    console.log('page math to source:', got.text);
+    if (got.text !== 'x in.not A') fail('double-click on math in the pages did not select its source');
+  } else fail('no math x in.not A in the pages');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Alt+Enter');
+  await page.waitForTimeout(100);
+  const glows = await page.locator('#pages .fn-glow').count();
+  const here = await page.locator('#pages g.fn-sync-here').count();
+  console.log('page locate:', glows, 'glow,', here, 'marked block');
+  if (!glows || !here) fail('Alt+Enter did not show the place in the pages');
+  if (shots) await page.screenshot({ path: `${shots}/site-pages-locate.png` });
+  await page.click('#paged');
 
   await page.click('.cm-content');
   await page.keyboard.press('Control+End');

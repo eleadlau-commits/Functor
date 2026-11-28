@@ -88,12 +88,18 @@ pub fn covered(s: &str, style: Style) -> bool {
 
 pub enum PItem {
     Text { x: f64, s: String, style: Style, scale: f64, link: bool },
-    Math { x: f64, lbox: Rc<LBox>, link: bool },
+    Math { x: f64, lbox: Rc<LBox>, link: bool, label: Option<Rc<str>> },
     Mark { x: f64, s: String },
 }
 
 pub struct PLine {
     pub items: Vec<PItem>,
+}
+
+fn math_label(html: &str) -> Option<Rc<str>> {
+    let k = html.find(" aria-label=\"")? + 13;
+    let end = html[k..].find('"')?;
+    Some(html[k..k + end].into())
 }
 
 pub fn shape(s: &str, style: Style) -> Vec<(u16, f64, f64)> {
@@ -120,6 +126,42 @@ pub fn font_index(style: Style) -> usize {
 pub fn glyph_advance(font: usize, gid: u16) -> f64 {
     let face = &faces()[font];
     face.glyph_hor_advance(rustybuzz::ttf_parser::GlyphId(gid)).unwrap_or(0) as f64 / face.units_per_em() as f64
+}
+
+struct PathOut(String);
+
+impl rustybuzz::ttf_parser::OutlineBuilder for PathOut {
+    fn move_to(&mut self, x: f32, y: f32) {
+        self.0.push_str(&format!("M{} {}", n(x), n(y)));
+    }
+    fn line_to(&mut self, x: f32, y: f32) {
+        self.0.push_str(&format!("L{} {}", n(x), n(y)));
+    }
+    fn quad_to(&mut self, x1: f32, y1: f32, x: f32, y: f32) {
+        self.0.push_str(&format!("Q{} {} {} {}", n(x1), n(y1), n(x), n(y)));
+    }
+    fn curve_to(&mut self, x1: f32, y1: f32, x2: f32, y2: f32, x: f32, y: f32) {
+        self.0.push_str(&format!("C{} {} {} {} {} {}", n(x1), n(y1), n(x2), n(y2), n(x), n(y)));
+    }
+    fn close(&mut self) {
+        self.0.push('Z');
+    }
+}
+
+fn n(v: f32) -> String {
+    let r = (v * 10.0).round() / 10.0;
+    if r == r.trunc() {
+        format!("{}", r as i64)
+    } else {
+        format!("{r}")
+    }
+}
+
+pub fn glyph_outline(font: usize, gid: u16) -> (String, f64) {
+    let face = &faces()[font];
+    let mut out = PathOut(String::new());
+    face.outline_glyph(rustybuzz::ttf_parser::GlyphId(gid), &mut out);
+    (out.0, face.units_per_em() as f64)
 }
 
 pub fn glyph_count(font: usize) -> u16 {
@@ -431,8 +473,8 @@ impl Builder {
                                 placed.push(PItem::Text { x, s: t.clone(), style: *style, scale, link });
                                 x += w * scale;
                             }
-                            Content::Math(_, lb) => {
-                                placed.push(PItem::Math { x, lbox: lb.clone(), link });
+                            Content::Math(h, lb) => {
+                                placed.push(PItem::Math { x, lbox: lb.clone(), link, label: math_label(h) });
                                 x += w;
                             }
                             Content::Mark(t) => {
@@ -469,7 +511,7 @@ impl Builder {
                     let link = wraps.iter().any(|w| w.open.starts_with("<a"));
                     match content {
                         Content::Text(t) => placed.push(PItem::Text { x, s: t.clone(), style: *style, scale: 1.0, link }),
-                        Content::Math(_, lb) => placed.push(PItem::Math { x, lbox: lb.clone(), link }),
+                        Content::Math(h, lb) => placed.push(PItem::Math { x, lbox: lb.clone(), link, label: math_label(h) }),
                         Content::Mark(t) => placed.push(PItem::Mark { x, s: t.clone() }),
                         Content::Indent => {}
                     }

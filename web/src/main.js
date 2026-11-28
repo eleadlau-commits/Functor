@@ -11,6 +11,7 @@ import { patch } from './parts.js';
 import { spellCheck } from './spell/index.js';
 import { spellPanel } from './spell/panel.js';
 import { createSync } from './sync.js';
+import { createPages } from './pages.js';
 import sample from '../../examples/sample.fn?raw';
 import docCss from './doc.css?raw';
 import refsJs from './refs.js?raw';
@@ -27,6 +28,7 @@ import lmMono from './fonts/functor-lm-mono.woff2?url';
 const KEY_SRC = 'functor.source';
 const KEY_NAME = 'functor.name';
 const KEY_DARK = 'functor.dark';
+const KEY_PAGED = 'functor.paged';
 const KEY_TABS = 'functor.tabs';
 const EMPTY = '---\nfunctor: 1\n---\n\n';
 const BLANK = '---\nfunctor: 1\ntitle: Untitled\n---\n\n# Start\n\nWrite $x.hat$ here.\n';
@@ -51,6 +53,9 @@ let fn;
 let inspect = () => {};
 let dock = null;
 let sync = null;
+let flowSync = null;
+let pageSync = null;
+let pages = null;
 let last = null;
 let timer = 0;
 let view;
@@ -88,6 +93,7 @@ new ResizeObserver(() => {
 
 function render(src) {
   lastSrc = src;
+  pages?.update(src);
   wanted = src;
   if (!running) running = pump();
   return running;
@@ -582,7 +588,10 @@ async function main() {
   if (!tabs.length) tabs.push(fn.native ? makeTab({ name: 'untitled.fn', text: EMPTY }) : makeTab({ name: 'sample.fn', text: sample }));
   const first = tabs[Math.min(Math.max(session?.active ?? 0, 0), tabs.length - 1)];
   view = new EditorView({ parent: $('editor'), state: first.state });
-  sync = createSync(view, previewEl);
+  flowSync = createSync(view, previewEl);
+  pageSync = createSync(view, $('pages'));
+  sync = flowSync;
+  pages = createPages($('pages'), fn, () => pageSync.mark());
   $('locate').addEventListener('click', () => sync.toPreview());
   activate(first);
   if (fn.native) {
@@ -603,6 +612,17 @@ async function main() {
   };
   setDark(store.get(KEY_DARK) === '1');
   dark.addEventListener('click', () => setDark(!previewEl.classList.contains('fn-dark')));
+  const paged = $('paged');
+  const setPaged = (on) => {
+    previewEl.hidden = on;
+    rightEl.classList.toggle('paged', on);
+    paged.setAttribute('aria-pressed', String(on));
+    sync = on ? pageSync : flowSync;
+    store.set(KEY_PAGED, on ? '1' : '0');
+    pages.show(on);
+  };
+  paged.addEventListener('click', () => setPaged(paged.getAttribute('aria-pressed') !== 'true'));
+  setPaged(store.get(KEY_PAGED) === '1');
   setupDivider();
 }
 

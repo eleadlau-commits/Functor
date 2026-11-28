@@ -35,12 +35,16 @@ function startWorker(url) {
     if (done) done(out);
   };
   worker.postMessage({ type: 'init', url, cache: savedGlyphs() });
-  return (src, width, reset) =>
+  const ask = (msg) =>
     new Promise((resolve) => {
       const id = next++;
       waiting.set(id, resolve);
-      worker.postMessage({ type: 'compile', id, src, width, reset });
+      worker.postMessage({ ...msg, id });
     });
+  return {
+    compile: (src, width, reset) => ask({ type: 'compile', src, width, reset }),
+    pages: (src) => ask({ type: 'pages', src }),
+  };
 }
 
 export async function loadFunctor(url) {
@@ -58,12 +62,21 @@ export async function loadFunctor(url) {
     persist();
     return out;
   };
-  const run = startWorker(url) || here;
+  const worker = startWorker(url);
+  const run = worker ? worker.compile : here;
 
   return {
-    worker: run !== here,
+    worker: !!worker,
     compile(src, widthPt) {
       return compileParts(parts, run, src, widthPt);
+    },
+    async pages(src) {
+      if (worker) return worker.pages(src);
+      const t = performance.now();
+      const out = JSON.parse(call(w.compile_pages, src));
+      out.ms = performance.now() - t;
+      persist();
+      return out;
     },
     compileFull(src, widthPt) {
       const t = performance.now();
@@ -105,6 +118,12 @@ export async function loadNative() {
     setTitle: (title) => getCurrentWindow().setTitle(title),
     compile(src, widthPt) {
       return compileParts(parts, run, src, widthPt);
+    },
+    async pages(src) {
+      const t = performance.now();
+      const out = JSON.parse(await invoke('compile_pages', { src }));
+      out.ms = performance.now() - t;
+      return out;
     },
     async glyph(recipe) {
       if (!glyphCache.has(recipe)) glyphCache.set(recipe, await invoke('glyph', { recipe }));

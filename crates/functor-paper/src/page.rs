@@ -5,7 +5,7 @@ use crate::diag::Diagnostics;
 use crate::doc::Doc;
 use crate::linebreak::INF;
 use crate::math::{self, LBox};
-use crate::render::{capital, columns, has_notes, length_pt, math_pos, page_width_pt, Look, Notes, COLUMN_GAP_PT, NOTE_COLUMN_PT, PAR_INDENT, R};
+use crate::render::{self, capital, columns, has_notes, length_pt, math_pos, page_width_pt, Look, Notes, COLUMN_GAP_PT, NOTE_COLUMN_PT, PAR_INDENT, R};
 use crate::text::{self, Builder, PItem, PLine, Style, Wrap};
 
 pub const INK: [f32; 3] = [0.106, 0.106, 0.122];
@@ -28,7 +28,9 @@ const DEPLORABLE: f64 = 100000.0;
 #[derive(Clone)]
 pub enum Draw {
     Text { x: f64, y: f64, s: String, style: Style, size: f64, scale: f64, color: [f32; 3] },
-    Math { x: f64, y: f64, size: f64, lbox: Rc<LBox>, color: [f32; 3] },
+    Math { x: f64, y: f64, size: f64, lbox: Rc<LBox>, color: [f32; 3], label: Option<Rc<str>> },
+    Block { from: usize, to: usize, x: f64, y: f64, w: f64, h: f64 },
+    EndBlock,
     Rect { x: f64, y: f64, w: f64, h: f64, color: [f32; 3] },
     Qed { x: f64, y: f64, a: f64, color: [f32; 3] },
 }
@@ -37,7 +39,9 @@ impl Draw {
     fn shifted(&self, dx: f64, dy: f64) -> Draw {
         match self.clone() {
             Draw::Text { x, y, s, style, size, scale, color } => Draw::Text { x: x + dx, y: y + dy, s, style, size, scale, color },
-            Draw::Math { x, y, size, lbox, color } => Draw::Math { x: x + dx, y: y + dy, size, lbox, color },
+            Draw::Math { x, y, size, lbox, color, label } => Draw::Math { x: x + dx, y: y + dy, size, lbox, color, label },
+            Draw::Block { from, to, x, y, w, h } => Draw::Block { from, to, x: x + dx, y: y + dy, w, h },
+            Draw::EndBlock => Draw::EndBlock,
             Draw::Rect { x, y, w, h, color } => Draw::Rect { x: x + dx, y: y + dy, w, h, color },
             Draw::Qed { x, y, a, color } => Draw::Qed { x: x + dx, y: y + dy, a, color },
         }
@@ -57,7 +61,7 @@ pub struct Layout {
 }
 
 enum V {
-    Box { h: f64, d: f64, draws: Vec<Draw>, side: Vec<Side> },
+    Box { h: f64, d: f64, draws: Vec<Draw>, side: Vec<Side>, src: Option<(usize, usize)> },
     Glue { w: f64, stretch: f64, shrink: f64 },
     Penalty(f64),
     NewPage,
@@ -254,6 +258,7 @@ pub fn page_height_pt(page: &str) -> f64 {
 
 struct P<'a> {
     r: R<'a>,
+    src: Option<(usize, usize)>,
     v: Vec<V>,
     size: f64,
     measure: f64,
@@ -296,7 +301,7 @@ pub fn layout(doc: &Doc, diags: &mut Diagnostics) -> Layout {
         top_line: None,
     };
     let c = palette(look, s.accent.as_deref());
-    let mut p = P { r, v: Vec::new(), size, measure, indent: 0.0, base: Style::default(), side: Vec::new(), lead: None, tight: false, look, c, head: Vec::new() };
+    let mut p = P { r, src: None, v: Vec::new(), size, measure, indent: 0.0, base: Style::default(), side: Vec::new(), lead: None, tight: false, look, c, head: Vec::new() };
     if cols == 2 {
         p.measure = full;
         p.title(doc);
@@ -305,9 +310,11 @@ pub fn layout(doc: &Doc, diags: &mut Diagnostics) -> Layout {
     } else {
         p.title(doc);
     }
-    for b in &doc.blocks {
+    for (i, b) in doc.blocks.iter().enumerate() {
+        p.src = doc.spans.get(i).copied();
         p.block(b);
     }
+    p.src = None;
     let goal = height - 2.0 * margin;
     let x0 = margin + if look.notes() == Notes::Left { col } else { 0.0 };
     let pages = p.paginate(&Geo { goal, margin, x0, width, height, cols, col_w: measure });
@@ -339,7 +346,7 @@ impl P<'_> {
             let w = if gap < 0.0 { 0.1 * self.size } else { gap };
             self.v.push(V::Glue { w, stretch: 0.0, shrink: 0.0 });
         }
-        self.v.push(V::Box { h, d, draws, side });
+        self.v.push(V::Box { h, d, draws, side, src: self.src });
     }
 
     fn line_box(&self, line: &PLine, size: f64, x0: f64, color: [f32; 3]) -> (f64, f64, Vec<Draw>) {
@@ -371,10 +378,10 @@ impl P<'_> {
                         color: if self.look != Look::Classic { self.c.label } else { color },
                     });
                 }
-                PItem::Math { x, lbox, link } => {
+                PItem::Math { x, lbox, link, label } => {
                     h = h.max(lbox.h * size / 1000.0);
                     d = d.max(lbox.d * size / 1000.0);
-                    draws.push(Draw::Math { x: x0 + x * size, y: 0.0, size, lbox: lbox.clone(), color: if *link { self.c.accent } else { color } });
+                    draws.push(Draw::Math { x: x0 + x * size, y: 0.0, size, lbox: lbox.clone(), color: if *link { self.c.accent } else { color }, label: label.clone() });
                 }
             }
         }
@@ -604,7 +611,7 @@ impl P<'_> {
         if let Some((h, color)) = rule {
             self.glue(0.9 * s, 0.0, 0.0);
             let draws = vec![Draw::Rect { x: 0.0, y: 0.0, w: self.measure, h, color }];
-            self.v.push(V::Box { h, d: 0.0, draws, side: Vec::new() });
+            self.v.push(V::Box { h, d: 0.0, draws, side: Vec::new(), src: self.src });
         }
         self.glue(1.2 * s, 0.4 * s, 0.2 * s);
     }
@@ -665,7 +672,7 @@ impl P<'_> {
                 } else {
                     if self.look == Look::Lecture && *level == 1 {
                         let draws = vec![Draw::Rect { x: 0.0, y: 0.0, w: self.measure, h: 0.5, color: self.c.rule }];
-                        self.v.push(V::Box { h: 0.5, d: 0.0, draws, side: Vec::new() });
+                        self.v.push(V::Box { h: 0.5, d: 0.0, draws, side: Vec::new(), src: self.src });
                         self.penalty(INF);
                         self.glue(0.55 * hs, 0.0, 0.0);
                     }
@@ -737,7 +744,7 @@ impl P<'_> {
             Block::Rule => {
                 self.glue(0.8 * s, 0.2 * s, 0.2 * s);
                 let draws = vec![Draw::Rect { x: 0.0, y: 0.0, w: self.measure, h: 0.5, color: self.c.rule }];
-                self.v.push(V::Box { h: 0.5, d: 0.0, draws, side: Vec::new() });
+                self.v.push(V::Box { h: 0.5, d: 0.0, draws, side: Vec::new(), src: self.src });
                 self.glue(0.8 * s, 0.2 * s, 0.2 * s);
             }
         }
@@ -755,7 +762,8 @@ impl P<'_> {
         let h = (b.h * s / 1000.0).max(ASCENT * s);
         let d = (b.d * s / 1000.0).max(DESCENT * s);
         let x = self.indent + (self.measure - self.indent - w) / 2.0;
-        let mut draws = vec![Draw::Math { x, y: 0.0, size: s, lbox: Rc::new(b), color: self.c.ink }];
+        let label = render::escape(&src.split_whitespace().collect::<Vec<_>>().join(" ")).replace('"', "&quot;");
+        let mut draws = vec![Draw::Math { x, y: 0.0, size: s, lbox: Rc::new(b), color: self.c.ink, label: Some(label.into()) }];
         if let Some(n) = number {
             let label = format!("({n})");
             let up = Style::default();
@@ -764,7 +772,7 @@ impl P<'_> {
             draws.push(Draw::Text { x: self.measure - lw, y: 0.0, s: label, style: up, size: s, scale: 1.0, color });
         }
         self.glue(0.9 * s, 0.3 * s, 0.5 * s);
-        self.v.push(V::Box { h, d, draws, side: Vec::new() });
+        self.v.push(V::Box { h, d, draws, side: Vec::new(), src: self.src });
         self.glue(0.9 * s, 0.3 * s, 0.5 * s);
     }
 
@@ -789,7 +797,7 @@ impl P<'_> {
             if i > 0 {
                 self.penalty(0.0);
             }
-            self.v.push(V::Box { h, d, draws, side: Vec::new() });
+            self.v.push(V::Box { h, d, draws, side: Vec::new(), src: self.src });
         }
         self.par_skip();
     }
@@ -851,7 +859,7 @@ impl P<'_> {
             if i > 0 {
                 self.penalty(if i == 1 { INF } else { 0.0 });
             }
-            self.v.push(V::Box { h: row_h, d: row_d, draws, side: Vec::new() });
+            self.v.push(V::Box { h: row_h, d: row_d, draws, side: Vec::new(), src: self.src });
         }
         let ink = self.c.ink;
         if let Some(V::Box { draws, d, .. }) = self.v.last_mut() {
@@ -1160,12 +1168,22 @@ impl P<'_> {
             for o in open.iter_mut() {
                 o.top = None;
             }
+            let mut blk: Option<((usize, usize), usize, f64)> = None;
             for item in &v[start..end] {
                 match item {
-                    V::Box { h, d, draws: ds, side } => {
+                    V::Box { h, d, draws: ds, side, src } => {
                         for o in open.iter_mut() {
                             if o.top.is_none() {
                                 o.top = Some(y);
+                            }
+                        }
+                        if blk.map(|b| b.0) != *src {
+                            if blk.take().is_some() {
+                                draws.push(Draw::EndBlock);
+                            }
+                            if let Some((from, to)) = *src {
+                                blk = Some(((from, to), draws.len(), y));
+                                draws.push(Draw::Block { from, to, x: 0.0, y, w: g.col_w, h: 0.0 });
                             }
                         }
                         y -= h;
@@ -1176,6 +1194,12 @@ impl P<'_> {
                             pieces.push(Piece { want: y + sd.asc(), side: sd.clone() });
                         }
                         y -= d;
+                        if let Some((_, idx, top)) = blk {
+                            if let Draw::Block { y: by, h: bh, .. } = &mut draws[idx] {
+                                *by = y;
+                                *bh = top - y;
+                            }
+                        }
                         for o in open.iter_mut() {
                             o.bottom = y;
                         }
@@ -1188,6 +1212,9 @@ impl P<'_> {
                     }
                     other => track(other, &mut open, &mut draws, &mut behind),
                 }
+            }
+            if blk.is_some() {
+                draws.push(Draw::EndBlock);
             }
             for o in &open {
                 if let Some(t) = o.top {
