@@ -4,6 +4,7 @@ use crate::ast::{Align, Block, Env, Inline, Target};
 use crate::diag::{did_you_mean, Diagnostics};
 use crate::inline::{is_ident, parse_inline, take_label, Ctx, Span};
 use crate::math::{self, MathEnv};
+use crate::render::capital;
 
 pub const LANGUAGE_VERSION: u32 = 1;
 
@@ -13,7 +14,7 @@ pub const ENV_KINDS: &[&str] = &[
 
 pub const DOC_STYLES: &[&str] = &["quiet", "classic", "lecture", "compact", "board"];
 
-const NUMBERED: &[&str] = &["theorem", "lemma", "corollary", "proposition", "definition", "example", "remark"];
+pub const NUMBERED: &[&str] = &["theorem", "lemma", "corollary", "proposition", "definition", "example", "remark"];
 
 #[derive(Debug, Clone)]
 pub struct Settings {
@@ -25,11 +26,12 @@ pub struct Settings {
     pub new_page: usize,
     pub style: String,
     pub accent: Option<String>,
+    pub unnumbered: Vec<String>,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { page: "a4".into(), margin: "2.5cm".into(), text_size: "11pt".into(), font: None, numbering: true, new_page: 0, style: "quiet".into(), accent: None }
+        Settings { page: "a4".into(), margin: "2.5cm".into(), text_size: "11pt".into(), font: None, numbering: true, new_page: 0, style: "quiet".into(), accent: None, unnumbered: Vec::new() }
     }
 }
 
@@ -422,6 +424,15 @@ impl DocParser<'_> {
                     }
                 }
                 ("heading", "numbering") => self.settings.numbering = v != "none",
+                (kind, "numbering") if NUMBERED.contains(&kind) => match v.as_str() {
+                    "none" => {
+                        if !self.settings.unnumbered.iter().any(|k| k == kind) {
+                            self.settings.unnumbered.push(kind.to_string());
+                        }
+                    }
+                    "on" => self.settings.unnumbered.retain(|k| k != kind),
+                    _ => self.diags.error(n, arg_col, format!("`{v}` is not a value for `numbering`."), Some(format!("Use `none` or `on`. `set {kind}(numbering: none)` gives each `{kind}` no number."))),
+                },
                 ("heading", "new_page") => match v.parse::<usize>() {
                     Ok(level @ 1..=6) => self.settings.new_page = level,
                     _ if v == "none" => self.settings.new_page = 0,
@@ -712,7 +723,20 @@ impl DocParser<'_> {
             self.diags.error(n, col + 4, format!("Unknown block `{kind}`."), hint.or(Some(format!("Blocks: {}.", ENV_KINDS.join(", ")))));
             return (None, used);
         }
-        let number = if NUMBERED.contains(&kind.as_str()) {
+        let get = |k: &str| attrs.iter().find(|(a, _)| a == k).map(|(_, v)| v.clone());
+        let mut numbered = !self.settings.unnumbered.contains(&kind);
+        if let Some(v) = get("numbering") {
+            match v.as_str() {
+                "none" => numbered = false,
+                "on" => numbered = true,
+                _ => self.diags.error(n, col, format!("`{v}` is not a value for `numbering`."), Some("Use `numbering=none` or `numbering=on`.".into())),
+            }
+            if !NUMBERED.contains(&kind.as_str()) {
+                self.diags.warning(n, col, format!("A `{kind}` block cannot change its numbering."), Some(format!("Only {} take `numbering`.", NUMBERED.join(", "))));
+            }
+        }
+        let title = get("title");
+        let number = if NUMBERED.contains(&kind.as_str()) && numbered {
             self.counters.theorem += 1;
             Some(self.counters.theorem)
         } else if kind == "figure" {
@@ -722,10 +746,12 @@ impl DocParser<'_> {
             None
         };
         if let Some(num) = number {
-            self.add_label(&label, Target::Env { kind: kind.clone(), number: num }, n, col);
+            self.add_label(&label, Target::Env { kind: kind.clone(), number: num, title: title.clone() }, n, col);
         } else if label.is_some() {
-            self.diags.warning(n, col, format!("A `{kind}` block has no number, so a reference to it shows its name only."), None);
-            self.add_label(&label, Target::Env { kind: kind.clone(), number: 0 }, n, col);
+            if title.is_none() {
+                self.diags.warning(n, col, format!("This `{kind}` block has no number and no title, so a reference to it shows only \"{}\".", capital(&kind)), Some("Add `title=\"...\"`. Then a reference shows the title.".into()));
+            }
+            self.add_label(&label, Target::Env { kind: kind.clone(), number: 0, title: title.clone() }, n, col);
         }
         let mut caption = None;
         let mut body_lines: Vec<Line> = Vec::new();
@@ -741,16 +767,15 @@ impl DocParser<'_> {
         }
         let (body, spans) = self.blocks(&body_lines, depth + 1);
         let spans = spans.into_iter().map(|(a, b)| (a - n, b - n)).collect();
-        let get = |k: &str| attrs.iter().find(|(a, _)| a == k).map(|(_, v)| v.clone());
         for (k, _) in &attrs {
-            if !["title", "width"].contains(&k.as_str()) {
-                self.diags.warning(n, col, format!("Unknown option `{k}` on `{kind}`."), Some("Options: title, width.".into()));
+            if !["title", "width", "numbering"].contains(&k.as_str()) {
+                self.diags.warning(n, col, format!("Unknown option `{k}` on `{kind}`."), Some("Options: title, width, numbering.".into()));
             }
         }
         if kind == "figure" && caption.is_none() {
             self.diags.warning(n, col, "This figure has no caption.", Some("Add a line `Caption: ...` inside the figure.".into()));
         }
-        (Some(Block::Env(Env { kind, label, title: get("title"), width: get("width"), number, caption, body, spans })), used)
+        (Some(Block::Env(Env { kind, label, title, width: get("width"), number, caption, body, spans })), used)
     }
 
     fn list(&mut self, lines: &[Line]) -> (Block, usize) {

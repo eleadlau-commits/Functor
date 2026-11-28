@@ -466,6 +466,13 @@ pub const SET_OPTIONS: &[(&str, &[&str])] = &[
     ("document", &["style", "accent"]),
     ("lint", &["notation"]),
     ("heading", &["numbering", "new_page"]),
+    ("theorem", &["numbering"]),
+    ("lemma", &["numbering"]),
+    ("corollary", &["numbering"]),
+    ("proposition", &["numbering"]),
+    ("definition", &["numbering"]),
+    ("example", &["numbering"]),
+    ("remark", &["numbering"]),
     ("page", &["size", "margin"]),
     ("text", &["size", "font"]),
 ];

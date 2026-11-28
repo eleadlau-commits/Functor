@@ -31,6 +31,39 @@ If $F = nabla phi$, then the work around a loop is zero.
 
 The numbered kinds share one count: Theorem 1, Lemma 2, Definition 3.
 
+# Blocks without a number
+
+`set KIND(numbering: none)` removes the number from each block of that kind. The kind can be `theorem`, `lemma`, `corollary`, `proposition`, `definition`, `example` or `remark`. A block without a number does not use a number from the count.
+
+```fn
+set remark(numbering: none)
+set example(numbering: none)
+
+::: theorem
+Text.
+:::
+
+::: remark
+Text.
+:::
+
+::: lemma
+Text.
+:::
+```
+
+This gives "Theorem 1", "Remark" and "Lemma 2".
+
+The option `numbering` changes one block only. `numbering=none` removes its number. `numbering=on` gives a number to one block of a kind without numbers.
+
+```fn
+::: lemma {numbering=none}
+Text.
+:::
+```
+
+A reference to a block without a number shows its title. If the block has no title, the reference shows the kind, such as "Remark", and the compiler gives a warning.
+
 # Options
 
 | Option | Example | Result |
@@ -38,6 +71,7 @@ The numbered kinds share one count: Theorem 1, Lemma 2, Definition 3.
 | label | `{#thm:main}` | `@thm:main` shows "Theorem 1" |
 | `title` | `title="Closed work"` | a name after the number |
 | `width` | `width="60%"` | the width of a figure |
+| `numbering` | `numbering=none` | no number for this block; `on` gives one |
 
 # One example of each kind
 

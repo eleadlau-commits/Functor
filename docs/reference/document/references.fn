@@ -39,6 +39,8 @@ See @sec:fields, @eq:work and @thm:main.
 | `@eq:work` | (1) |
 | `@thm:main` | Theorem 2 |
 
+A reference to a block without a number, such as a remark after `set remark(numbering: none)`, shows the title of the block. Without a title, it shows the kind only.
+
 A reference to a label that does not exist is an error, with a "Did you mean" hint. To write a plain at sign, write `\@`.
 
 # Citations
