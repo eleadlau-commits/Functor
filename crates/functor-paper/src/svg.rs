@@ -12,7 +12,6 @@ use crate::text::{self, Style};
 enum Key {
     Static(usize),
     Shared(usize),
-    Text(usize, u16),
     Owned(String),
 }
 
@@ -52,10 +51,6 @@ impl Defs {
             self.keep.push(d.clone());
         }
         self.add(key, d)
-    }
-
-    fn of_text(&mut self, font: usize, gid: u16, d: &str) -> Id {
-        self.add(Key::Text(font, gid), d)
     }
 
     fn of_owned(&mut self, d: &str) -> Id {
@@ -152,6 +147,7 @@ struct Ghost {
     end: f64,
     size: f64,
     style: Style,
+    color: [f32; 3],
     s: String,
 }
 
@@ -159,11 +155,12 @@ fn flush(ghost: &mut Option<Ghost>, out: &mut String) {
     let Some(g) = ghost.take() else { return };
     let _ = write!(
         out,
-        "<text class=\"fn-ghost\" transform=\"matrix(1 0 0 -1 {} {})\" font-size=\"{}\" textLength=\"{}\" lengthAdjust=\"spacingAndGlyphs\" fill=\"transparent\"{}{}{}>{}</text>",
+        "<text class=\"fn-ghost\" transform=\"matrix(1 0 0 -1 {} {})\" font-size=\"{}\" textLength=\"{}\" lengthAdjust=\"spacingAndGlyphs\" fill=\"{}\"{}{}{}>{}</text>",
         num(g.x),
         num(g.y),
         num(g.size),
         num(g.end - g.x),
+        rgb(g.color),
         if g.style.mono { " font-family=\"Functor LM Mono, monospace\"" } else { " font-family=\"Functor LM, serif\"" },
         if g.style.italic { " font-style=\"italic\"" } else { "" },
         if g.style.bold { " font-weight=\"bold\"" } else { "" },
@@ -197,29 +194,16 @@ fn draw(d: &Draw, defs: &mut Defs, out: &mut String, ghost: &mut Option<Ghost>) 
             if glyphs.is_empty() {
                 return;
             }
-            let font = text::font_index(*style);
-            let _ = write!(out, "<g fill=\"{}\">", rgb(*color));
-            let mut pen = 0.0;
-            for (gid, adv, _) in glyphs {
-                let (path, upem) = text::glyph_outline(font, gid);
-                if !path.is_empty() {
-                    let id = defs.of_text(font, gid, &path);
-                    let k = size / upem;
-                    let tf = Affine([k * scale, 0.0, 0.0, k, x + pen * size * scale, *y]);
-                    let _ = write!(out, "<use xlink:href=\"#{id}\" transform=\"{}\"/>", mat(tf));
-                }
-                pen += adv;
-            }
-            out.push_str("</g>");
+            let pen: f64 = glyphs.iter().map(|g| g.1).sum();
             let end = x + pen * size * scale;
             match ghost {
-                Some(g) if g.y == *y && g.size == *size && g.style == *style && (g.end - x).abs() < 0.05 => {
+                Some(g) if g.y == *y && g.size == *size && g.style == *style && g.color == *color && (g.end - x).abs() < 0.05 => {
                     g.s.push_str(s);
                     g.end = end;
                 }
                 _ => {
                     flush(ghost, out);
-                    *ghost = Some(Ghost { x: *x, y: *y, end, size: *size, style: *style, s: s.clone() });
+                    *ghost = Some(Ghost { x: *x, y: *y, end, size: *size, style: *style, color: *color, s: s.clone() });
                 }
             }
         }

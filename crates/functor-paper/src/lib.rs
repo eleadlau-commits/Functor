@@ -346,7 +346,9 @@ mod tests {
         assert!(out.contains(">More.</text>"));
         assert_eq!(pdf.pages, 3);
         assert!(out.contains("\"diagnostics\":[]"));
-        assert!(out.contains("xlink:href=\\\"#fp2-"));
+        assert!(out.contains("xlink:href=\\\"#fp0-"));
+        assert!(out.contains(">Last.</text>"));
+        assert!(!out.contains("fill=\\\"transparent\\\" font-family"));
     }
 
     #[test]
