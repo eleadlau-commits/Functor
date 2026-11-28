@@ -20,8 +20,9 @@ self.onmessage = async (e) => {
     const cache = x.read(x.w.cache_export());
     self.postMessage({ id: m.id, out, cache });
   } else if (m.type === 'pages') {
+    if (m.reset) x.w.pages_reset();
     const t = performance.now();
-    const out = JSON.parse(x.call(x.w.compile_pages, m.src));
+    const out = JSON.parse(x.call(x.w.pages_compile, m.src));
     out.ms = performance.now() - t;
     self.postMessage({ id: m.id, out, cache: x.read(x.w.cache_export()) });
   }

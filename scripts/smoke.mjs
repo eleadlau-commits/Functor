@@ -136,6 +136,23 @@ try {
   console.log('page locate:', glows, 'glow,', here, 'marked block');
   if (!glows || !here) fail('Alt+Enter did not show the place in the pages');
   if (shots) await page.screenshot({ path: `${shots}/site-pages-locate.png` });
+  await page.evaluate(() => {
+    const svgs = [...document.querySelectorAll('#pages .fn-sheet svg.fn-page')];
+    window.__firstPage = svgs[0];
+    window.__lastPage = svgs[svgs.length - 1];
+  });
+  await page.click('.cm-content');
+  await page.keyboard.press('Control+End');
+  const typed = Date.now();
+  await page.keyboard.type('Zebra.');
+  await page.waitForFunction(() => [...document.querySelectorAll('#pages .fn-ghost')].some((t) => t.textContent.includes('Zebra.')), null, { timeout: 5000 });
+  const live = await page.evaluate(() => {
+    const svgs = [...document.querySelectorAll('#pages .fn-sheet svg.fn-page')];
+    return { keptFirst: svgs.length < 2 || svgs[0] === window.__firstPage, newLast: svgs[svgs.length - 1] !== window.__lastPage };
+  });
+  console.log('pages live edit:', Date.now() - typed, 'ms,', live);
+  if (!live.keptFirst || !live.newLast) fail('an edit on the last page did not redraw only that page');
+  for (let i = 0; i < 'Zebra.'.length; i++) await page.keyboard.press('Backspace');
   await page.click('#paged');
 
   await page.click('.cm-content');

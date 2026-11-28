@@ -6,7 +6,6 @@ export function createPages(host, fn, onDraw = () => {}) {
   let shown = null;
   let wanted = null;
   let running = false;
-  let timer = 0;
 
   async function run() {
     if (running) return;
@@ -49,32 +48,28 @@ export function createPages(host, fn, onDraw = () => {}) {
         paper.innerHTML = svg;
         paper.svg = svg;
       }
-      sheet.lastChild.textContent = `${i + 1} / ${total}`;
+      const n = `${i + 1} / ${total}`;
+      if (sheet.lastChild.textContent !== n) sheet.lastChild.textContent = n;
     });
     while (host.children.length > total) host.lastChild.remove();
     onDraw();
   }
 
-  function want(now) {
+  function want() {
     if (!on || src === null || src === shown) return;
-    clearTimeout(timer);
-    const go = () => {
-      wanted = src;
-      run();
-    };
-    if (now) go();
-    else timer = setTimeout(go, 250);
+    wanted = src;
+    run();
   }
 
   return {
     update(text) {
       src = text;
-      want(false);
+      want();
     },
     show(value) {
       on = value;
       host.hidden = !on;
-      want(true);
+      want();
     },
   };
 }

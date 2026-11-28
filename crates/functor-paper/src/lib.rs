@@ -105,12 +105,60 @@ pub fn compile_pdf(src: &str) -> PdfOutput {
     PdfOutput { pdf: pdf::write(&layout), diagnostics: diags.finish(), pages }
 }
 
-pub fn compile_pages(src: &str) -> String {
+fn layout_doc(src: &str) -> (page::Layout, Vec<Diagnostic>) {
     let mut diags = Diagnostics::default();
     let d = doc::parse(src, &mut diags);
     let (layout, _) = traced(&d.env, &mut diags, |diags| page::layout(&d, diags));
+    (layout, diags.finish())
+}
+
+pub fn compile_pages(src: &str) -> String {
+    let (layout, diags) = layout_doc(src);
     let pages = json::array(svg::pages(&layout).iter().map(|p| json::string(p)));
-    json::Obj::new().num("width", layout.width).num("height", layout.height).raw("pages", pages).raw("diagnostics", diags_json(&diags.finish())).end()
+    json::Obj::new().num("width", layout.width).num("height", layout.height).raw("pages", pages).raw("diagnostics", diags_json(&diags)).end()
+}
+
+#[derive(Default)]
+pub struct PageSession {
+    size: (f64, f64),
+    sent: Vec<(page::Page, u64)>,
+    next: u64,
+}
+
+impl PageSession {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn reset(&mut self) {
+        self.sent.clear();
+    }
+
+    pub fn compile(&mut self, src: &str) -> String {
+        let (mut layout, diags) = layout_doc(src);
+        if self.size != (layout.width, layout.height) {
+            self.sent.clear();
+            self.size = (layout.width, layout.height);
+        }
+        let pages = std::mem::take(&mut layout.pages);
+        let mut old = std::mem::take(&mut self.sent).into_iter();
+        let mut items = Vec::with_capacity(pages.len());
+        for (i, p) in pages.into_iter().enumerate() {
+            match old.next() {
+                Some((was, key)) if was.draws == p.draws => {
+                    items.push(json::Obj::new().num("key", key).end());
+                    self.sent.push((p, key));
+                }
+                _ => {
+                    self.next += 1;
+                    let svg = svg::page(&layout, &p.draws, i);
+                    items.push(json::Obj::new().num("key", self.next).str("svg", &svg).end());
+                    self.sent.push((p, self.next));
+                }
+            }
+        }
+        json::Obj::new().num("width", layout.width).num("height", layout.height).raw("pages", json::array(items)).raw("diagnostics", diags_json(&diags)).end()
+    }
 }
 
 pub fn glyph_svg(recipe: &str) -> Option<String> {
@@ -152,6 +200,24 @@ mod tests {
         assert!(html.contains("<p data-fn-line=\"7\" data-fn-end-line=\"8\""), "{html}");
         assert!(html.contains("data-fn-line=\"10\" data-fn-end-line=\"16\""), "{html}");
         assert!(html.contains("<div data-fn-rel=\"3-5\" class=\"fn-equation\""), "{html}");
+    }
+
+    #[test]
+    fn page_session_sends_only_changed_pages() {
+        let mut src = String::from("---\nfunctor: 1\n---\n\n");
+        for i in 0..120 {
+            src.push_str(&format!("Paragraph {i} has some words that fill the line and $x_{i}$.\n\n"));
+        }
+        let mut s = PageSession::new();
+        let first = s.compile(&src);
+        let total = first.matches("\"svg\"").count();
+        assert!(total > 2, "{total}");
+        let same = s.compile(&src);
+        assert_eq!(same.matches("\"svg\"").count(), 0);
+        let edited = src.replacen("Paragraph 0 has", "Paragraph 0 now has", 1);
+        assert_eq!(s.compile(&edited).matches("\"svg\"").count(), 1);
+        s.reset();
+        assert_eq!(s.compile(&edited).matches("\"svg\"").count(), total);
     }
 
     #[test]
