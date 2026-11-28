@@ -198,15 +198,18 @@ button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 18%, 
 .fn-page .fn-ghost { white-space: pre; }
 .fn-page .fn-ghost::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
 .fn-page g.fn-sync-here > rect.fn-hit { fill: color-mix(in srgb, var(--accent) 7%, transparent); }
-.fn-glow { position: absolute; pointer-events: none; border-radius: 2px; background: color-mix(in srgb, var(--accent) 40%, transparent); animation: fn-glow 1.6s ease-out forwards; }
+.fn-glow { position: absolute; pointer-events: none; border-radius: 2px; background: color-mix(in srgb, var(--accent) 55%, transparent); animation: fn-glow 1.6s ease-out forwards; }
 @keyframes fn-glow { from { opacity: 1; } to { opacity: 0; } }
 .fn-sheet-n { text-align: center; font-size: 12px; color: var(--muted); padding: 4px 0 12px; font-variant-numeric: tabular-nums; }
 .right.paged { background: color-mix(in srgb, var(--ink) 6%, var(--bg, transparent)); }
 @container (max-width: 700px) { .preview .fn-doc { padding: 1.2em; } }
 .preview .fn-sync-here { background: color-mix(in srgb, var(--accent) 7%, transparent); border-radius: 2px; }
 .preview .fn-sync-flash { animation: fn-sync-flash 1.2s ease-out; border-radius: 2px; }
-@keyframes fn-sync-flash { from { background: color-mix(in srgb, var(--accent) 22%, transparent); } to { background: transparent; } }
-.preview ::highlight(fn-sync) { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+@keyframes fn-sync-flash { from { background: color-mix(in srgb, var(--accent) 30%, transparent); } to { background: transparent; } }
+.preview ::highlight(fn-sync) { background: color-mix(in srgb, var(--accent) 55%, transparent); }
+.editor .cm-fn-jump { background: color-mix(in srgb, var(--accent) 50%, transparent); border-radius: 2px; animation: fn-jump 1.6s ease-out forwards; }
+.editor .cm-fn-jump-line { animation: fn-jump 1.6s ease-out forwards; background: color-mix(in srgb, var(--accent) 30%, transparent); }
+@keyframes fn-jump { from { background-color: color-mix(in srgb, var(--accent) 50%, transparent); } to { background-color: transparent; } }
 .status-tools { display: flex; gap: 6px; flex-shrink: 0; }
 button.toggle { border-radius: 4px; padding: 2px 8px; }
 button.toggle[aria-pressed="true"] { color: var(--ink); background: color-mix(in srgb, var(--accent) 16%, transparent); }

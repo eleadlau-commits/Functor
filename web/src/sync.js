@@ -1,3 +1,6 @@
+import { EditorView, Decoration } from '@codemirror/view';
+import { StateEffect, StateField } from '@codemirror/state';
+
 const WORD = /[\p{L}\p{N}_]/u;
 const SKIP = 'svg:not(.fn-page), .fn-num, .fn-env-name, .fn-eqnum, .fn-qed, .fn-env-sep';
 const BLOCK = '[data-fn-line], [data-fn-rel]';
@@ -108,6 +111,43 @@ function mathAround(lineText, col) {
   return null;
 }
 
+const AT = 0.7;
+
+const setJump = StateEffect.define();
+const jumpDeco = Decoration.mark({ class: 'cm-fn-jump' });
+const jumpLine = Decoration.line({ class: 'cm-fn-jump-line' });
+
+export const jumpMark = StateField.define({
+  create: () => Decoration.none,
+  update(deco, tr) {
+    deco = deco.map(tr.changes);
+    for (const e of tr.effects) {
+      if (!e.is(setJump)) continue;
+      if (!e.value) deco = Decoration.none;
+      else if (e.value.from < e.value.to) deco = Decoration.set([jumpDeco.range(e.value.from, e.value.to)]);
+      else deco = Decoration.set([jumpLine.range(e.value.from)]);
+    }
+    return deco;
+  },
+  provide: (f) => EditorView.decorations.from(f),
+});
+
+function scrollerOf(el) {
+  for (let n = el.parentElement; n; n = n.parentElement) {
+    const o = getComputedStyle(n).overflowY;
+    if ((o === 'auto' || o === 'scroll') && n.scrollHeight > n.clientHeight) return n;
+  }
+  return document.scrollingElement;
+}
+
+function place(target, root) {
+  const rect = target.getBoundingClientRect();
+  const box = scrollerOf(root);
+  const view = box === document.scrollingElement ? { top: 0, height: window.innerHeight } : box.getBoundingClientRect();
+  const delta = rect.top + rect.height / 2 - (view.top + view.height * AT);
+  if (Math.abs(delta) > 2) box.scrollBy({ top: delta, behavior: 'smooth' });
+}
+
 function glow(rect, el) {
   const paper = el.closest?.('.fn-sheet-paper') || el.parentElement?.closest('.fn-sheet-paper');
   if (!paper) return false;
@@ -179,7 +219,13 @@ export function createSync(view, previewEl) {
         if (m) sel = { anchor: span.from + m.index, head: span.from + m.index + m[0].length };
       }
     }
-    view.dispatch({ selection: sel, scrollIntoView: true });
+    const pos = sel.head ?? sel.anchor;
+    const lineHeight = view.defaultLineHeight;
+    const margin = Math.max(0, Math.round(view.scrollDOM.clientHeight * AT - lineHeight / 2));
+    const mark = sel.head !== undefined ? { from: Math.min(sel.anchor, sel.head), to: Math.max(sel.anchor, sel.head) } : { from: doc.lineAt(sel.anchor).from, to: doc.lineAt(sel.anchor).from };
+    view.dispatch({ selection: sel, effects: [EditorView.scrollIntoView(pos, { y: 'start', yMargin: margin }), setJump.of(mark)] });
+    clearTimeout(toSource.timer);
+    toSource.timer = setTimeout(() => view.dispatch({ effects: setJump.of(null) }), 1600);
     view.focus();
     return true;
   }
@@ -190,7 +236,6 @@ export function createSync(view, previewEl) {
     const line = state.doc.lineAt(head);
     const block = blockAt(previewEl, line.number);
     if (!block) return false;
-    block.scrollIntoView({ block: 'center', behavior: 'smooth' });
     const lines = blockLines(block);
     const span = sourceRange(state.doc, lines);
     const src = state.doc.sliceString(span.from, span.to);
@@ -200,14 +245,18 @@ export function createSync(view, previewEl) {
       const norm = math.label.split(/\s+/).join(' ');
       const same = [...block.querySelectorAll('svg.fn-math')].filter((s) => s.getAttribute('aria-label') === norm);
       const svg = same[Math.min(Math.max(k, 0), same.length - 1)];
+      place(svg || block, previewEl);
       flash(svg || block);
       return true;
     }
-    flash(block);
     const masked = maskMath(src);
     const at = head - span.from;
     const w = wordAround(masked, at) || wordAround(masked, at - 1);
-    if (!w) return true;
+    if (!w) {
+      place(block, previewEl);
+      flash(block);
+      return true;
+    }
     const re = wordRe(w.word);
     let k = count(re, masked.slice(0, w.from));
     for (const n of textNodes(block)) {
@@ -218,11 +267,15 @@ export function createSync(view, previewEl) {
           const r = document.createRange();
           r.setStart(n, m.index);
           r.setEnd(n, m.index + m[0].length);
+          place(r, previewEl);
+          flash(block);
           highlight(r);
           return true;
         }
       }
     }
+    place(block, previewEl);
+    flash(block);
     return true;
   }
 
