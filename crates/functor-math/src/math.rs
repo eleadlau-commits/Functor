@@ -455,6 +455,9 @@ impl Parser<'_, '_, '_> {
                 let text = &self.s[text_start..end];
                 self.i = end + 1;
                 let cps: Vec<u32> = text.chars().map(|ch| ch as u32).collect();
+                if self.s[self.i..].starts_with('(') && !text.trim().is_empty() {
+                    return Some(fn_name_node(&cps));
+                }
                 Some(Node::Text(Box::new(Node::Glyph { g: word_glyph(&cps, "text"), class: Class::Ord, limits: Limits::Never, italic: false, large: false })))
             }
             _ => {
@@ -1171,6 +1174,14 @@ impl Parser<'_, '_, '_> {
             });
         }
         if let Some(recipe) = self.ctx.env.syms.get(word).cloned() {
+            if let Some(name) = quoted_name(&recipe) {
+                trace::meaning(Form::Sym, false, || (format!("sym {word}"), format!("Your function name `{word}`, from `sym {word} = {recipe}`.")));
+                if let Some((o, at)) = ops.first() {
+                    self.err(*at, format!("`{word}` is a function name; it takes no operation `.{o}`."), None);
+                }
+                let cps: Vec<u32> = name.chars().map(|c| c as u32).collect();
+                return fn_name_node(&cps);
+            }
             trace::meaning(Form::Sym, false, || (format!("sym {word}"), format!("Your symbol `{word}`, from `sym {word} = {recipe}`.")));
             let (base_word, mut base_ops) = split_recipe(&recipe);
             base_ops.extend(ops.iter().map(|(o, _)| o.clone()));
@@ -1279,7 +1290,7 @@ impl Parser<'_, '_, '_> {
                 self.err(start, format!("Unknown symbol `{word}`."), Some(format!("Define it with `sym {word} = ...`, or write single letters with spaces.")));
             } else {
                 let spaced = word.chars().map(String::from).collect::<Vec<_>>().join(" ");
-                self.warn(start, format!("`{word}` is not a symbol name, so it shows as single letters."), Some(format!("For a product, write `{spaced}`. For a new name, write `sym {word} = ...`.")));
+                self.warn(start, format!("`{word}` is not a symbol name, so it shows as single letters."), Some(format!("For a product, write `{spaced}`. For an upright name, write `\"{word}\"` or `sym {word} = \"{word}\"`.")));
             }
             let nodes: Vec<Node> = word
                 .chars()
@@ -1484,6 +1495,16 @@ pub fn fence_pair(spec: &str, env: &MathEnv) -> (Option<Rc<Glyph>>, Option<Rc<Gl
 
 fn join_ops(ops: &[(String, usize)]) -> String {
     ops.iter().map(|(o, _)| format!(".{o}")).collect()
+}
+
+pub fn quoted_name(recipe: &str) -> Option<&str> {
+    let r = recipe.trim();
+    let inner = r.strip_prefix('"')?.strip_suffix('"')?;
+    (!inner.is_empty() && !inner.contains('"')).then_some(inner)
+}
+
+fn fn_name_node(cps: &[u32]) -> Node {
+    Node::Glyph { g: word_glyph(cps, "fn"), class: Class::Op, limits: Limits::Never, italic: false, large: false }
 }
 
 pub fn split_recipe(recipe: &str) -> (String, Vec<String>) {
@@ -2585,6 +2606,7 @@ mod tests {
     fn run(src: &str, display: bool) -> (Node, Vec<crate::diag::Diagnostic>) {
         let mut env = MathEnv::new();
         env.syms.insert("csum".into(), "sum.circle".into());
+        env.syms.insert("Gen".into(), "\"Gen\"".into());
         env.objects.insert("F".into(), "vec".into());
         let mut diags = Diagnostics::default();
         let pos = |o: usize| (1, o + 1);
@@ -3231,6 +3253,20 @@ mod tests {
     fn text_in_math_gets_a_word_space() {
         assert!(wide("p \"prime\"") > wide("p") + wide("\"prime\"") + 200.0);
         assert!((wide("(\"prime\")") - (wide("(x)") - wide("x") + wide("\"prime\""))).abs() < 1.0);
+    }
+
+    #[test]
+    fn quoted_names_are_function_names() {
+        let gap = |src: &str| wide(src) - wide("(x)");
+        assert!((gap("\"sin\"(x)") - gap("sin(x)")).abs() < 1.0);
+        assert!(gap("\"sin\" (x)") > gap("sin(x)") + 50.0);
+        let (n, d) = run("Gen(x) + Gen x", false);
+        assert!(d.is_empty(), "{d:?}");
+        let Node::Row(v) = n else { panic!() };
+        assert!(matches!(v[0], Node::Glyph { class: Class::Op, .. }));
+        assert!((wide("Gen(x)") - wide("\"Gen\"(x)")).abs() < 1.0);
+        let (_, d) = run("Gen.hat", false);
+        assert!(!d.is_empty());
     }
 
     #[test]

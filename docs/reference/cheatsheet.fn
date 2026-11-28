@@ -29,7 +29,8 @@ infty, in, le, ge, to, implies. Spaces separate names: "d x", not "dx".
 Groups use round brackets: x_(i + 1), frac(a, b), sqrt(x). Symbols are a base
 and operations: theta.hat, x.bar, v.arrow, R.bb, L.script, A.bold, d.up,
 in.not, eq.not, integral.x2, integral.circle, plus.circle, (a + b).angle.
-Text in math: "if". Matrix: mat(a, b; c, d). Vector: vec(1, 2, 3).
+Text in math: "if". Own function name: "Gen"(x). Matrix: mat(a, b; c, d).
+Vector: vec(1, 2, 3).
 Cases: cases(x, x ge 0; -x, x lt 0). abs(x), norm(v), inner(u, v), binom(n, k).
 Labelled arrow: A to^f B. Diagram: diagram(A, B; C, D | f: A to B, g: A to C).
 Curved arrow: f: A to.bend B. Loop: e: A to A. 2-cell: alpha: f implies g.
@@ -103,6 +104,7 @@ Blocks are `::: kind` and `:::`. The kinds are theorem, lemma, corollary, propos
 |:--|:--|
 | `object vec: v, F` | v and F are vectors. Their look comes from `set vec(...)`. |
 | `sym csum = sum.circle` | A short name for a recipe. |
+| `sym Gen = "Gen"` | An own function name, like `sin`. |
 | `let n = 3`, `let name = "text"` | A value for `{n}` in text. |
 | `set ...(...)` | A style rule. See "Set rules" below. |
 
@@ -115,6 +117,7 @@ Blocks are `::: kind` and `:::`. The kinds are theorem, lemma, corollary, propos
 | `frac(a, b)`, `sqrt(x)`, `binom(n, k)` | Fraction, root, binomial |
 | `(a + b)`, `[a, b)`, `(a, b]`, `{x}` | Brackets that grow with the content; half-open intervals work |
 | `"if"`, `"tr" A` | Upright text in math. It gets a space each side. |
+| `"Gen"(x)`, `sym Gen = "Gen"` | Own function name: upright, no space before `(`. Then `Gen(x)`. |
 | `sum_(k = 1)^n`, `lim_(n to infty)`, `integral_0^1 f dd x` | Limits |
 | `sum_(p "prime"; p le n)` | `;` = one condition per line (LaTeX `\substack`) |
 | `dd` | Differential: `f(x) dd x` adds a thin space before d. `set dd(style: up)` for upright. |

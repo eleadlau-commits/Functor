@@ -15,6 +15,7 @@ Each problem has a line, a column, a message and a hint. Errors stop the output 
 | `\frac{a}{b}` | unknown symbol, or braces shown | `frac(a, b)` |
 | `x_{i+1}` | braces shown in the script | `x_(i + 1)` |
 | `dx` | "`dx` is not a symbol name, so it shows as single letters." | `d x` |
+| `Gen(x)` for an own name | "`Gen` is not a symbol name, so it shows as single letters." | `"Gen"(x)`, or `sym Gen = "Gen"` then `Gen(x)` |
 | `!=` | the two signs show as they are | `eq.not` |
 | `a & b \\ c & d` | the signs show as they are | `mat(a, b; c, d)` |
 | `\text{if}` | the backslash shows | `"if"` |

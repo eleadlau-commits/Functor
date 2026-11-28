@@ -53,6 +53,8 @@ Brackets grow with the content. A square bracket can close with a round one, and
 
 Text in quotes is upright: `"if"`, `"tr" A`. Text gets a word space on each side, so `p "prime"` shows as $p "prime"$. There is no space next to a bracket or a comma. Use `quad` for a larger gap.
 
+Text in quotes with `(` directly after it is a function name: `"Gen"(A, B)` shows as $"Gen"(A, B)$, with the spacing of `sin(x)`. For a name that you use many times, write `sym Gen = "Gen"`. Then `Gen(A, B)` and `Gen x` are upright function names.
+
 ```fn
 $f(x) = 0 quad "for all" quad x in R.bb$
 ```

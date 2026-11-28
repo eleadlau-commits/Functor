@@ -115,6 +115,7 @@ Functor is not compatible with LaTeX, and it does not try to be. This page maps 
 | `\iiiint`, `\fint` | `integral.x4`, `integral.cross` | $integral.x4, integral.cross$ |
 | `\limsup`, `\liminf`, `\operatorname*{arg\,max}` | `limsup`, `liminf`, `argmax` | $limsup_(n to infty) a_n$ |
 | `\operatorname{Hom}`, `\operatorname{rank}` | `Hom`, `rank` | $Hom(A, B)$ |
+| `\operatorname{Gen}`, `\DeclareMathOperator{\Gen}{Gen}` | `"Gen"(x)`, `sym Gen = "Gen"` | $"Gen"(x)$ |
 | `\lim_{n\to\infty}` | `lim_(n to infty)` | $lim_(n to infty)$ |
 
 # Fractions, roots, brackets
