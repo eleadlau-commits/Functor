@@ -10,7 +10,7 @@ import { createDock } from './dock.js';
 import { patch } from './parts.js';
 import { spellCheck } from './spell/index.js';
 import { spellPanel } from './spell/panel.js';
-import { createSync } from './sync.js';
+import { createSync, jumpMark } from './sync.js';
 import { createPages } from './pages.js';
 import sample from '../../examples/sample.fn?raw';
 import docCss from './doc.css?raw';
@@ -593,6 +593,7 @@ async function main() {
     functorCompletion(fn, info),
     functorLinter(() => last),
     spellCheck(),
+    jumpMark,
     EditorView.lineWrapping,
     EditorView.updateListener.of((u) => {
       if (u.docChanged) schedule(u.state.doc.toString());
