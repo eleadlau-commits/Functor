@@ -157,11 +157,23 @@ fn n(v: f32) -> String {
     }
 }
 
-pub fn glyph_outline(font: usize, gid: u16) -> (String, f64) {
+thread_local! {
+    static OUTLINES: RefCell<HashMap<(usize, u16), Rc<str>>> = RefCell::new(HashMap::new());
+}
+
+pub fn glyph_outline(font: usize, gid: u16) -> (Rc<str>, f64) {
     let face = &faces()[font];
-    let mut out = PathOut(String::new());
-    face.outline_glyph(rustybuzz::ttf_parser::GlyphId(gid), &mut out);
-    (out.0, face.units_per_em() as f64)
+    let path = OUTLINES.with(|c| {
+        c.borrow_mut()
+            .entry((font, gid))
+            .or_insert_with(|| {
+                let mut out = PathOut(String::new());
+                face.outline_glyph(rustybuzz::ttf_parser::GlyphId(gid), &mut out);
+                out.0.into()
+            })
+            .clone()
+    });
+    (path, face.units_per_em() as f64)
 }
 
 pub fn glyph_count(font: usize) -> u16 {

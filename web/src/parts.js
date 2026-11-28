@@ -46,6 +46,33 @@ export async function compileParts(parts, run, src, width) {
   return finish(out);
 }
 
+export function createPageCache(run) {
+  let cache = new Map();
+  const take = (out) => {
+    const next = new Map();
+    const svgs = [];
+    for (const p of out.pages) {
+      const svg = p.svg ?? cache.get(p.key);
+      if (svg === undefined) return false;
+      next.set(p.key, svg);
+      svgs.push(svg);
+    }
+    cache = next;
+    out.pages = svgs;
+    return true;
+  };
+  return {
+    async compile(src) {
+      let out = await run(src, cache.size === 0);
+      if (!take(out)) {
+        out = await run(src, true);
+        take(out);
+      }
+      return out;
+    },
+  };
+}
+
 function nodesOf(html) {
   const t = document.createElement('template');
   t.innerHTML = html;

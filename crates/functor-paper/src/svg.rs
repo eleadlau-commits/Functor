@@ -1,5 +1,6 @@
 use std::collections::HashMap;
-use std::fmt::Write;
+use std::fmt::{self, Display, Write};
+use std::rc::Rc;
 
 use crate::glyph::{Affine, Shape, STROKE};
 use crate::math::Paint;
@@ -7,30 +8,80 @@ use crate::page::{Draw, Layout};
 use crate::render::escape;
 use crate::text::{self, Style};
 
+#[derive(PartialEq, Eq, Hash)]
+enum Key {
+    Static(usize),
+    Shared(usize),
+    Text(usize, u16),
+    Owned(String),
+}
+
 struct Defs {
-    prefix: String,
-    ids: HashMap<String, usize>,
+    index: usize,
+    ids: HashMap<Key, usize>,
+    keep: Vec<Rc<str>>,
     out: String,
 }
 
-impl Defs {
-    fn id(&mut self, d: &str) -> String {
-        let next = self.ids.len();
-        let i = *self.ids.entry(d.to_string()).or_insert_with(|| {
-            let _ = write!(self.out, "<path id=\"{}{next}\" d=\"{d}\"/>", self.prefix);
-            next
-        });
-        format!("{}{i}", self.prefix)
+struct Id(usize, usize);
+
+impl Display for Id {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "fp{}-{}", self.0, self.1)
     }
 }
 
-fn num(v: f64) -> String {
-    let r = (v * 1000.0).round() / 1000.0;
-    if r == r.trunc() {
-        format!("{}", r as i64)
-    } else {
-        format!("{r}")
+impl Defs {
+    fn add(&mut self, key: Key, d: &str) -> Id {
+        let next = self.ids.len();
+        let index = self.index;
+        let i = *self.ids.entry(key).or_insert_with(|| {
+            let _ = write!(self.out, "<path id=\"{}\" d=\"{d}\"/>", Id(index, next));
+            next
+        });
+        Id(index, i)
     }
+
+    fn of_static(&mut self, d: &'static str) -> Id {
+        self.add(Key::Static(d.as_ptr() as usize), d)
+    }
+
+    fn of_shared(&mut self, d: &Rc<str>) -> Id {
+        let key = Key::Shared(Rc::as_ptr(d) as *const u8 as usize);
+        if !self.ids.contains_key(&key) {
+            self.keep.push(d.clone());
+        }
+        self.add(key, d)
+    }
+
+    fn of_text(&mut self, font: usize, gid: u16, d: &str) -> Id {
+        self.add(Key::Text(font, gid), d)
+    }
+
+    fn of_owned(&mut self, d: &str) -> Id {
+        if let Some(&i) = self.ids.get(&Key::Owned(d.to_string())) {
+            return Id(self.index, i);
+        }
+        self.add(Key::Owned(d.to_string()), d)
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Num(f64);
+
+impl Display for Num {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        let r = (self.0 * 1000.0).round() / 1000.0;
+        if r == r.trunc() {
+            write!(f, "{}", r as i64)
+        } else {
+            write!(f, "{r}")
+        }
+    }
+}
+
+fn num(v: f64) -> Num {
+    Num(v)
 }
 
 fn rgb(c: [f32; 3]) -> String {
@@ -38,18 +89,26 @@ fn rgb(c: [f32; 3]) -> String {
     format!("#{:02x}{:02x}{:02x}", b(c[0]), b(c[1]), b(c[2]))
 }
 
-fn mat(a: Affine) -> String {
-    let m = a.0.map(num);
-    format!("matrix({} {} {} {} {} {})", m[0], m[1], m[2], m[3], m[4], m[5])
+struct Mat(Affine);
+
+impl Display for Mat {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        let m = self.0 .0.map(num);
+        write!(f, "matrix({} {} {} {} {} {})", m[0], m[1], m[2], m[3], m[4], m[5])
+    }
+}
+
+fn mat(a: Affine) -> Mat {
+    Mat(a)
 }
 
 pub fn pages(layout: &Layout) -> Vec<String> {
     layout.pages.iter().enumerate().map(|(i, p)| page(layout, &p.draws, i)).collect()
 }
 
-fn page(layout: &Layout, draws: &[Draw], index: usize) -> String {
+pub fn page(layout: &Layout, draws: &[Draw], index: usize) -> String {
     let (w, h) = (num(layout.width), num(layout.height));
-    let mut defs = Defs { prefix: format!("fp{index}-"), ids: HashMap::new(), out: String::new() };
+    let mut defs = Defs { index, ids: HashMap::new(), keep: Vec::new(), out: String::new() };
     let mut body = String::new();
     let mut depth = 0usize;
     let mut ghost = None;
@@ -144,7 +203,7 @@ fn draw(d: &Draw, defs: &mut Defs, out: &mut String, ghost: &mut Option<Ghost>) 
             for (gid, adv, _) in glyphs {
                 let (path, upem) = text::glyph_outline(font, gid);
                 if !path.is_empty() {
-                    let id = defs.id(&path);
+                    let id = defs.of_text(font, gid, &path);
                     let k = size / upem;
                     let tf = Affine([k * scale, 0.0, 0.0, k, x + pen * size * scale, *y]);
                     let _ = write!(out, "<use xlink:href=\"#{id}\" transform=\"{}\"/>", mat(tf));
@@ -187,10 +246,16 @@ fn draw(d: &Draw, defs: &mut Defs, out: &mut String, ghost: &mut Option<Ghost>) 
                     for it in &g.items {
                         let tf = mat(it.tf.then(a).then(base));
                         match &it.shape {
-                            Shape::Font(p) => fill(out, defs, p, it.bold, &tf),
-                            Shape::Outline(p) => fill(out, defs, p, it.bold, &tf),
+                            Shape::Font(p) => {
+                                let id = defs.of_static(p);
+                                fill(out, id, it.bold, tf)
+                            }
+                            Shape::Outline(p) => {
+                                let id = defs.of_shared(p);
+                                fill(out, id, it.bold, tf)
+                            }
                             Shape::Stroke(p) => {
-                                let id = defs.id(p);
+                                let id = defs.of_owned(p);
                                 let _ = write!(
                                     out,
                                     "<use xlink:href=\"#{id}\" transform=\"{tf}\" fill=\"none\" stroke-width=\"{}\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
@@ -209,8 +274,7 @@ fn draw(d: &Draw, defs: &mut Defs, out: &mut String, ghost: &mut Option<Ghost>) 
     }
 }
 
-fn fill(out: &mut String, defs: &mut Defs, path: &str, bold: bool, tf: &str) {
-    let id = defs.id(path);
+fn fill(out: &mut String, id: Id, bold: bool, tf: Mat) {
     if bold {
         let _ = write!(out, "<use xlink:href=\"#{id}\" transform=\"{tf}\" stroke-width=\"30\" stroke-linejoin=\"round\"/>");
     } else {

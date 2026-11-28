@@ -1608,13 +1608,13 @@ fn word_glyph(cps: &[u32], kind: &str) -> Rc<Glyph> {
     .unwrap_or_else(|| Rc::new(Glyph::empty(0.0)))
 }
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 enum Draw {
     G(Rc<Glyph>),
     Rule(f64, f64),
 }
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 pub struct LBox {
     pub w: f64,
     pub h: f64,

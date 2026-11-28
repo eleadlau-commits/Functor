@@ -25,7 +25,7 @@ const WIDOW_PENALTY: f64 = 150.0;
 const SECTION_PENALTY: f64 = -300.0;
 const DEPLORABLE: f64 = 100000.0;
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 pub enum Draw {
     Text { x: f64, y: f64, s: String, style: Style, size: f64, scale: f64, color: [f32; 3] },
     Math { x: f64, y: f64, size: f64, lbox: Rc<LBox>, color: [f32; 3], label: Option<Rc<str>> },

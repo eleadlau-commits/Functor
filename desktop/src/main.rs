@@ -132,9 +132,19 @@ fn compile_parts(app: AppHandle, src: String, width: Option<f64>, reset: bool) -
     format!("{{\"nativeMs\":{},{}", t.elapsed().as_secs_f64() * 1000.0, &json[1..])
 }
 
+thread_local! {
+    static PAGES: std::cell::RefCell<functor_paper::PageSession> = std::cell::RefCell::new(functor_paper::PageSession::new());
+}
+
 #[tauri::command]
-fn compile_pages(app: AppHandle, src: String) -> String {
-    with_glyph_cache(&app, || functor_paper::compile_pages(&src))
+fn compile_pages(app: AppHandle, src: String, reset: bool) -> String {
+    PAGES.with(|p| {
+        let mut p = p.borrow_mut();
+        if reset {
+            p.reset();
+        }
+        with_glyph_cache(&app, || p.compile(&src))
+    })
 }
 
 #[tauri::command]

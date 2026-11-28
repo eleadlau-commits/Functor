@@ -108,3 +108,19 @@ pub unsafe extern "C" fn session_compile(ptr: *const u8, len: usize, width_pt: f
 pub extern "C" fn session_reset() {
     SESSION.with(|s| s.borrow_mut().reset());
 }
+
+thread_local! {
+    static PAGES: RefCell<functor_paper::PageSession> = RefCell::new(functor_paper::PageSession::new());
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn pages_compile(ptr: *const u8, len: usize) -> usize {
+    let src = input(ptr, len);
+    let json = PAGES.with(|p| p.borrow_mut().compile(&src));
+    set_result(json)
+}
+
+#[no_mangle]
+pub extern "C" fn pages_reset() {
+    PAGES.with(|p| p.borrow_mut().reset());
+}

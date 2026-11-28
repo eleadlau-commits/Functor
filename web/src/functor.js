@@ -1,5 +1,5 @@
 import { instantiate } from './wasm.js';
-import { createParts, compileParts } from './parts.js';
+import { createParts, compileParts, createPageCache } from './parts.js';
 
 const STORE = 'functor.glyphs';
 
@@ -43,7 +43,7 @@ function startWorker(url) {
     });
   return {
     compile: (src, width, reset) => ask({ type: 'compile', src, width, reset }),
-    pages: (src) => ask({ type: 'pages', src }),
+    pages: (src, reset) => ask({ type: 'pages', src, reset }),
   };
 }
 
@@ -64,19 +64,23 @@ export async function loadFunctor(url) {
   };
   const worker = startWorker(url);
   const run = worker ? worker.compile : here;
+  const pagesHere = (src, reset) => {
+    if (reset) w.pages_reset();
+    const t = performance.now();
+    const out = JSON.parse(call(w.pages_compile, src));
+    out.ms = performance.now() - t;
+    persist();
+    return out;
+  };
+  const pageCache = createPageCache(worker ? worker.pages : pagesHere);
 
   return {
     worker: !!worker,
     compile(src, widthPt) {
       return compileParts(parts, run, src, widthPt);
     },
-    async pages(src) {
-      if (worker) return worker.pages(src);
-      const t = performance.now();
-      const out = JSON.parse(call(w.compile_pages, src));
-      out.ms = performance.now() - t;
-      persist();
-      return out;
+    pages(src) {
+      return pageCache.compile(src);
     },
     compileFull(src, widthPt) {
       const t = performance.now();
@@ -107,6 +111,12 @@ export async function loadNative() {
   const { getCurrentWindow } = await import('@tauri-apps/api/window');
   const glyphCache = new Map();
   const parts = createParts();
+  const pageCache = createPageCache(async (src, reset) => {
+    const t = performance.now();
+    const out = JSON.parse(await invoke('compile_pages', { src, reset }));
+    out.ms = performance.now() - t;
+    return out;
+  });
   const run = async (src, width, reset) => {
     const t = performance.now();
     const out = JSON.parse(await invoke('compile_parts', { src, width: width || null, reset }));
@@ -119,11 +129,8 @@ export async function loadNative() {
     compile(src, widthPt) {
       return compileParts(parts, run, src, widthPt);
     },
-    async pages(src) {
-      const t = performance.now();
-      const out = JSON.parse(await invoke('compile_pages', { src }));
-      out.ms = performance.now() - t;
-      return out;
+    pages(src) {
+      return pageCache.compile(src);
     },
     async glyph(recipe) {
       if (!glyphCache.has(recipe)) glyphCache.set(recipe, await invoke('glyph', { recipe }));

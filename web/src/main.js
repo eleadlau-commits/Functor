@@ -153,12 +153,14 @@ function inspectCursor(state) {
 }
 
 function schedule(src) {
+  const now = fn.native || fn.worker;
+  if (now) render(src);
   clearTimeout(timer);
   timer = setTimeout(() => {
-    render(src);
+    if (!now) render(src);
     markDirty();
     saveSession();
-  }, fn.native || fn.worker ? 30 : 60);
+  }, now ? 300 : 60);
 }
 
 function setSource(text) {
