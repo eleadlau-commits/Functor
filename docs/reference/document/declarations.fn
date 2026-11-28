@@ -32,7 +32,16 @@ sym RR = R.bb
 $csum_C F + dint_D f + x in RR$
 ```
 
-A `sym` that has the name of a built-in symbol hides it, and the compiler gives a warning. A `sym` can add more operations: `csum.small`.
+A recipe in quotes makes a function name, such as `sin` or `Hom`. It is upright and has the spacing of a function.
+
+```fn
+sym Gen = "Gen"
+sym Tx = "Tx"
+
+$Gen(P.frak, L.frak) supseteq Tx(P.frak, L.frak)$
+```
+
+A function name takes no operations. A `sym` that has the name of a built-in symbol hides it, and the compiler gives a warning. A `sym` can add more operations: `csum.small`.
 
 # let
 

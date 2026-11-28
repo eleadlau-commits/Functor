@@ -213,6 +213,10 @@ impl DocParser<'_> {
             self.diags.warning(n, col, format!("`{name}` hides the built-in symbol with the same name."), Some("Select another name.".into()));
         }
         let recipe_col = col + rest.find(recipe).map_or(0, |i| rest[..i].chars().count());
+        if math::quoted_name(recipe).is_some() {
+            self.env.syms.insert(name.to_string(), recipe.to_string());
+            return;
+        }
         let mut probe = Diagnostics::default();
         {
             let pos = |o: usize| (n, recipe_col + recipe[..o.min(recipe.len())].chars().count());
