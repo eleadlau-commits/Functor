@@ -48,6 +48,6 @@ pub struct Env {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Target {
     Heading { number: Option<String>, text: String },
-    Env { kind: String, number: usize },
+    Env { kind: String, number: usize, title: Option<String> },
     Equation(usize),
 }

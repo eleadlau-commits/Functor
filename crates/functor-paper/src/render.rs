@@ -630,8 +630,9 @@ impl R<'_> {
                 let text = match t {
                     Target::Heading { number: Some(n), .. } => format!("Section {n}"),
                     Target::Heading { number: None, text } => text.clone(),
-                    Target::Env { kind, number: 0 } => capital(kind),
-                    Target::Env { kind, number } => format!("{} {number}", capital(kind)),
+                    Target::Env { number: 0, title: Some(t), .. } => t.clone(),
+                    Target::Env { kind, number: 0, .. } => capital(kind),
+                    Target::Env { kind, number, .. } => format!("{} {number}", capital(kind)),
                     Target::Equation(n) => format!("({n})"),
                 };
                 (text, format!("<a class=\"fn-ref\" href=\"#{}\">", label_id(label)), "</a>")

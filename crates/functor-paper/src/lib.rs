@@ -244,6 +244,21 @@ mod tests {
     }
 
     #[test]
+    fn unnumbered_block_kinds() {
+        let src = "---\nfunctor: 1\n---\n\nset remark(numbering: none)\n\n::: theorem {#thm:a}\nA.\n:::\n\n::: remark {#rem:r title=\"Why\"}\nR.\n:::\n\n::: lemma {numbering=none}\nL.\n:::\n\n::: proposition {#prop:p}\nP.\n:::\n\n::: remark {numbering=on #rem:n}\nN.\n:::\n\nSee @thm:a, @rem:r, @prop:p, @rem:n.\n";
+        let out = compile(src);
+        assert!(out.diagnostics.is_empty(), "{:?}", out.diagnostics);
+        for s in [">Theorem 1<", ">Remark<", ">Lemma<", ">Proposition 2<", ">Remark 3<", ">Why</a>", ">Proposition\u{A0}2</a>", ">Remark\u{A0}3</a>"] {
+            assert!(out.html.contains(s), "missing {s}");
+        }
+        let warn = compile("---\nfunctor: 1\n---\n\nset example(numbering: none)\n\n::: example {#ex:a}\nE.\n:::\n\n@ex:a\n");
+        assert_eq!(warn.errors(), 0);
+        assert!(warn.diagnostics.iter().any(|d| d.message.contains("no number and no title")));
+        let bad = compile("---\nfunctor: 1\n---\n\nset remark(numbering: off)\nset note(numbering: none)\n");
+        assert_eq!(bad.errors(), 2, "{:?}", bad.diagnostics);
+    }
+
+    #[test]
     fn set_rules_for_structures() {
         let ok = compile("---\nfunctor: 1\n---\n\nsym lsf = L.script\nset vec(fence: angle, body: row, grow: magnify)\nset mat(fence: brack)\nset cases(word: \"if\")\nset norm(fence: lsf)\n\n$vec(1, 2) + mat(1; 2) + norm(x) + cases(1, x gt 0)$\n");
         assert!(ok.diagnostics.is_empty(), "{:?}", ok.diagnostics);
