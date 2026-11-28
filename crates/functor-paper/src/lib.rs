@@ -112,6 +112,13 @@ fn layout_doc(src: &str) -> (page::Layout, Vec<Diagnostic>) {
     (layout, diags.finish())
 }
 
+fn layout_cached(src: &str, cache: &mut page::LayoutCache) -> (page::Layout, Vec<Diagnostic>) {
+    let mut diags = Diagnostics::default();
+    let d = doc::parse(src, &mut diags);
+    let layout = page::layout_with(&d, &mut diags, Some(cache));
+    (layout, diags.finish())
+}
+
 pub fn compile_pages(src: &str) -> String {
     let (layout, diags) = layout_doc(src);
     let pages = json::array(svg::pages(&layout).iter().map(|p| json::string(p)));
@@ -120,6 +127,7 @@ pub fn compile_pages(src: &str) -> String {
 
 #[derive(Default)]
 pub struct PageSession {
+    cache: page::LayoutCache,
     size: (f64, f64),
     sent: Vec<(page::Page, u64)>,
     next: u64,
@@ -135,7 +143,7 @@ impl PageSession {
     }
 
     pub fn compile(&mut self, src: &str) -> String {
-        let (mut layout, diags) = layout_doc(src);
+        let (mut layout, diags) = layout_cached(src, &mut self.cache);
         if self.size != (layout.width, layout.height) {
             self.sent.clear();
             self.size = (layout.width, layout.height);
@@ -200,6 +208,50 @@ mod tests {
         assert!(html.contains("<p data-fn-line=\"7\" data-fn-end-line=\"8\""), "{html}");
         assert!(html.contains("data-fn-line=\"10\" data-fn-end-line=\"16\""), "{html}");
         assert!(html.contains("<div data-fn-rel=\"3-5\" class=\"fn-equation\""), "{html}");
+    }
+
+    fn fn_files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+        for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                fn_files(&p, out);
+            } else if p.extension().is_some_and(|x| x == "fn") {
+                out.push(p);
+            }
+        }
+    }
+
+    fn pages_of(src: &str, cache: Option<&mut page::LayoutCache>) -> Vec<String> {
+        let mut diags = Diagnostics::default();
+        let d = doc::parse(src, &mut diags);
+        svg::pages(&page::layout_with(&d, &mut diags, cache))
+    }
+
+    #[test]
+    fn cached_layout_matches_full_layout() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut files = Vec::new();
+        fn_files(&root.join("examples"), &mut files);
+        fn_files(&root.join("docs/reference"), &mut files);
+        assert!(files.len() > 5);
+        for f in files {
+            let src = std::fs::read_to_string(&f).unwrap();
+            let mut cache = page::LayoutCache::new();
+            assert_eq!(pages_of(&src, Some(&mut cache)), pages_of(&src, None), "{}", f.display());
+            let lines: Vec<&str> = src.lines().collect();
+            let picks: Vec<usize> = (0..lines.len()).filter(|&i| lines[i].chars().next().is_some_and(char::is_alphabetic)).step_by(5).take(3).collect();
+            for i in picks {
+                for add in [" zz", " a much longer phrase that may wrap onto one more line of the page"] {
+                    let mut edited = lines.clone();
+                    let line = format!("{}{add}", lines[i]);
+                    edited[i] = &line;
+                    let text = edited.join("\n");
+                    assert_eq!(pages_of(&text, Some(&mut cache)), pages_of(&text, None), "{} line {}", f.display(), i + 1);
+                }
+            }
+            assert_eq!(pages_of(&src, Some(&mut cache)), pages_of(&src, None), "{} back", f.display());
+            assert!(cache.reused > 0 || src.lines().count() < 10, "{}", f.display());
+        }
     }
 
     #[test]

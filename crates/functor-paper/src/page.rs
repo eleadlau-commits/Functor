@@ -1,7 +1,10 @@
+use std::collections::hash_map::DefaultHasher;
+use std::collections::HashMap;
+use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 
 use crate::ast::{Align, Block, Env, Inline};
-use crate::diag::Diagnostics;
+use crate::diag::{Diagnostic, Diagnostics};
 use crate::doc::Doc;
 use crate::linebreak::INF;
 use crate::math::{self, LBox};
@@ -60,6 +63,7 @@ pub struct Layout {
     pub author: Option<String>,
 }
 
+#[derive(Clone)]
 enum V {
     Box { h: f64, d: f64, draws: Vec<Draw>, side: Vec<Side>, src: Option<(usize, usize)> },
     Glue { w: f64, stretch: f64, shrink: f64 },
@@ -272,7 +276,68 @@ struct P<'a> {
     head: Vec<V>,
 }
 
+const KEEP: u64 = 4;
+
+struct Cached {
+    before: Option<V>,
+    items: Vec<V>,
+    after_par: bool,
+    notes: usize,
+    tight: bool,
+    diags: Vec<Diagnostic>,
+    used: u64,
+}
+
+#[derive(Default)]
+pub struct LayoutCache {
+    blocks: HashMap<u64, Cached>,
+    gen: u64,
+    pub reused: usize,
+    pub built: usize,
+}
+
+impl LayoutCache {
+    pub fn new() -> Self {
+        Self::default()
+    }
+}
+
+fn context(doc: &Doc, size: f64, measure: f64, look: Look) -> u64 {
+    let mut h = DefaultHasher::new();
+    format!("{:?}", doc.settings).hash(&mut h);
+    size.to_bits().hash(&mut h);
+    measure.to_bits().hash(&mut h);
+    (look as u8).hash(&mut h);
+    let e = &doc.env;
+    e.vec_style.hash(&mut h);
+    for m in [&e.syms, &e.objects, &e.kinds] {
+        let mut v: Vec<_> = m.iter().collect();
+        v.sort();
+        v.hash(&mut h);
+    }
+    let mut labels: Vec<_> = doc.labels.iter().collect();
+    labels.sort_by(|a, b| a.0.cmp(b.0));
+    labels.hash(&mut h);
+    h.finish()
+}
+
+fn tail_key(v: Option<&V>) -> (u8, [u64; 3]) {
+    match v {
+        None => (0, [0; 3]),
+        Some(V::Glue { w, stretch, shrink }) => (1, [w.to_bits(), stretch.to_bits(), shrink.to_bits()]),
+        Some(V::Box { .. }) => (2, [0; 3]),
+        Some(V::Penalty(p)) => (3, [p.to_bits(), 0, 0]),
+        Some(V::NewPage) => (4, [0; 3]),
+        Some(V::Open(_)) => (5, [0; 3]),
+        Some(V::Close) => (6, [0; 3]),
+    }
+}
+
 pub fn layout(doc: &Doc, diags: &mut Diagnostics) -> Layout {
+    layout_with(doc, diags, None)
+}
+
+pub fn layout_with(doc: &Doc, diags: &mut Diagnostics, mut cache: Option<&mut LayoutCache>) -> Layout {
     let s = &doc.settings;
     let width = page_width_pt(&s.page);
     let height = page_height_pt(&s.page);
@@ -310,9 +375,22 @@ pub fn layout(doc: &Doc, diags: &mut Diagnostics) -> Layout {
     } else {
         p.title(doc);
     }
+    let ctx = cache.as_ref().map(|_| context(doc, size, p.measure, look));
+    if let Some(c) = cache.as_deref_mut() {
+        c.gen += 1;
+        c.reused = 0;
+        c.built = 0;
+    }
     for (i, b) in doc.blocks.iter().enumerate() {
         p.src = doc.spans.get(i).copied();
-        p.block(b);
+        match (cache.as_deref_mut(), ctx) {
+            (Some(c), Some(ctx)) if p.lead.is_none() && p.side.is_empty() && p.r.note_src.is_empty() => p.block_cached(b, ctx, c),
+            _ => p.block(b),
+        }
+    }
+    if let Some(c) = cache {
+        let gen = c.gen;
+        c.blocks.retain(|_, x| x.used + KEEP > gen);
     }
     p.src = None;
     let goal = height - 2.0 * margin;
@@ -322,6 +400,56 @@ pub fn layout(doc: &Doc, diags: &mut Diagnostics) -> Layout {
 }
 
 impl P<'_> {
+    fn block_cached(&mut self, b: &Block, ctx: u64, cache: &mut LayoutCache) {
+        let mut h = DefaultHasher::new();
+        ctx.hash(&mut h);
+        b.hash(&mut h);
+        self.src.hash(&mut h);
+        self.r.after_par.hash(&mut h);
+        if has_notes(std::slice::from_ref(b)) {
+            self.r.notes.hash(&mut h);
+        }
+        self.tight.hash(&mut h);
+        self.indent.to_bits().hash(&mut h);
+        self.r.indent.to_bits().hash(&mut h);
+        tail_key(self.v.last()).hash(&mut h);
+        let key = h.finish();
+        if let Some(hit) = cache.blocks.get_mut(&key) {
+            hit.used = cache.gen;
+            cache.reused += 1;
+            if let (Some(new), Some(last)) = (&hit.before, self.v.last_mut()) {
+                *last = new.clone();
+            }
+            self.v.extend(hit.items.iter().cloned());
+            self.r.after_par = hit.after_par;
+            self.r.notes += hit.notes;
+            self.tight = hit.tight;
+            self.r.diags.items.extend(hit.diags.iter().cloned());
+            return;
+        }
+        cache.built += 1;
+        let n0 = self.v.len();
+        let tail0 = tail_key(self.v.last());
+        let (notes0, d0) = (self.r.notes, self.r.diags.items.len());
+        self.block(b);
+        let before = (n0 > 0 && tail_key(self.v.get(n0 - 1)) != tail0).then(|| self.v[n0 - 1].clone());
+        let clean = self.lead.is_none() && self.side.is_empty() && self.r.note_src.is_empty();
+        if clean {
+            cache.blocks.insert(
+                key,
+                Cached {
+                    before,
+                    items: self.v[n0..].to_vec(),
+                    after_par: self.r.after_par,
+                    notes: self.r.notes - notes0,
+                    tight: self.tight,
+                    diags: self.r.diags.items[d0..].to_vec(),
+                    used: cache.gen,
+                },
+            );
+        }
+    }
+
     fn glue(&mut self, w: f64, stretch: f64, shrink: f64) {
         if let Some(V::Glue { w: pw, stretch: ps, shrink: ph }) = self.v.last_mut() {
             if w > *pw {
