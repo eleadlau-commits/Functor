@@ -259,7 +259,10 @@ mod tests {
         let src = "---\nfunctor: 1\ntitle: T\n---\n\nset heading(new_page: 1)\n\n# One\n\nText $sum_(n=1)^infty a_n$ and $sqrt(x)$.\n\n# Two\n\nMore.\n\n===\n\nLast.\n";
         let out = compile_pages(src);
         let pdf = compile_pdf(src);
-        assert_eq!(out.matches("<svg ").count(), pdf.pages);
+        assert_eq!(out.matches("<svg class=\\\"fn-page\\\"").count(), pdf.pages);
+        assert!(out.contains("data-fn-line=\\\"10\\\" data-fn-end-line=\\\"10\\\""));
+        assert!(out.contains("aria-label=\\\"sqrt(x)\\\""));
+        assert!(out.contains(">More.</text>"));
         assert_eq!(pdf.pages, 3);
         assert!(out.contains("\"diagnostics\":[]"));
         assert!(out.contains("xlink:href=\\\"#fp2-"));

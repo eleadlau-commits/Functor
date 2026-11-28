@@ -88,12 +88,18 @@ pub fn covered(s: &str, style: Style) -> bool {
 
 pub enum PItem {
     Text { x: f64, s: String, style: Style, scale: f64, link: bool },
-    Math { x: f64, lbox: Rc<LBox>, link: bool },
+    Math { x: f64, lbox: Rc<LBox>, link: bool, label: Option<Rc<str>> },
     Mark { x: f64, s: String },
 }
 
 pub struct PLine {
     pub items: Vec<PItem>,
+}
+
+fn math_label(html: &str) -> Option<Rc<str>> {
+    let k = html.find(" aria-label=\"")? + 13;
+    let end = html[k..].find('"')?;
+    Some(html[k..k + end].into())
 }
 
 pub fn shape(s: &str, style: Style) -> Vec<(u16, f64, f64)> {
@@ -467,8 +473,8 @@ impl Builder {
                                 placed.push(PItem::Text { x, s: t.clone(), style: *style, scale, link });
                                 x += w * scale;
                             }
-                            Content::Math(_, lb) => {
-                                placed.push(PItem::Math { x, lbox: lb.clone(), link });
+                            Content::Math(h, lb) => {
+                                placed.push(PItem::Math { x, lbox: lb.clone(), link, label: math_label(h) });
                                 x += w;
                             }
                             Content::Mark(t) => {
@@ -505,7 +511,7 @@ impl Builder {
                     let link = wraps.iter().any(|w| w.open.starts_with("<a"));
                     match content {
                         Content::Text(t) => placed.push(PItem::Text { x, s: t.clone(), style: *style, scale: 1.0, link }),
-                        Content::Math(_, lb) => placed.push(PItem::Math { x, lbox: lb.clone(), link }),
+                        Content::Math(h, lb) => placed.push(PItem::Math { x, lbox: lb.clone(), link, label: math_label(h) }),
                         Content::Mark(t) => placed.push(PItem::Mark { x, s: t.clone() }),
                         Content::Indent => {}
                     }

@@ -1,6 +1,6 @@
 const PX_PER_PT = 4 / 3;
 
-export function createPages(host, fn) {
+export function createPages(host, fn, onDraw = () => {}) {
   let on = false;
   let src = null;
   let shown = null;
@@ -52,6 +52,7 @@ export function createPages(host, fn) {
       sheet.lastChild.textContent = `${i + 1} / ${total}`;
     });
     while (host.children.length > total) host.lastChild.remove();
+    onDraw();
   }
 
   function want(now) {

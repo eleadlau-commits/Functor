@@ -53,6 +53,8 @@ let fn;
 let inspect = () => {};
 let dock = null;
 let sync = null;
+let flowSync = null;
+let pageSync = null;
 let pages = null;
 let last = null;
 let timer = 0;
@@ -586,8 +588,10 @@ async function main() {
   if (!tabs.length) tabs.push(fn.native ? makeTab({ name: 'untitled.fn', text: EMPTY }) : makeTab({ name: 'sample.fn', text: sample }));
   const first = tabs[Math.min(Math.max(session?.active ?? 0, 0), tabs.length - 1)];
   view = new EditorView({ parent: $('editor'), state: first.state });
-  sync = createSync(view, previewEl);
-  pages = createPages($('pages'), fn);
+  flowSync = createSync(view, previewEl);
+  pageSync = createSync(view, $('pages'));
+  sync = flowSync;
+  pages = createPages($('pages'), fn, () => pageSync.mark());
   $('locate').addEventListener('click', () => sync.toPreview());
   activate(first);
   if (fn.native) {
@@ -613,7 +617,7 @@ async function main() {
     previewEl.hidden = on;
     rightEl.classList.toggle('paged', on);
     paged.setAttribute('aria-pressed', String(on));
-    $('locate').disabled = on;
+    sync = on ? pageSync : flowSync;
     store.set(KEY_PAGED, on ? '1' : '0');
     pages.show(on);
   };

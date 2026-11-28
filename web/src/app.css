@@ -193,7 +193,13 @@ button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 18%, 
 .pages { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .fn-sheet { margin: 0; width: min(100%, var(--fn-sheet-width, 794px)); }
 .fn-sheet-paper { aspect-ratio: var(--fn-sheet-ratio, 210 / 297); background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .12), 0 8px 24px rgba(0, 0, 0, .06); }
-.fn-sheet-paper svg { display: block; width: 100%; height: auto; }
+.fn-sheet-paper { position: relative; }
+.fn-sheet-paper > svg { display: block; width: 100%; height: auto; }
+.fn-page .fn-ghost { white-space: pre; }
+.fn-page .fn-ghost::selection { fill: transparent; background: color-mix(in srgb, var(--accent) 30%, transparent); }
+.fn-page g.fn-sync-here > rect.fn-hit { fill: color-mix(in srgb, var(--accent) 7%, transparent); }
+.fn-glow { position: absolute; pointer-events: none; border-radius: 2px; background: color-mix(in srgb, var(--accent) 40%, transparent); animation: fn-glow 1.6s ease-out forwards; }
+@keyframes fn-glow { from { opacity: 1; } to { opacity: 0; } }
 .fn-sheet-n { text-align: center; font-size: 12px; color: var(--muted); padding: 4px 0 12px; font-variant-numeric: tabular-nums; }
 .right.paged { background: color-mix(in srgb, var(--ink) 6%, var(--bg, transparent)); }
 @container (max-width: 700px) { .preview .fn-doc { padding: 1.2em; } }
@@ -222,6 +228,8 @@ button.toggle[aria-pressed="true"] { color: var(--ink); background: color-mix(in
   .pages { display: block; }
   .fn-sheet { width: 100%; break-after: page; }
   .fn-sheet-paper { box-shadow: none; }
+  .fn-page g.fn-sync-here > rect.fn-hit { fill: transparent; }
+  .fn-glow { display: none; }
   .fn-sheet-n { display: none; }
 }
 .dock { display: flex; flex-direction: column; min-height: 0; background: var(--panel); }

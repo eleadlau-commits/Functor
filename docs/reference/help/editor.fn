@@ -42,7 +42,8 @@ Click **Pages** to show the preview as pages, like the PDF. Click it again to go
 | Line breaks | fit the width of the preview | the same as the PDF |
 | Page breaks | a dashed line | a new page |
 | Margin notes, equation numbers | at the side | at the same place as in the PDF |
-| Double-click and **Locate** | yes | no |
+| Double-click and **Locate** | yes | yes |
+| Select and copy text | yes | yes, word by word |
 | Speed | each change shows at once | the pages update about a quarter second after you stop typing |
 
 ```text
@@ -75,4 +76,4 @@ Each block in the HTML output tells which source lines it comes from.
 
 The editor finds the block, and then finds the same word in the lines of that block. Math is found by its source text. So a jump is exact to the word, but a word that the line breaker splits with a hyphen goes to the start of its block.
 
-The PDF and the **Pages** view have no jumps. Use the long page to find a place, then go back to **Pages** or export the PDF.
+In the **Pages** view, each block on a page has the same `data-fn-line` and `data-fn-end-line`, and each word has a clear text copy over the drawn word. So the jumps work the same way. The jump goes to the top-level block, so a word in a `:::` block is found in the lines of the full `:::` block. The PDF file has no jumps.

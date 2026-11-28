@@ -1,5 +1,5 @@
 const WORD = /[\p{L}\p{N}_]/u;
-const SKIP = 'svg, .fn-num, .fn-env-name, .fn-eqnum, .fn-qed, .fn-env-sep';
+const SKIP = 'svg:not(.fn-page), .fn-num, .fn-env-name, .fn-eqnum, .fn-qed, .fn-env-sep';
 const BLOCK = '[data-fn-line], [data-fn-rel]';
 
 export function blockLines(el) {
@@ -108,7 +108,31 @@ function mathAround(lineText, col) {
   return null;
 }
 
+function glow(rect, el) {
+  const paper = el.closest?.('.fn-sheet-paper') || el.parentElement?.closest('.fn-sheet-paper');
+  if (!paper) return false;
+  const p = paper.getBoundingClientRect();
+  const g = document.createElement('div');
+  g.className = 'fn-glow';
+  g.style.left = `${rect.left - p.left - 2}px`;
+  g.style.top = `${rect.top - p.top - 1}px`;
+  g.style.width = `${rect.width + 4}px`;
+  g.style.height = `${rect.height + 2}px`;
+  paper.append(g);
+  setTimeout(() => g.remove(), 1600);
+  return true;
+}
+
+function caretInSvg(target, x) {
+  if (!(target instanceof SVGTextElement) || !target.firstChild) return null;
+  const r = target.getBoundingClientRect();
+  const n = target.firstChild;
+  const offset = Math.round(Math.min(Math.max((x - r.left) / Math.max(r.width, 1), 0), 1) * n.data.length);
+  return { node: n, offset: Math.min(offset, n.data.length - 1) };
+}
+
 function flash(el) {
+  if (el instanceof SVGElement && glow(el.getBoundingClientRect(), el)) return;
   el.classList.remove('fn-sync-flash');
   void el.getBoundingClientRect();
   el.classList.add('fn-sync-flash');
@@ -116,6 +140,7 @@ function flash(el) {
 }
 
 function highlight(range) {
+  if (glow(range.getBoundingClientRect(), range.startContainer.parentElement)) return;
   if (typeof Highlight === 'undefined' || !CSS.highlights) return;
   CSS.highlights.set('fn-sync', new Highlight(range));
   clearTimeout(highlight.timer);
@@ -138,7 +163,7 @@ export function createSync(view, previewEl) {
       const m = nth(mathRe(label), src, same.indexOf(math));
       if (m) sel = { anchor: span.from + m.index, head: span.from + m.index + m[0].length };
     } else {
-      const caret = caretAt(e.clientX, e.clientY);
+      const caret = caretInSvg(e.target, e.clientX) || caretAt(e.clientX, e.clientY);
       const w = caret && caret.node.nodeType === Node.TEXT_NODE && wordAround(caret.node.data, caret.offset);
       if (w) {
         const re = wordRe(w.word);
