@@ -112,12 +112,29 @@ async function pump() {
   }
 }
 
+let flowStale = false;
+let chrome = 0;
+
+function drawFlow() {
+  flowStale = false;
+  patch(previewEl, last);
+  if (window.functorNotes) window.functorNotes(previewEl);
+}
+
 function show(out) {
   last = out;
   if (active) active.out = out;
-  patch(previewEl, last);
-  if (window.functorNotes) window.functorNotes(previewEl);
-  rebreak();
+  if (previewEl.hidden) flowStale = true;
+  else drawFlow();
+  if (!chrome) chrome = requestAnimationFrame(() => {
+    chrome = 0;
+    setTimeout(updateChrome, 0);
+  });
+}
+
+function updateChrome() {
+  if (!last) return;
+  if (!previewEl.hidden) rebreak();
   const errors = last.diagnostics.filter((d) => d.severity === 'error').length;
   const warnings = last.diagnostics.length - errors;
   const parts = [fn.native ? `Compiled in ${last.nativeMs.toFixed(1)} ms (native)` : `Compiled in ${last.ms.toFixed(1)} ms`];
@@ -593,7 +610,7 @@ async function main() {
   flowSync = createSync(view, previewEl);
   pageSync = createSync(view, $('pages'));
   sync = flowSync;
-  pages = createPages($('pages'), fn, () => pageSync.mark());
+  pages = createPages($('pages'), fn, () => requestAnimationFrame(() => pageSync.mark()));
   $('locate').addEventListener('click', () => sync.toPreview());
   activate(first);
   if (fn.native) {
@@ -617,6 +634,10 @@ async function main() {
   const paged = $('paged');
   const setPaged = (on) => {
     previewEl.hidden = on;
+    if (!on && flowStale && last) {
+      drawFlow();
+      rebreak();
+    }
     rightEl.classList.toggle('paged', on);
     paged.setAttribute('aria-pressed', String(on));
     sync = on ? pageSync : flowSync;

@@ -84,72 +84,92 @@ fn glyph_store(app: &AppHandle) -> Option<PathBuf> {
     app.path().app_cache_dir().ok().map(|d| d.join("glyphs.txt"))
 }
 
-thread_local! {
-    static CACHE_LOADED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+type Job = Box<dyn FnOnce() -> String + Send>;
+
+struct Compiler(Mutex<std::sync::mpsc::Sender<(Job, std::sync::mpsc::Sender<String>)>>);
+
+fn start_compiler(store: Option<PathBuf>) -> Compiler {
+    let (tx, rx) = std::sync::mpsc::channel::<(Job, std::sync::mpsc::Sender<String>)>();
+    std::thread::Builder::new()
+        .name("functor-compiler".into())
+        .spawn(move || {
+            if let Some(text) = store.as_ref().and_then(|p| std::fs::read_to_string(p).ok()) {
+                glyph::import_cache(&text);
+            }
+            for (job, reply) in rx {
+                let _ = reply.send(job());
+                if let Some(file) = store.as_ref().filter(|_| glyph::take_dirty()) {
+                    let tmp = file.with_extension("tmp");
+                    let _ = file
+                        .parent()
+                        .map_or(Ok(()), std::fs::create_dir_all)
+                        .and_then(|_| std::fs::write(&tmp, glyph::export_cache()))
+                        .and_then(|_| std::fs::rename(&tmp, file));
+                }
+            }
+        })
+        .expect("compiler thread");
+    Compiler(Mutex::new(tx))
 }
 
-fn with_glyph_cache<T>(app: &AppHandle, f: impl FnOnce() -> T) -> T {
-    let file = glyph_store(app);
-    if !CACHE_LOADED.with(|c| c.replace(true)) {
-        if let Some(text) = file.as_ref().and_then(|p| std::fs::read_to_string(p).ok()) {
-            glyph::import_cache(&text);
-        }
-    }
-    let out = f();
-    if let Some(file) = file.filter(|_| glyph::take_dirty()) {
-        let tmp = file.with_extension("tmp");
-        let _ = file
-            .parent()
-            .map_or(Ok(()), std::fs::create_dir_all)
-            .and_then(|_| std::fs::write(&tmp, glyph::export_cache()))
-            .and_then(|_| std::fs::rename(&tmp, &file));
-    }
-    out
+async fn on_compiler(compiler: State<'_, Compiler>, job: impl FnOnce() -> String + Send + 'static) -> Result<String, String> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    compiler.0.lock().unwrap().send((Box::new(job), tx)).map_err(|e| e.to_string())?;
+    tauri::async_runtime::spawn_blocking(move || rx.recv().map_err(|e| e.to_string())).await.map_err(|e| e.to_string())?
+}
+
+fn timed(t: Instant, json: String) -> String {
+    format!("{{\"nativeMs\":{},{}", t.elapsed().as_secs_f64() * 1000.0, &json[1..])
 }
 
 #[tauri::command]
-fn compile(app: AppHandle, src: String, width: Option<f64>) -> String {
-    let t = Instant::now();
-    let out = with_glyph_cache(&app, || functor_paper::compile_width(&src, width));
-    let json = out.to_json();
-    format!("{{\"nativeMs\":{},{}", t.elapsed().as_secs_f64() * 1000.0, &json[1..])
+async fn compile(compiler: State<'_, Compiler>, src: String, width: Option<f64>) -> Result<String, String> {
+    on_compiler(compiler, move || {
+        let t = Instant::now();
+        let json = functor_paper::compile_width(&src, width).to_json();
+        timed(t, json)
+    })
+    .await
 }
 
 thread_local! {
     static SESSION: std::cell::RefCell<functor_paper::incr::Session> = std::cell::RefCell::new(functor_paper::incr::Session::new());
-}
-
-#[tauri::command]
-fn compile_parts(app: AppHandle, src: String, width: Option<f64>, reset: bool) -> String {
-    let t = Instant::now();
-    let json = SESSION.with(|s| {
-        let mut s = s.borrow_mut();
-        if reset {
-            s.reset();
-        }
-        with_glyph_cache(&app, || s.compile(&src, width)).to_json().to_string()
-    });
-    format!("{{\"nativeMs\":{},{}", t.elapsed().as_secs_f64() * 1000.0, &json[1..])
-}
-
-thread_local! {
     static PAGES: std::cell::RefCell<functor_paper::PageSession> = std::cell::RefCell::new(functor_paper::PageSession::new());
 }
 
 #[tauri::command]
-fn compile_pages(app: AppHandle, src: String, reset: bool) -> String {
-    PAGES.with(|p| {
-        let mut p = p.borrow_mut();
-        if reset {
-            p.reset();
-        }
-        with_glyph_cache(&app, || p.compile(&src))
+async fn compile_parts(compiler: State<'_, Compiler>, src: String, width: Option<f64>, reset: bool) -> Result<String, String> {
+    on_compiler(compiler, move || {
+        let t = Instant::now();
+        let json = SESSION.with(|s| {
+            let mut s = s.borrow_mut();
+            if reset {
+                s.reset();
+            }
+            s.compile(&src, width).to_json().to_string()
+        });
+        timed(t, json)
     })
+    .await
 }
 
 #[tauri::command]
-fn glyph(app: AppHandle, recipe: String) -> String {
-    with_glyph_cache(&app, || functor_paper::glyph_svg(&recipe)).unwrap_or_default()
+async fn compile_pages(compiler: State<'_, Compiler>, src: String, reset: bool) -> Result<String, String> {
+    on_compiler(compiler, move || {
+        PAGES.with(|p| {
+            let mut p = p.borrow_mut();
+            if reset {
+                p.reset();
+            }
+            p.compile(&src)
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+async fn glyph(compiler: State<'_, Compiler>, recipe: String) -> Result<String, String> {
+    on_compiler(compiler, move || functor_paper::glyph_svg(&recipe).unwrap_or_default()).await
 }
 
 #[tauri::command]
@@ -266,6 +286,11 @@ fn main() {
     builder
         .plugin(tauri_plugin_dialog::init())
         .manage(Files::default())
+        .setup(|app| {
+            let store = glyph_store(app.handle());
+            app.manage(start_compiler(store));
+            Ok(())
+        })
         .on_window_event(|window, event| {
             if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
                 window.app_handle().exit(0);
