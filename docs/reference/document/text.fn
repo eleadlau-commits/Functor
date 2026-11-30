@@ -35,6 +35,18 @@ Functor changes some signs to the correct typographic sign.
 | `yes---no` | yes---no | em dash |
 | `Theorem~2` | Theorem~2 | a space that does not break |
 
+# Signs that the text font does not have
+
+The text font has Latin letters and punctuation. When you type another sign in text, Functor takes it from the math font, so it looks the same in HTML, in the page view and in the PDF.
+
+| Type in text | Functor sets |
+|:--|:--|
+| `③`, `⑫`, `⓪` | $(3).circle$, $(12).circle$, $(0).circle$, the same as `(3).circle` in math |
+| `ⓐ`, `Ⓑ` | $("a").circle$, $("B").circle$ |
+| `→`, `≈`, `Ω`, `∀` | $to$, $approx$, $Omega$, $forall$ |
+
+A sign that neither font has gives a warning, because the PDF and the page view leave a gap there. In math, write the recipe: `(3).circle`, not `③`.
+
 # Margin notes
 
 `^[...]` right after a word makes a numbered note. The note can hold math and marks.

@@ -1,7 +1,9 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::ast::Inline;
 use crate::diag::{did_you_mean, Diagnostics};
+use crate::text::{self, Style};
+use crate::{glyph, symbols};
 
 pub struct Span {
     pub text: String,
@@ -47,7 +49,7 @@ pub struct Ctx<'a> {
 }
 
 pub fn parse_inline(span: &Span, ctx: &mut Ctx) -> Vec<Inline> {
-    let mut p = Parser { s: &span.text, span, i: 0, ctx };
+    let mut p = Parser { s: &span.text, span, i: 0, ctx, missing: HashSet::new() };
     p.run(None)
 }
 
@@ -56,6 +58,7 @@ struct Parser<'a, 'b, 'c> {
     span: &'a Span,
     i: usize,
     ctx: &'b mut Ctx<'c>,
+    missing: HashSet<char>,
 }
 
 const ESCAPABLE: &str = "\\$*_`{}[]@#!|~\"'-^";
@@ -132,7 +135,15 @@ impl Parser<'_, '_, '_> {
                 }
                 None => {
                     self.i = start + c.len_utf8();
-                    text.push(c);
+                    match self.missing_glyph(c, start) {
+                        Some(n) => {
+                            if !text.is_empty() {
+                                out.push(Inline::Text(std::mem::take(&mut text)));
+                            }
+                            out.push(n);
+                        }
+                        None => text.push(c),
+                    }
                 }
             }
         }
@@ -140,6 +151,25 @@ impl Parser<'_, '_, '_> {
             out.push(Inline::Text(text));
         }
         out
+    }
+
+    fn missing_glyph(&mut self, c: char, start: usize) -> Option<Inline> {
+        if c.is_whitespace() || c.is_control() || text::covered(c.encode_utf8(&mut [0; 4]), Style::default()) {
+            return None;
+        }
+        let (line, col) = self.span.pos(start);
+        if let Some(src) = symbols::circled(c) {
+            return Some(Inline::Math { src, line, col });
+        }
+        let cp = symbols::duplicate_of(c as u32).map_or(c as u32, |d| d.0);
+        if glyph::Glyph::from_font(cp, false).is_some() {
+            let src = char::from_u32(cp).unwrap_or(c).to_string();
+            return Some(Inline::Math { src, line, col });
+        }
+        if self.missing.insert(c) {
+            self.warning(start, format!("The text font has no glyph for `{c}`."), Some("The PDF and the page view leave a gap here. Remove the character, or write a Functor symbol in math.".into()));
+        }
+        None
     }
 
     fn punctuation(&self, c: char) -> Option<(char, usize)> {
@@ -425,6 +455,15 @@ mod tests {
             text,
             "\u{201C}Quote\u{201D} and \u{2018}single\u{2019}, don\u{2019}t, pages 3\u{2013}5 \u{2014} see Theorem\u{A0}2. Not [a--b], \"raw\" a--b"
         );
+    }
+
+    #[test]
+    fn missing_text_glyphs_use_math() {
+        let (out, d) = parse("term ③, ⑤a, ⓑ and a → b, 日");
+        let math: Vec<&str> = out.iter().filter_map(|i| if let Inline::Math { src, .. } = i { Some(src.as_str()) } else { None }).collect();
+        assert_eq!(math, ["(3).circle", "(5).circle", "(\"b\").circle", "→"]);
+        assert_eq!(d.items.len(), 1);
+        assert!(d.items[0].message.contains("`日`"));
     }
 
     #[test]
