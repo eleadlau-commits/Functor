@@ -505,3 +505,33 @@ Total: 12 of 20 (8 before). The modules (`use logic`, ...) are the next step.
 
 - A parse node does not keep the name of its glyph, so the parser decides label or index from the source text of the base, and it follows `sym` names.
 - The edge of a diagram read only labels. It now also reads an index on a relation, so `f: A sim_g B` still has a label.
+
+## Standard modules, step 2
+
+`use logic` loads a standard module. A module is a file of `sym` lines in `functor-symbols/std/`, so it adds no new syntax and you can read it as Functor.
+
+```mermaid
+flowchart LR
+  U["use logic"] --> F["std/logic.fn<br/>sym Th = &quot;Th&quot; ..."]
+  F --> S["your sym table"]
+  S --> G["upright function names"]
+  W["Th with no use"] -. warning .-> H["hint: write use logic"]
+```
+
+- Six modules: `algebra` (24 names), `logic` (12), `cat` (17), `analysis` (12), `prob` (10), `linalg` (6).
+- A test refuses a module name that hides a built-in name, and a name with two looks in two modules (`Mod` is in `logic` and `cat` with one look).
+- A name from a module that is not loaded gives a warning that names the module.
+
+| Layer (standard notation) | Before | Now | Gap |
+|:--|:-:|:-:|:--|
+| Meaning | 3 | 4 | Modules hold function names only. No own kinds yet. |
+| Style | 2 | 2 | No style rule for function names or named categories yet. |
+| Construction | 3 | 4 | A module is plain `sym` lines, read by the same code as your own. |
+| Layout | 4 | 4 | No change. |
+
+Total: 14 of 20 (12 after step 0). Next: `kind` (named categories with one style rule), then `use "file.fn"`.
+
+### Key hiccups
+
+- The branch rules allow one branch, so steps 0 and 2 are in one PR.
+- `use` works in documents only. A single formula in functor-js cannot load a module yet, because the declarations live in `functor-paper`.

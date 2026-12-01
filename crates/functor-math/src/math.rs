@@ -1328,7 +1328,11 @@ impl Parser<'_, '_, '_> {
             let names = symbols::all_names();
             let mut user: Vec<&str> = self.ctx.env.syms.keys().map(String::as_str).collect();
             user.extend(names.iter().copied());
-            if let Some(s) = did_you_mean(word, user) {
+            let modules = symbols::std_word_modules(word);
+            if !modules.is_empty() {
+                let uses = modules.iter().map(|m| format!("`use {m}`")).collect::<Vec<_>>().join(" or ");
+                self.warn(start, format!("`{word}` is not loaded, so it shows as single letters."), Some(format!("It is a name in a standard module. Write {uses} after the front matter.")));
+            } else if let Some(s) = did_you_mean(word, user) {
                 self.err(start, format!("Unknown symbol `{word}`."), Some(format!("Did you mean `{s}`?")));
             } else if !ops.is_empty() {
                 self.err(start, format!("Unknown symbol `{word}`."), Some(format!("Define it with `sym {word} = ...`, or write single letters with spaces.")));
@@ -3433,5 +3437,34 @@ mod tests {
     fn a_mod_group_gets_a_quad() {
         assert!(wide("a equiv b (mod n)") > wide("a equiv b") + wide("(mod n)") + 900.0);
         assert!(wide("b (m o d)") < wide("b") + wide("(m o d)") + 100.0);
+    }
+
+    #[test]
+    fn std_modules_are_tidy() {
+        let mut seen: std::collections::HashMap<&str, &str> = std::collections::HashMap::new();
+        for (m, _, src) in symbols::STD_MODULES {
+            assert!(!src.trim().is_empty(), "{m}");
+            for line in src.lines().filter(|l| !l.trim().is_empty()) {
+                assert!(line.starts_with("sym "), "{m}: {line}");
+            }
+            for (w, r) in symbols::std_words(src) {
+                assert!(!symbols::all_names().contains(&w), "{m}: {w} hides a built-in name");
+                assert!(symbols::function(w).is_none() && symbols::greek(w).is_none() && symbols::space(w).is_none(), "{m}: {w}");
+                assert!(!symbols::CALLS.contains(&w), "{m}: {w}");
+                assert!(quoted_name(r).is_some(), "{m}: {w} = {r}");
+                if let Some(prev) = seen.insert(w, r) {
+                    assert_eq!(prev, r, "{w} has two looks in two modules");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn an_unloaded_module_word_names_its_module() {
+        let (_, d) = run("Th(S)", false);
+        assert_eq!(d.len(), 1, "{d:?}");
+        assert!(d[0].hint.as_deref().unwrap_or("").contains("use logic"), "{d:?}");
+        let (_, d) = run("Sym(V)", false);
+        assert!(d[0].hint.as_deref().unwrap_or("").contains("use algebra` or `use linalg"), "{d:?}");
     }
 }
