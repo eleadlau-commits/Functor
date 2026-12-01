@@ -475,7 +475,8 @@ impl Parser<'_, '_, '_> {
                     None => (cp, class),
                 };
                 if glyph::font_glyph(cp, false).is_none() {
-                    self.err(start, format!("The font has no glyph for `{c}`."), Some("Use a named symbol instead, or build it from a base and operations.".into()));
+                    let hint = symbols::circled(c).map_or("Use a named symbol instead, or build it from a base and operations.".into(), |r| format!("Write `{r}`."));
+                    self.err(start, format!("The font has no glyph for `{c}`."), Some(hint));
                     return None;
                 }
                 let ops = self.ops();
@@ -1938,14 +1939,15 @@ fn layout(node: &Node, st: St) -> LBox {
             let t = 40.0 * s;
             let gap = if st.display { 110.0 } else { 70.0 } * s;
             let pad = 80.0 * s;
-            let w = n.w.max(d.w) + 2.0 * pad;
+            let side = 60.0 * s;
+            let w = n.w.max(d.w) + 2.0 * (pad + side);
             let mut out = LBox::empty();
             out.w = w;
             let ny = axis + t / 2.0 + gap + n.d;
             let dy = axis - t / 2.0 - gap - d.h;
             out.h = ny + n.h;
             out.d = -(dy - d.d);
-            out.items.push((Affine::translate(pad / 2.0, axis - t / 2.0), Draw::Rule(w - pad, t)));
+            out.items.push((Affine::translate(pad / 2.0 + side, axis - t / 2.0), Draw::Rule(w - pad - 2.0 * side, t)));
             let (nw, dw) = (n.w, d.w);
             out.place(n, (w - nw) / 2.0, ny);
             out.place(d, (w - dw) / 2.0, dy);

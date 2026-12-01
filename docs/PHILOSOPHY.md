@@ -444,3 +444,32 @@ Total for dock panels: 19 of 20.
 - Tauri sends an event to all windows, the sender too. Each message has a `from` field, and each side ignores its own messages.
 - A web pop-out can be blocked by the browser. The editor then says so in the status line, and the panel stays in its dock.
 
+
+## Signs outside the text font
+
+A sign such as `③`, `→` or `Ω` in text had no glyph in the text font. The PDF left a gap, and the page view drew a fallback font squeezed into half an em. Now the text parser sends each such sign to the math engine. A circled number becomes the recipe `(3).circle`, so it uses the same built glyph as math.
+
+```mermaid
+flowchart LR
+  T["Sign in text"] --> F{"Text font has it?"}
+  F -->|yes| X["Text glyph"]
+  F -->|no| C{"Circled number or letter?"}
+  C -->|yes| R["Recipe (3).circle"]
+  C -->|no| M{"Math font has it?"}
+  M -->|yes| G["Math glyph"]
+  M -->|no| W["Warning"]
+```
+
+| Principle | Score | What it does | Gap |
+|:--|:-:|:--|:--|
+| Construction | 5 | One form for each sign: text `③` and math `(3).circle` are the same recipe and the same cached glyph. In math, `③` gives an error with the hint `(3).circle`. | None. |
+| Glyph | 4 | The font glyph when there is one, otherwise a built glyph. The ink box of a circle is now the circle, so a circled glyph has no extra space at its right. | A sign that neither font has (for example CJK) still leaves a gap, with a warning. |
+| Personal use | 5 | Notes with circled diagram marks look the same in HTML, the page view and the PDF. | None. |
+| Speed | 5 | One font lookup for each sign outside Latin text. | None. |
+
+Total: 19 of 20.
+
+### Key hiccups
+
+- The arc bounds in `path_points` added the radius to the end point, not the center. The ink box of each circle was too wide by one radius.
+- A fraction had only 0.04 em of space at each side, so `frac(y z, L^2) 2 Omega` put the 2 against the superscript. Each side now has 0.1 em more, near the space TeX uses.

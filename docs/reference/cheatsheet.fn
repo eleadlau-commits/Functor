@@ -95,6 +95,7 @@ Use @eq:work.
 | `{n}` after `let n = 3` | Value in text, not in math |
 | `"quotes"`, `'single'`, `--`, `---`, `Theorem~2` | Curly quotes, en dash, em dash, space that does not break |
 | `\$`, `\@`, `\*`, `\_`, `\{`, `\"` | The plain sign |
+| `③`, `→`, `Ω` typed in text | Drawn from the math font: `③` is `(3).circle` |
 
 Blocks are `::: kind` and `:::`. The kinds are theorem, lemma, corollary, proposition, definition, example, remark, proof, note, figure, quote. Options: `{#thm:a title="Name"}`. A figure has a line `Caption: text`. The kinds theorem to remark share one count. `set remark(numbering: none)` removes the number from each remark; `{numbering=none}` removes it from one block.
 

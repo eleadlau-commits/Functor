@@ -427,6 +427,26 @@ fn circle_path(cx: f64, cy: f64, r: f64) -> String {
     format!("M{} {}A{r} {r} 0 1 0 {} {}A{r} {r} 0 1 0 {} {}Z", cx - r, cy, cx + r, cy, cx - r, cy)
 }
 
+fn arc_center(from: (f64, f64), c: &[f64]) -> (f64, f64, f64, f64) {
+    let (x1, y1, x2, y2) = (from.0, from.1, c[5], c[6]);
+    let (mut rx, mut ry) = (c[0].abs(), c[1].abs());
+    let (hx, hy) = ((x1 - x2) / 2.0, (y1 - y2) / 2.0);
+    let (mx, my) = ((x1 + x2) / 2.0, (y1 + y2) / 2.0);
+    if rx == 0.0 || ry == 0.0 {
+        return (mx, my, hx.abs(), hy.abs());
+    }
+    let lambda = hx * hx / (rx * rx) + hy * hy / (ry * ry);
+    if lambda > 1.0 {
+        rx *= lambda.sqrt();
+        ry *= lambda.sqrt();
+    }
+    let num = rx * rx * ry * ry - rx * rx * hy * hy - ry * ry * hx * hx;
+    let den = rx * rx * hy * hy + ry * ry * hx * hx;
+    let sign = if (c[3] != 0.0) != (c[4] != 0.0) { 1.0 } else { -1.0 };
+    let k = if den > 0.0 { sign * (num / den).max(0.0).sqrt() } else { 0.0 };
+    (mx + k * rx * hy / ry, my - k * ry * hx / rx, rx, ry)
+}
+
 pub fn path_points(p: &str) -> Vec<(f64, f64)> {
     let mut pts = Vec::new();
     let mut nums: Vec<f64> = Vec::new();
@@ -449,9 +469,9 @@ pub fn path_points(p: &str) -> Vec<(f64, f64)> {
             'A' => {
                 for c in nums.chunks(7) {
                     if c.len() == 7 {
-                        let r = c[0];
-                        pts.push((c[5] - r, c[6] - r));
-                        pts.push((c[5] + r, c[6] + r));
+                        let (cx, cy, rx, ry) = arc_center(*cur, c);
+                        pts.push((cx - rx, cy - ry));
+                        pts.push((cx + rx, cy + ry));
                         *cur = (c[5], c[6]);
                         pts.push(*cur);
                     }
@@ -667,6 +687,14 @@ pub fn import_cache(text: &str) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn circle_ink_box_is_the_circle() {
+        let pts = path_points(&circle_path(10.0, 5.0, 100.0));
+        let x1 = pts.iter().map(|p| p.0).fold(f64::MIN, f64::max);
+        let x0 = pts.iter().map(|p| p.0).fold(f64::MAX, f64::min);
+        assert!((x0 + 90.0).abs() < 1e-6 && (x1 - 110.0).abs() < 1e-6, "{x0} {x1}");
+    }
 
     #[test]
     fn table_loads_and_has_sum() {

@@ -181,6 +181,20 @@ pub const DUPLICATES: &[(u32, u32, &str)] = &[
     (0x27C2, 0x22A5, "perp"),
 ];
 
+pub fn circled(c: char) -> Option<String> {
+    let n = match c as u32 {
+        0x24EA => 0,
+        cp @ 0x2460..=0x2473 => cp - 0x2460 + 1,
+        cp @ 0x3251..=0x325F => cp - 0x3251 + 21,
+        cp @ 0x32B1..=0x32BF => cp - 0x32B1 + 36,
+        cp @ 0x2780..=0x2789 => cp - 0x2780 + 1,
+        cp @ 0x24B6..=0x24CF => return Some(format!("(\"{}\").circle", char::from_u32(cp - 0x24B6 + 'A' as u32)?)),
+        cp @ 0x24D0..=0x24E9 => return Some(format!("(\"{}\").circle", char::from_u32(cp - 0x24D0 + 'a' as u32)?)),
+        _ => return None,
+    };
+    Some(format!("({n}).circle"))
+}
+
 pub fn duplicate_of(cp: u32) -> Option<(u32, &'static str)> {
     DUPLICATES.iter().find(|(d, _, _)| *d == cp).map(|(_, c, n)| (*c, *n))
 }
