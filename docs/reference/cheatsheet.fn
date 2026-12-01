@@ -166,7 +166,8 @@ Examples: `R.bb`, `g.frak`, `L.script`, `d.up`, `v.bold`, `integral.x2.circle`, 
 | `grid(a, b; c, d)` | Grid with no fence |
 | `abs(x)`, `norm(v)`, `inner(u, v)`, `floor(x)`, `ceil(x)` | Bars, double bars, angle brackets, floor, ceiling |
 | `wrap(L.script, x + y)`, `wrap(T.frak, S.frak, a)` | Any symbol as a fence |
-| `A to^f B`, `A to_p B`, `x =^"def" y` | Label above or below a relation; the arrow grows to fit |
+| `A to^f B`, `A to_p B`, `x =^"def" y` | Label above or below an arrow or `=`; the arrow grows to fit |
+| `x approx_S y`, `a equiv_n b`, `a equiv b (mod n)` | On other relations a script is an index at the side. `(mod n)` gets a wide space. |
 
 **Diagrams.** A diagram is a grid with arrows: the cells, a bar, then each arrow as a map. Two cells with the same content: write the position, `2.1` (row 2, column 1). Any relation can be the arrow. `to.bend` curves an arrow to its left, `to.bend.flipv` to its right, `to.bend.bend` twice as much. `A to A` is a loop on a free side; `to.rot` and `to.turn` move it a quarter or a half circle. An arrow between two named arrows is a 2-cell. When two arrows cross, the arrow written first gets a gap.
 
@@ -209,6 +210,7 @@ $$ {#eq:square}
 | `set greek(...)` | a Greek name and `alt`, `up` or `bold`: `phi: alt` |
 | `set le(...)`, any symbol name | `style:` one to three of `alt` `bold` `small` `tall` `wide` `bend` `slant` `taper`: `set le(style: alt)` gives ⩽ for each `le`, `set implies(style: wide)` gives ⟹ |
 | `set sum(...)`, `set integral(...)`, `set lim(...)`, other big operators and functions with limits | `limits: over` or `side` |
+| `set approx(...)`, `set to(...)`, any relation | `scripts: label` (above and below) or `side` (an index) |
 | `set limits(...)` | `overhang: off` keeps each limit inside the width of its operator |
 | `set document(...)` | `style: quiet`, `classic`, `lecture`, `compact` or `board`; `accent: #4a6a85` |
 | `set heading(...)` | `numbering: none`, `new_page: 1` (each `#` heading starts a page; `2` adds `##`) |

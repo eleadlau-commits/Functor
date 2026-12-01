@@ -377,6 +377,13 @@ impl DocParser<'_> {
                         self.diags.error(n, arg_col, format!("`{v}` is not a value for `overhang`."), Some("Use `on` or `off`.".into()));
                     }
                 }
+                (t, "scripts") => {
+                    if v == "label" || v == "side" {
+                        self.env.kinds.insert(format!("{t}.scripts"), v);
+                    } else {
+                        self.diags.error(n, arg_col, format!("`{v}` is not a place for scripts."), Some("Use `label` (above and below, as on an arrow) or `side` (at the side, as on a letter).".into()));
+                    }
+                }
                 (t, "limits") => {
                     if crate::symbols::LIMITS.contains(&v.as_str()) {
                         self.env.kinds.insert(format!("{t}.limits"), v);

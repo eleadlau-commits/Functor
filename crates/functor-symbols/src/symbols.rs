@@ -424,12 +424,20 @@ pub const SYMBOL_STYLE_OPS: &[&str] = &["alt", "bold", "small", "tall", "wide", 
 
 pub const LIMITS: &[&str] = &["over", "side"];
 
+pub fn is_label_relation(cp: u32) -> bool {
+    matches!(cp, 0x3D | 0x2190..=0x21FF | 0x27F0..=0x27FF | 0x2900..=0x297F | 0x2B00..=0x2B4F)
+}
+
 pub fn symbol_set_options(name: &str) -> &'static [&'static str] {
     if ARROW_KINDS.contains(&name) {
         return &[];
     }
     if let Some(n) = named(name) {
-        return if n.large { &["style", "limits"] } else { &["style"] };
+        return match (n.large, n.class) {
+            (true, _) => &["style", "limits"],
+            (false, Class::Rel) => &["style", "scripts"],
+            _ => &["style"],
+        };
     }
     match function(name) {
         Some(Limits::Display) => &["limits"],
