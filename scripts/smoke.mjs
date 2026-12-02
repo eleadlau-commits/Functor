@@ -326,6 +326,19 @@ try {
   const overflow = await mobile.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
   if (overflow) fail('horizontal scroll on phone width');
   if (shots) await mobile.screenshot({ path: `${shots}/site-mobile.png` });
+  await mobile.waitForSelector('.preview .fn-doc', { timeout: 10000 });
+  const reader = await mobile.evaluate(() => ({
+    reading: document.body.classList.contains('reading'),
+    editor: document.querySelector('.left').offsetParent !== null,
+    focused: !!document.activeElement.closest('.cm-editor'),
+  }));
+  console.log('phone reader:', reader);
+  if (!reader.reading || reader.editor || reader.focused) fail('phone does not open as a reader');
+  await mobile.click('#edit');
+  if (!(await mobile.evaluate(() => document.querySelector('.left').offsetParent !== null))) fail('Edit does not show the editor');
+  await mobile.click('#edit');
+  const manifest = await mobile.evaluate(async () => (await fetch(document.querySelector('link[rel=manifest]').href)).json());
+  if (!manifest.icons?.some((i) => i.sizes === '512x512') || !manifest.share_target) fail('the web app manifest is incomplete');
 
   if (errors.length) fail(`page errors: ${errors.join('; ')}`);
   if (!process.exitCode) console.log('smoke test passed');

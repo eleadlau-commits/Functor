@@ -1,0 +1,26 @@
+{
+  "name": "Functor",
+  "short_name": "Functor",
+  "description": "Read and write Functor math documents",
+  "id": "./",
+  "start_url": "./?mode=read",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f4f7",
+  "theme_color": "#7091AC",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ],
+  "share_target": {
+    "action": "./share",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": { "files": [{ "name": "file", "accept": [".fn", "text/plain", "text/*", "application/octet-stream"] }] }
+  },
+  "file_handlers": [
+    { "action": "./?mode=read", "accept": { "text/x-functor": [".fn"] } }
+  ]
+}

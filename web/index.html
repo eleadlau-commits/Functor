@@ -5,22 +5,27 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Functor</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <meta name="theme-color" content="#f4f4f7" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#15161a" media="(prefers-color-scheme: dark)" />
+    <link rel="apple-touch-icon" href="./icon-192.png" />
   </head>
   <body>
     <header class="bar">
       <div class="brand"><picture><source srcset="/wordmark-dark.svg" media="(prefers-color-scheme: dark)" /><img class="wordmark" src="/wordmark.svg" alt="Functor" /></picture></div>
       <input id="name" class="name" value="untitled.fn" spellcheck="false" aria-label="File name" />
       <div class="actions">
-        <button id="new" title="New file">New</button>
+        <button id="new" class="edit-only" title="New file">New</button>
         <button id="open" title="Open a .fn file">Open</button>
-        <button id="save" title="Download the .fn file">Save .fn</button>
-        <button id="html" title="Download the compiled HTML">HTML</button>
-        <button id="spell" title="Spelling: check the prose, choose a dictionary and edit your word list" aria-pressed="true">Spelling</button>
+        <button id="save" class="edit-only" title="Download the .fn file">Save .fn</button>
+        <button id="html" class="edit-only" title="Download the compiled HTML">HTML</button>
+        <button id="spell" class="edit-only" title="Spelling: check the prose, choose a dictionary and edit your word list" aria-pressed="true">Spelling</button>
         <button id="paged" title="Show the preview as pages, like the PDF" aria-pressed="false">Pages</button>
         <button id="dark" title="Read the preview on a dark page. Print and PDF stay light" aria-pressed="false">Dark</button>
-        <button id="print" title="Print the preview">Print</button>
+        <button id="print" class="wide-only" title="Print the preview">Print</button>
         <button id="pdf" class="primary" title="Download a PDF set by Functor">PDF</button>
-        <a class="ref-link" href="https://eleadlau-commits.github.io/Functor/reference/" target="_blank" rel="noopener" title="The language reference">Reference</a>
+        <button id="edit" title="Show the editor. Turn it off to read the document on the full screen" aria-pressed="false">Edit</button>
+        <a class="ref-link wide-only" href="https://eleadlau-commits.github.io/Functor/reference/" target="_blank" rel="noopener" title="The language reference">Reference</a>
       </div>
       <input id="file" type="file" accept=".fn,text/plain" hidden />
     </header>

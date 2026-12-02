@@ -31,6 +31,18 @@ The website has an editor at the left and a live preview at the right. It runs t
 - **Save .fn** downloads your file. **Open** loads a file. **HTML** downloads the compiled page. **PDF** downloads a PDF that Functor sets itself. **Print** opens the print dialog.
 - The website keeps your last file in this browser.
 
+### Read on a phone
+
+On a phone or a tablet, the website opens as a reader. The editor is off and the document fills the screen. **Edit** shows the editor again. The website keeps your choice.
+
+To install Functor on Android:
+
+1. Open the website in Chrome.
+2. Open the Chrome menu and tap **Add to Home screen**, then **Install**.
+3. Open Functor from the home screen. It works with no network after the first visit.
+
+To read a `.fn` file, tap **Open**, or share the file to **Functor** from the Files app or a chat app.
+
 Run it on your computer:
 
 ```sh
