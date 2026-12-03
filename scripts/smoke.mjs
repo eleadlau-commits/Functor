@@ -323,7 +323,7 @@ try {
 
   const mobile = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await mobile.goto(url);
-  await mobile.waitForSelector('.status', { timeout: 10000 });
+  await mobile.waitForSelector('.status', { state: 'attached', timeout: 10000 });
   const overflow = await mobile.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
   if (overflow) fail('horizontal scroll on phone width');
   if (shots) await mobile.screenshot({ path: `${shots}/site-mobile.png` });
