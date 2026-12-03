@@ -38,7 +38,6 @@ jobs:
           echo "NDK_HOME=$NDK_HOME" >> "$GITHUB_ENV"
           npx tauri android init --ci
           npx tauri icon ../docs/logo/icon.svg -o icons-android
-          cp -r icons-android/android/* gen/android/app/src/main/res/
       - name: Build
         working-directory: desktop
         run: npx tauri android build --apk --target aarch64 --target x86_64
