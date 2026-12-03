@@ -71,9 +71,15 @@ jobs:
     needs: apk
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/android-check.sh
+          sparse-checkout-cone-mode: false
+          path: src
       - uses: actions/download-artifact@v4
         with:
           name: functor-android
+      - run: cp src/scripts/android-check.sh . && sudo apt-get update && sudo apt-get install -y tesseract-ocr
       - name: Allow KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -86,20 +92,11 @@ jobs:
           target: google_apis
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           disable-animations: true
-          script: |
-            adb install -r "$(ls *.apk | head -1)"
-            adb shell monkey -p app.functor.desktop -c android.intent.category.LAUNCHER 1
-            sleep 40
-            adb exec-out screencap -p > android-start.png
-            adb shell uiautomator dump /sdcard/ui.xml || true
-            adb pull /sdcard/ui.xml ui.xml || true
-            adb logcat -d | grep -iE "functor|tauri|rust|panic|chromium" | tail -80 || true
-            grep -o 'text="[^"]*"' ui.xml | head -60 || true
-            grep -q 'first Functor document' ui.xml
+          script: bash android-check.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: functor-android-test
           path: |
             android-start.png
-            ui.xml
+            ocr.txt
