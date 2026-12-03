@@ -30,6 +30,7 @@ const KEY_NAME = 'functor.name';
 const KEY_DARK = 'functor.dark';
 const KEY_PAGED = 'functor.paged';
 const KEY_TABS = 'functor.tabs';
+const KEY_MODE = 'functor.mode';
 const EMPTY = '---\nfunctor: 1\n---\n\n';
 const BLANK = '---\nfunctor: 1\ntitle: Untitled\n---\n\n# Start\n\nWrite $x.hat$ here.\n';
 
@@ -65,6 +66,7 @@ let extensions = [];
 let tabs = [];
 let active = null;
 let nextId = 1;
+let reading = false;
 
 let widthPt = 0;
 let lastSrc = null;
@@ -238,7 +240,7 @@ function activate(tab) {
   markDirty();
   saveSession();
   render(view.state.doc.toString()).then(() => { rightEl.scrollTop = tab.previewScroll; });
-  view.focus();
+  if (!reading) view.focus();
 }
 
 function addTab(tab, at = tabs.indexOf(active) + 1) {
@@ -494,13 +496,7 @@ function setupWeb() {
     if (!f) return;
     const text = await f.text();
     e.target.value = '';
-    const blank = textOf(active) === BLANK && tabs.length === 1;
-    const tab = makeTab({ name: f.name, text });
-    if (blank) {
-      tabs = [tab];
-      active = null;
-      activate(tab);
-    } else addTab(tab);
+    openText(f.name, text);
   });
   $('save').addEventListener('click', () => download(fileName(), view.state.doc.toString(), 'text/plain'));
   $('html').addEventListener('click', () => standalone().then((html) => download(fileName().replace(/\.fn$/, '.html'), html, 'text/html')).catch(showError));
@@ -517,6 +513,67 @@ function setupWeb() {
       download(fileName(), view.state.doc.toString(), 'text/plain');
     }
   });
+}
+
+function openText(name, text) {
+  const same = tabs.find((t) => t.name === name && textOf(t) === text);
+  if (same) return activate(same);
+  const blank = tabs.length === 1 && [BLANK, sample].includes(textOf(active));
+  const tab = makeTab({ name, text });
+  if (blank) {
+    tabs = [tab];
+    active = null;
+    activate(tab);
+  } else addTab(tab);
+}
+
+async function openShared() {
+  const params = new URLSearchParams(location.search);
+  if (params.has('shared') && 'caches' in window) {
+    const cache = await caches.open('functor-share');
+    for (const req of await cache.keys()) {
+      const res = await cache.match(req);
+      openText(decodeURIComponent(res.headers.get('x-name') || 'shared.fn'), await res.text());
+      await cache.delete(req);
+    }
+  }
+  if ('launchQueue' in window) {
+    window.launchQueue.setConsumer(async (p) => {
+      for (const h of p.files ?? []) {
+        const f = await h.getFile();
+        openText(f.name, await f.text());
+      }
+    });
+  }
+  if (params.has('shared') || params.has('mode')) history.replaceState(null, '', location.pathname);
+}
+
+function setupOffline() {
+  if (import.meta.env.DEV || !('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.register('./sw.js').then(async (reg) => {
+    await navigator.serviceWorker.ready;
+    const urls = [new URL('./', document.baseURI).href, ...performance.getEntriesByType('resource').map((e) => e.name.split('#')[0])];
+    (reg.active || navigator.serviceWorker.controller)?.postMessage({ type: 'cache', urls: [...new Set(urls)] });
+  }).catch(() => {});
+}
+
+function setupReading() {
+  const edit = $('edit');
+  const asked = new URLSearchParams(location.search).get('mode');
+  const saved = store.get(KEY_MODE);
+  const small = matchMedia('(max-width: 760px), (pointer: coarse)').matches;
+  const set = (on) => {
+    reading = on;
+    document.body.classList.toggle('reading', on);
+    edit.setAttribute('aria-pressed', String(!on));
+    nameEl.readOnly = on;
+    store.set(KEY_MODE, on ? 'read' : 'edit');
+    if (on) view.contentDOM.blur();
+    else requestAnimationFrame(() => view.requestMeasure());
+  };
+  set(asked ? asked === 'read' : saved ? saved === 'read' : small);
+  edit.addEventListener('click', () => set(!reading));
+  rightEl.addEventListener('dblclick', (e) => { if (reading) e.stopPropagation(); }, true);
 }
 
 function download(name, text, type) {
@@ -608,6 +665,7 @@ async function main() {
   if (!tabs.length) tabs.push(fn.native ? makeTab({ name: 'untitled.fn', text: EMPTY }) : makeTab({ name: 'sample.fn', text: sample }));
   const first = tabs[Math.min(Math.max(session?.active ?? 0, 0), tabs.length - 1)];
   view = new EditorView({ parent: $('editor'), state: first.state });
+  setupReading();
   flowSync = createSync(view, previewEl);
   pageSync = createSync(view, $('pages'));
   sync = flowSync;
@@ -620,7 +678,11 @@ async function main() {
   }
   $('new').addEventListener('click', newTab);
   if (fn.native) setupDesktop();
-  else setupWeb();
+  else {
+    setupWeb();
+    await openShared().catch(showError);
+    setupOffline();
+  }
   $('print').addEventListener('click', () => window.print());
   spellPanel($('spell'));
   window.functorRefs(previewEl);

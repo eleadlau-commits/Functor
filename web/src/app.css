@@ -202,7 +202,7 @@ button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 18%, 
 @keyframes fn-glow { from { opacity: 1; } to { opacity: 0; } }
 .fn-sheet-n { text-align: center; font-size: 12px; color: var(--muted); padding: 4px 0 12px; font-variant-numeric: tabular-nums; }
 .right.paged { background: color-mix(in srgb, var(--ink) 6%, var(--bg, transparent)); }
-@container (max-width: 700px) { .preview .fn-doc { padding: 1.2em; } }
+@container (max-width: 700px) { .preview .fn-doc { padding: 1.2em; } .preview .fn-doc.fn-style-quiet.fn-has-notes, .preview .fn-doc.fn-style-lecture.fn-has-notes { padding: 1.2em; } }
 .preview .fn-sync-here { background: color-mix(in srgb, var(--accent) 7%, transparent); border-radius: 2px; }
 .preview .fn-sync-flash { animation: fn-sync-flash 1.2s ease-out; border-radius: 2px; }
 @keyframes fn-sync-flash { from { background: color-mix(in srgb, var(--accent) 30%, transparent); } to { background: transparent; } }
@@ -321,3 +321,22 @@ button.toggle[aria-pressed="true"] { color: var(--ink); background: color-mix(in
 .cm-spell-item:hover, .cm-spell-item:focus { background: color-mix(in srgb, var(--accent) 20%, var(--panel)); outline: none; }
 .cm-spell-fix { font-weight: 600; }
 .cm-spell-add { border-top: 1px solid var(--line); border-radius: 0 0 4px 4px; margin-top: 2px; }
+body.reading .left, body.reading .divider, body.reading .dock, body.reading .edit-only, body.reading .tab-add { display: none !important; }
+body.reading .panes, body.reading.has-side-dock .panes { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+body.reading .name { pointer-events: none; }
+body.reading .preview .fn-sync-here { background: none; }
+body.reading .fn-page g.fn-sync-here > rect.fn-hit { fill: transparent; }
+@media (max-width: 760px) {
+  .bar { gap: 8px; padding: 6px 10px; }
+  .wordmark { height: 26px; }
+  .actions { gap: 4px; }
+  .actions button { padding: 5px 9px; }
+  .wide-only { display: none; }
+  body.reading .bar { flex-wrap: nowrap; }
+  body.reading .name { display: none; }
+  body.reading .actions { flex-wrap: nowrap; }
+  body.reading .right { padding: 0; }
+  body.reading .right.paged { padding: 8px 0; }
+  body.reading .preview .fn-doc { box-shadow: none; }
+  body.reading .tabs { padding-top: 2px; }
+}
