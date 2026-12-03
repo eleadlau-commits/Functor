@@ -278,10 +278,37 @@ impl Parser<'_, '_, '_> {
             }
             _ => self.atom()?,
         };
-        Some(self.scripts(base))
+        let label = self.label_scripts(&self.s[start..self.i]);
+        Some(self.scripts(base, label))
     }
 
-    fn scripts(&mut self, base: Node) -> Node {
+    fn label_scripts(&self, text: &str) -> bool {
+        let mut word = text.split('.').next().unwrap_or("").trim().to_string();
+        for _ in 0..8 {
+            match self.ctx.env.kinds.get(&format!("{word}.scripts")).map(String::as_str) {
+                Some("label") => return true,
+                Some("side") => return false,
+                _ => {}
+            }
+            match self.ctx.env.syms.get(&word) {
+                Some(recipe) => word = recipe.split('.').next().unwrap_or("").trim().to_string(),
+                None => break,
+            }
+        }
+        let cp = match symbols::named(&word) {
+            Some(n) => n.cp,
+            None => {
+                let mut cs = word.chars();
+                match (cs.next(), cs.next()) {
+                    (Some(c), None) => c as u32,
+                    _ => return true,
+                }
+            }
+        };
+        symbols::is_label_relation(cp)
+    }
+
+    fn scripts(&mut self, base: Node, label: bool) -> Node {
         let mut sub = None;
         let mut sup: Option<Node> = None;
         loop {
@@ -348,7 +375,7 @@ impl Parser<'_, '_, '_> {
         }
         if sub.is_none() && sup.is_none() {
             base
-        } else if let Node::Glyph { g, class: Class::Rel, .. } = &base {
+        } else if let (true, Node::Glyph { g, class: Class::Rel, .. }) = (label, &base) {
             Node::Over { g: g.clone(), class: Class::Rel, above: sup.map(Box::new), below: sub.map(Box::new) }
         } else {
             let limits = matches!(&base, Node::Glyph { limits: Limits::Display, .. });
@@ -441,7 +468,13 @@ impl Parser<'_, '_, '_> {
                         return self.node_ops(Node::Row(body), &ops, start);
                     }
                 }
-                Some(Node::Fenced { open: Some(font_glyph_rc(c as u32)), close: close_glyph, body: Box::new(Node::Row(body)), grow: Grow::Stretch })
+                let fenced = Node::Fenced { open: Some(font_glyph_rc(c as u32)), close: close_glyph, body: Box::new(Node::Row(body)), grow: Grow::Stretch };
+                if c == '(' && starts_with_word(&self.s[start + 1..], "mod") && start > 0 {
+                    let w = if self.ctx.display { 1000.0 } else { 444.0 };
+                    let gap = Node::Glyph { g: Rc::new(Glyph::empty(w)), class: Class::Ord, limits: Limits::Never, italic: false, large: false };
+                    return Some(Node::Row(vec![gap, fenced]));
+                }
+                Some(fenced)
             }
             '"' => {
                 self.bump();
@@ -927,6 +960,16 @@ impl Parser<'_, '_, '_> {
                 }
                 g
             }
+            Node::Scripts { base, sub, sup } if matches!(*base, Node::Glyph { class: Class::Rel, .. }) => {
+                if let Some(a) = sup {
+                    labels.push((*a, Side::Left));
+                }
+                if let Some(b) = sub {
+                    labels.push((*b, Side::Right));
+                }
+                let Node::Glyph { g, .. } = *base else { unreachable!() };
+                g
+            }
             _ => {
                 self.err(at, "The arrow must be one symbol.", Some("Build it first, for example `sym hook = ...`, then write `A hook B`.".into()));
                 return None;
@@ -1285,7 +1328,11 @@ impl Parser<'_, '_, '_> {
             let names = symbols::all_names();
             let mut user: Vec<&str> = self.ctx.env.syms.keys().map(String::as_str).collect();
             user.extend(names.iter().copied());
-            if let Some(s) = did_you_mean(word, user) {
+            let modules = symbols::std_word_modules(word);
+            if !modules.is_empty() {
+                let uses = modules.iter().map(|m| format!("`use {m}`")).collect::<Vec<_>>().join(" or ");
+                self.warn(start, format!("`{word}` is not loaded, so it shows as single letters."), Some(format!("It is a name in a standard module. Write {uses} after the front matter.")));
+            } else if let Some(s) = did_you_mean(word, user) {
                 self.err(start, format!("Unknown symbol `{word}`."), Some(format!("Did you mean `{s}`?")));
             } else if !ops.is_empty() {
                 self.err(start, format!("Unknown symbol `{word}`."), Some(format!("Define it with `sym {word} = ...`, or write single letters with spaces.")));
@@ -1741,6 +1788,20 @@ fn bands(n: &Node, st: St) -> Option<Bands> {
     })
 }
 
+fn starts_with_word(s: &str, word: &str) -> bool {
+    let t = s.trim_start();
+    t.starts_with(word) && !t[word.len()..].starts_with(|c: char| c.is_alphanumeric())
+}
+
+fn fence_sides(n: &Node) -> bool {
+    match n {
+        Node::Fenced { open: Some(_), close: Some(_), .. } => true,
+        Node::Scripts { base, .. } => fence_sides(base),
+        Node::Row(v) if v.len() == 1 => fence_sides(&v[0]),
+        _ => false,
+    }
+}
+
 fn layout_row(nodes: &[Node], st: St) -> LBox {
     let mut items: Vec<(LBox, f64, Option<Bands>)> = Vec::new();
     let mut prev: Option<Class> = None;
@@ -1750,7 +1811,11 @@ fn layout_row(nodes: &[Node], st: St) -> LBox {
         if class == Class::Bin && matches!(prev, None | Some(Class::Bin | Class::Rel | Class::Open | Class::Op | Class::Punct)) {
             class = Class::Ord;
         }
-        let mut sp = prev.map_or(0.0, |p| space(p, class, st));
+        let (left, right) = match fence_sides(n) {
+            true => (Class::Open, Class::Close),
+            false => (class, class),
+        };
+        let mut sp = prev.map_or(0.0, |p| space(p, left, st));
         let text = is_text(n);
         if let Some(p) = prev {
             if (text || prev_text) && !matches!(p, Class::Punct | Class::Open) && !matches!(class, Class::Punct | Class::Close) {
@@ -1770,7 +1835,7 @@ fn layout_row(nodes: &[Node], st: St) -> LBox {
             x.over = ((b.w - base_w) / 2.0).max(0.0);
         }
         items.push((b, sp, bd));
-        prev = Some(class);
+        prev = Some(right);
         prev_text = text;
     }
     let pad = 60.0 * st.scale;
@@ -3307,4 +3372,99 @@ mod tests {
         assert!((wide("dd x") - wide("d x")).abs() < 1.0);
     }
 
+
+    #[test]
+    fn scripts_are_scripts_unless_a_context_rule_says_so() {
+        for n in symbols::NAMES {
+            let src = format!("a {}_S b", n.name);
+            let (node, d) = run(&src, false);
+            assert!(d.is_empty(), "{src}: {d:?}");
+            let Node::Row(v) = &node else { panic!("{src}") };
+            let label = n.class == Class::Rel && symbols::is_label_relation(n.cp);
+            match &v[1] {
+                Node::Over { .. } => assert!(label, "{src} became a label"),
+                Node::Scripts { .. } => assert!(!label, "{src} became a script"),
+                other => panic!("{src}: {other:?}"),
+            }
+        }
+        for src in ["x_S", "x.hat_S", "(a + b)_S", "Gen_S", "\"T\"_S"] {
+            let (node, _) = run(src, false);
+            let node = match node {
+                Node::Row(mut v) if v.len() == 1 => v.pop().unwrap(),
+                n => n,
+            };
+            assert!(matches!(node, Node::Scripts { .. }), "{src}: {node:?}");
+        }
+    }
+
+    #[test]
+    fn a_set_rule_moves_relation_scripts() {
+        let mut env = MathEnv::new();
+        env.kinds.insert("approx.scripts".into(), "label".into());
+        env.kinds.insert("to.scripts".into(), "side".into());
+        let mut diags = Diagnostics::default();
+        let pos = |o: usize| (1, o + 1);
+        let mut ctx = Ctx { env: &env, diags: &mut diags, pos: &pos, display: false };
+        let Node::Row(v) = parse("a approx_S b to_f c", &mut ctx) else { panic!() };
+        assert!(matches!(v[1], Node::Over { .. }));
+        assert!(matches!(v[3], Node::Scripts { .. }));
+    }
+
+    #[test]
+    fn diagram_arrows_keep_labels_on_any_relation() {
+        let (n, d) = run("diagram(A, B | f: A sim_g B)", true);
+        assert!(d.is_empty(), "{d:?}");
+        let n = match n {
+            Node::Row(mut v) if v.len() == 1 => v.pop().unwrap(),
+            n => n,
+        };
+        let Node::Diagram { edges, .. } = n else { panic!("{n:?}") };
+        assert_eq!(edges[0].labels.len(), 2);
+    }
+
+    #[test]
+    fn operator_names_touch_their_bracket() {
+        for name in ["sin", "Hom", "Gen", "\"Th\"", "lim"] {
+            let gap = wide(&format!("{name}(x)")) - wide(name) - wide("(x)");
+            assert!(gap.abs() < 1.0, "{name}: {gap}");
+            assert!(wide(&format!("{name} x")) > wide(name) + wide("x") + 100.0, "{name}");
+        }
+        assert!((wide("f(x)") - wide("f") - wide("(x)")).abs() < 1.0);
+        assert!(wide("a + (x)") > wide("a +") + wide("(x)") + 100.0);
+    }
+
+    #[test]
+    fn a_mod_group_gets_a_quad() {
+        assert!(wide("a equiv b (mod n)") > wide("a equiv b") + wide("(mod n)") + 900.0);
+        assert!(wide("b (m o d)") < wide("b") + wide("(m o d)") + 100.0);
+    }
+
+    #[test]
+    fn std_modules_are_tidy() {
+        let mut seen: std::collections::HashMap<&str, &str> = std::collections::HashMap::new();
+        for (m, _, src) in symbols::STD_MODULES {
+            assert!(!src.trim().is_empty(), "{m}");
+            for line in src.lines().filter(|l| !l.trim().is_empty()) {
+                assert!(line.starts_with("sym "), "{m}: {line}");
+            }
+            for (w, r) in symbols::std_words(src) {
+                assert!(!symbols::all_names().contains(&w), "{m}: {w} hides a built-in name");
+                assert!(symbols::function(w).is_none() && symbols::greek(w).is_none() && symbols::space(w).is_none(), "{m}: {w}");
+                assert!(!symbols::CALLS.contains(&w), "{m}: {w}");
+                assert!(quoted_name(r).is_some(), "{m}: {w} = {r}");
+                if let Some(prev) = seen.insert(w, r) {
+                    assert_eq!(prev, r, "{w} has two looks in two modules");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn an_unloaded_module_word_names_its_module() {
+        let (_, d) = run("Th(S)", false);
+        assert_eq!(d.len(), 1, "{d:?}");
+        assert!(d[0].hint.as_deref().unwrap_or("").contains("use logic"), "{d:?}");
+        let (_, d) = run("Sym(V)", false);
+        assert!(d[0].hint.as_deref().unwrap_or("").contains("use algebra` or `use linalg"), "{d:?}");
+    }
 }

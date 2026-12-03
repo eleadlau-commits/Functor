@@ -117,6 +117,8 @@ Functor is not compatible with LaTeX, and it does not try to be. This page maps 
 | `\operatorname{Hom}`, `\operatorname{rank}` | `Hom`, `rank` | $Hom(A, B)$ |
 | `\operatorname{Gen}`, `\DeclareMathOperator{\Gen}{Gen}` | `"Gen"(x)`, `sym Gen = "Gen"` | $"Gen"(x)$ |
 | `\lim_{n\to\infty}` | `lim_(n to infty)` | $lim_(n to infty)$ |
+| `\pmod{n}` | `(mod n)` | $a equiv b (mod n)$ |
+| `\approx_S`, `\equiv_n` | `approx_S`, `equiv_n` | $x approx_S y$ |
 
 # Fractions, roots, brackets
 

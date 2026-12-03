@@ -1,0 +1,135 @@
+---
+functor: 1
+title: Standard modules
+---
+
+set heading(numbering: none)
+
+use algebra, logic, cat, analysis, prob, linalg
+
+A standard module is a list of `sym` lines that comes with the compiler. Write `use NAME` after the front matter to load it, or `use algebra, logic` for two. A module adds names only to the file that loads it, so `ord` stays the letters o r d in a file with no `use algebra`. When you write a name from a module that is not loaded, the warning names the module.
+
+Each name is a function name, as `sym Gen = "Gen"` makes one: upright, with no space before `(`. A `sym` line after the `use` line can change a name.
+
+# use algebra
+
+Groups, rings and modules.
+
+| Name | Result |
+|:--|:-:|
+| `ord` | $ord(x)$ |
+| `char` | $char(x)$ |
+| `Frac` | $Frac(x)$ |
+| `Ann` | $Ann(x)$ |
+| `Stab` | $Stab(x)$ |
+| `Orb` | $Orb(x)$ |
+| `Fix` | $Fix(x)$ |
+| `Inn` | $Inn(x)$ |
+| `Out` | $Out(x)$ |
+| `Ind` | $Ind(x)$ |
+| `Res` | $Res(x)$ |
+| `Sym` | $Sym(x)$ |
+| `Alt` | $Alt(x)$ |
+| `Mat` | $Mat(x)$ |
+| `GL` | $GL(x)$ |
+| `SL` | $SL(x)$ |
+| `PGL` | $PGL(x)$ |
+| `PSL` | $PSL(x)$ |
+| `SO` | $SO(x)$ |
+| `SU` | $SU(x)$ |
+| `Sp` | $Sp(x)$ |
+| `rad` | $rad(x)$ |
+| `nil` | $nil(x)$ |
+| `Ass` | $Ass(x)$ |
+
+# use logic
+
+Logic, model theory and universal algebra.
+
+| Name | Result |
+|:--|:-:|
+| `Th` | $Th(x)$ |
+| `Mod` | $Mod(x)$ |
+| `Gen` | $Gen(x)$ |
+| `Con` | $Con(x)$ |
+| `Sub` | $Sub(x)$ |
+| `Cn` | $Cn(x)$ |
+| `Def` | $Def(x)$ |
+| `Diag` | $Diag(x)$ |
+| `tp` | $tp(x)$ |
+| `acl` | $acl(x)$ |
+| `dcl` | $dcl(x)$ |
+| `rk` | $rk(x)$ |
+
+# use cat
+
+Category theory.
+
+| Name | Result |
+|:--|:-:|
+| `Ob` | $Ob(x)$ |
+| `Mor` | $Mor(x)$ |
+| `Fun` | $Fun(x)$ |
+| `Nat` | $Nat(x)$ |
+| `Psh` | $Psh(x)$ |
+| `Sh` | $Sh(x)$ |
+| `Lan` | $Lan(x)$ |
+| `Ran` | $Ran(x)$ |
+| `op` | $op(x)$ |
+| `Set` | $Set(x)$ |
+| `Grp` | $Grp(x)$ |
+| `Ab` | $Ab(x)$ |
+| `Top` | $Top(x)$ |
+| `Ring` | $Ring(x)$ |
+| `Vect` | $Vect(x)$ |
+| `Cat` | $Cat(x)$ |
+| `Mod` | $Mod(x)$ |
+
+# use analysis
+
+Analysis and topology.
+
+| Name | Result |
+|:--|:-:|
+| `int` | $int(x)$ |
+| `cl` | $cl(x)$ |
+| `bd` | $bd(x)$ |
+| `diam` | $diam(x)$ |
+| `dist` | $dist(x)$ |
+| `osc` | $osc(x)$ |
+| `Lip` | $Lip(x)$ |
+| `dom` | $dom(x)$ |
+| `ran` | $ran(x)$ |
+| `conv` | $conv(x)$ |
+| `sinc` | $sinc(x)$ |
+| `PV` | $PV(x)$ |
+
+# use prob
+
+Probability and statistics.
+
+| Name | Result |
+|:--|:-:|
+| `Ex` | $Ex(x)$ |
+| `Law` | $Law(x)$ |
+| `Ber` | $Ber(x)$ |
+| `Bin` | $Bin(x)$ |
+| `Poi` | $Poi(x)$ |
+| `Geom` | $Geom(x)$ |
+| `Unif` | $Unif(x)$ |
+| `Ent` | $Ent(x)$ |
+| `MSE` | $MSE(x)$ |
+| `Bias` | $Bias(x)$ |
+
+# use linalg
+
+Linear algebra.
+
+| Name | Result |
+|:--|:-:|
+| `null` | $null(x)$ |
+| `col` | $col(x)$ |
+| `row` | $row(x)$ |
+| `adj` | $adj(x)$ |
+| `proj` | $proj(x)$ |
+| `Sym` | $Sym(x)$ |
