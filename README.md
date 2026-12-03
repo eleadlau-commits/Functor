@@ -14,7 +14,7 @@ $$
 
 ## Status
 
-Version 0.1.8 is a pre-release. The language still changes, so old files can stop working in a new version.
+Version 0.1.9 is a pre-release. The language still changes, so old files can stop working in a new version.
 
 Download the command line tool, the desktop app and the Chrome extension from [Releases](https://github.com/eleadlau-commits/Functor/releases). Or use the [website](https://eleadlau-commits.github.io/Functor/) with no install.
 
@@ -42,6 +42,14 @@ To install Functor on Android:
 3. Open Functor from the home screen. It works with no network after the first visit.
 
 To read a `.fn` file, tap **Open**, or share the file to **Functor** from the Files app or a chat app.
+
+### Android app
+
+The release also has an Android app: `functor-vX.Y.Z-android.apk`. It is the desktop app for a phone. It opens as a reader, and the compiler runs as native Rust on the phone.
+
+1. On the phone, open the release page and download the `.apk` file.
+2. Tap the file. If Android asks, allow your browser or Files app to install unknown apps.
+3. Open **Functor**. Tap **Open** to read a `.fn` file. Tap **Edit** to show the editor.
 
 Run it on your computer:
 
