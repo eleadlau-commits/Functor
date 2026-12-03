@@ -142,6 +142,7 @@ export async function createDock({ store, docks, toggles, onJump, onNote }) {
   }
 
   async function popOut(name) {
+    if (document.body.classList.contains('mobile')) return;
     if (state[name].place === 'window') return focusWin(name);
     const ok = native ? await popNative(name) : popWeb(name);
     if (!ok) return;

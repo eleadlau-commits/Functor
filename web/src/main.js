@@ -360,6 +360,7 @@ function saveSession() {
   const list = tabs.map((t) => {
     const text = textOf(t);
     if (!fn.native) return { name: t.name, text };
+    if (fn.mobile) return { path: t.path, name: t.name, text, saved: t.saved };
     const entry = { path: t.path, name: t.name };
     if (!t.path || text !== t.saved) entry.text = text;
     if (!t.path) entry.saved = t.saved;
@@ -380,7 +381,8 @@ function readSession() {
 async function restoreNative(session) {
   const out = [];
   for (const e of session?.tabs ?? []) {
-    if (e.path) {
+    if (fn.mobile && typeof e.text === 'string') out.push(makeTab({ path: e.path ?? null, name: e.name || 'untitled.fn', text: e.text, saved: e.saved ?? e.text }));
+    else if (e.path) {
       const doc = await fn.files.load(e.path).catch(() => null);
       if (doc) out.push(makeTab({ path: doc.path, name: doc.name, text: e.text ?? doc.text, saved: doc.text }));
       else if (e.text != null) out.push(makeTab({ name: e.name, text: e.text, saved: '' }));
@@ -633,6 +635,7 @@ function setupDivider() {
 
 async function main() {
   fn = isDesktop ? await loadNative() : await loadFunctor(new URL('functor.wasm', document.baseURI).href);
+  document.body.classList.toggle('mobile', !!fn.mobile);
   dock = await createDock({
     store,
     docks: { bottom: $('dock-bottom'), side: $('dock-side') },
@@ -662,7 +665,7 @@ async function main() {
   ];
   const session = readSession();
   tabs = fn.native ? await restoreNative(session) : restoreWeb(session);
-  if (!tabs.length) tabs.push(fn.native ? makeTab({ name: 'untitled.fn', text: EMPTY }) : makeTab({ name: 'sample.fn', text: sample }));
+  if (!tabs.length) tabs.push(fn.native && !fn.mobile ? makeTab({ name: 'untitled.fn', text: EMPTY }) : makeTab({ name: 'sample.fn', text: sample }));
   const first = tabs[Math.min(Math.max(session?.active ?? 0, 0), tabs.length - 1)];
   view = new EditorView({ parent: $('editor'), state: first.state });
   setupReading();

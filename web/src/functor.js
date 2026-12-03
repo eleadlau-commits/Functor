@@ -104,6 +104,7 @@ export async function loadFunctor(url) {
 }
 
 export const isDesktop = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+export const isMobile = isDesktop && /Android|iPhone|iPad/i.test(navigator.userAgent);
 
 export async function loadNative() {
   const { invoke } = await import('@tauri-apps/api/core');
@@ -125,6 +126,7 @@ export async function loadNative() {
   };
   return {
     native: true,
+    mobile: isMobile,
     setTitle: (title) => getCurrentWindow().setTitle(title),
     compile(src, widthPt) {
       return compileParts(parts, run, src, widthPt);

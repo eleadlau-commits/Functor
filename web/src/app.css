@@ -340,3 +340,4 @@ body.reading .fn-page g.fn-sync-here > rect.fn-hit { fill: transparent; }
   body.reading .preview .fn-doc { box-shadow: none; }
   body.reading .tabs { padding-top: 2px; }
 }
+body.mobile .dock-btn[data-act="pop"], body.mobile #print { display: none; }

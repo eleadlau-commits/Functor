@@ -159,6 +159,7 @@ try {
   await page.keyboard.press('Control+End');
   await page.keyboard.type('\n\nBad $alpah + x.circel$ and @eq:nope.\n');
   await page.waitForSelector('.status.bad', { timeout: 5000 });
+  await page.waitForFunction(() => [...document.querySelectorAll('#panel-problems li')].some((li) => li.textContent.includes('eq:nope')), null, { timeout: 5000 }).catch(() => {});
   const items = await page.locator('#panel-problems li').allTextContents();
   console.log('problems:', items);
   if (!items.some((t) => t.includes('Did you mean `alpha`?'))) fail('no suggestion for alpah');
@@ -322,7 +323,7 @@ try {
 
   const mobile = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await mobile.goto(url);
-  await mobile.waitForSelector('.status', { timeout: 10000 });
+  await mobile.waitForSelector('.status', { state: 'attached', timeout: 10000 });
   const overflow = await mobile.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
   if (overflow) fail('horizontal scroll on phone width');
   if (shots) await mobile.screenshot({ path: `${shots}/site-mobile.png` });

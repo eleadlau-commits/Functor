@@ -6,7 +6,7 @@ on:
       tag:
         description: Tag of the release, for example v0.1.0
         required: true
-        default: v0.1.8
+        default: v0.1.9
       publish:
         description: Publish the draft that a past run made. Builds nothing.
         type: boolean
@@ -64,8 +64,13 @@ jobs:
     if: ${{ !inputs.publish }}
     uses: ./.github/workflows/extension.yml
 
+  android:
+    if: ${{ !inputs.publish }}
+    uses: ./.github/workflows/android.yml
+    secrets: inherit
+
   draft:
-    needs: [cli, desktop, extension]
+    needs: [cli, desktop, extension, android]
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
@@ -81,6 +86,7 @@ jobs:
           mkdir out
           find art/cli-* -type f -exec cp {} out/ \;
           find art/functor-desktop-* -type f \( -name '*.deb' -o -name '*.AppImage' -o -name '*.dmg' -o -name '*.msi' -o -name '*-setup.exe' \) -exec cp {} out/ \;
+          find art/functor-android -type f -name '*.apk' -exec cp {} out/ \;
           (cd art/functor-extension && zip -qr "../../out/functor-extension-$TAG.zip" .)
           (cd out && sha256sum * > SHA256SUMS.txt)
           ls -l out
