@@ -214,6 +214,26 @@ try {
   await page.evaluate(() => window.__mock.emit('tauri://destroyed', null));
   await page.waitForSelector('#dock-bottom #panel-problems:not([hidden])', { timeout: 3000 });
 
+  const phone = await browser.newPage({ viewport: { width: 400, height: 860 }, userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36', hasTouch: true, isMobile: true });
+  phone.on('pageerror', (e) => errors.push(e.message));
+  await phone.addInitScript(shell);
+  await phone.goto(url);
+  await phone.waitForSelector('.preview .fn-doc', { timeout: 10000 });
+  const android = await phone.evaluate(() => ({
+    mobile: document.body.classList.contains('mobile'),
+    reading: document.body.classList.contains('reading'),
+    pop: [...document.querySelectorAll('.dock-btn[data-act="pop"]')].some((b) => b.offsetParent !== null),
+    tab: document.querySelector('#tabs .tab[aria-selected="true"] .tab-name')?.textContent,
+  }));
+  console.log('android app:', android);
+  if (!android.mobile || !android.reading || android.pop) fail('the Android app does not open as a reader without pop-out buttons');
+  await phone.click('#open');
+  await phone.waitForFunction(() => document.querySelectorAll('#tabs .tab').length === 2, null, { timeout: 3000 });
+  await phone.reload();
+  await phone.waitForSelector('.preview .fn-doc', { timeout: 10000 });
+  const kept = await names(phone);
+  if (kept.join() !== 'groups.fn,limits.fn') fail(`the Android app did not keep its tabs: ${kept}`);
+
   if (errors.length) fail(`page errors: ${errors.join('; ')}`);
   if (!process.exitCode) console.log('desktop smoke test passed');
 } finally {
