@@ -159,6 +159,7 @@ try {
   await page.keyboard.press('Control+End');
   await page.keyboard.type('\n\nBad $alpah + x.circel$ and @eq:nope.\n');
   await page.waitForSelector('.status.bad', { timeout: 5000 });
+  await page.waitForFunction(() => [...document.querySelectorAll('#panel-problems li')].some((li) => li.textContent.includes('eq:nope')), null, { timeout: 5000 }).catch(() => {});
   const items = await page.locator('#panel-problems li').allTextContents();
   console.log('problems:', items);
   if (!items.some((t) => t.includes('Did you mean `alpha`?'))) fail('no suggestion for alpah');
