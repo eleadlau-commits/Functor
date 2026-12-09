@@ -40,7 +40,7 @@ async function main() {
   if (name === 'symbol') body.setAttribute('aria-live', 'polite');
   root.append(head, body);
   const show = (data) => {
-    p.render(body, data, (line, col) => send({ from: name, type: 'jump', line, col }));
+    p.render(body, data, (line, col, fix) => send({ from: name, type: 'jump', line, col, fix }));
     setBadge(badge, p.badge(data));
   };
   show(p.empty);

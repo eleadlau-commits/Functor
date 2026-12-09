@@ -1,3 +1,5 @@
+import { code } from './inspector.js';
+
 export function problemCount(diags) {
   const errors = diags.filter((d) => d.severity === 'error').length;
   return { errors, warnings: diags.length - errors };
@@ -22,12 +24,12 @@ export function renderProblems(root, diags, onJump) {
       loc.textContent = `${d.line}:${d.col}`;
       const msg = document.createElement('span');
       msg.className = 'msg';
-      msg.textContent = d.message;
+      msg.append(code(d.message));
       li.append(loc, msg);
       if (d.hint) {
         const hint = document.createElement('span');
         hint.className = 'hint';
-        hint.textContent = d.hint;
+        hint.append(code(d.hint));
         li.append(hint);
       }
       li.tabIndex = 0;

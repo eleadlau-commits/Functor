@@ -197,7 +197,8 @@ try {
   await page.waitForFunction(() => document.querySelectorAll('#tabs .tab').length === 1);
   if ((await names(page)).join() !== 'untitled.fn') fail(`closing all tabs leaves: ${await names(page)}`);
 
-  await page.click('#panel-problems [data-act="pop"]');
+  await page.click('#dock-tab-problems');
+  await page.click('#dock-side .dock-tabs [data-act="pop"]');
   await page.waitForFunction(() => window.__mock.created);
   const made = await page.evaluate(() => window.__mock.created);
   console.log('panel window:', made.label, made.url, made.title);
@@ -212,7 +213,7 @@ try {
   const jumped = await page.evaluate(() => document.querySelector('.cm-activeLine')?.textContent ?? '');
   if (jumped !== 'functor: 1') fail(`a jump from the panel window went to "${jumped}"`);
   await page.evaluate(() => window.__mock.emit('tauri://destroyed', null));
-  await page.waitForSelector('#dock-bottom #panel-problems:not([hidden])', { timeout: 3000 });
+  await page.waitForSelector('#dock-side #panel-problems:not([hidden])', { timeout: 3000 });
 
   const phone = await browser.newPage({ viewport: { width: 400, height: 860 }, userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36', hasTouch: true, isMobile: true });
   phone.on('pageerror', (e) => errors.push(e.message));

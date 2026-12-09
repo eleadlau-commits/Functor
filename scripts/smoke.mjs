@@ -44,14 +44,14 @@ try {
   if (svgs < 20) fail(`only ${svgs} math SVGs in the preview`);
   if (shots) await page.screenshot({ path: `${shots}/site.png` });
 
-  await page.click('#paged');
+  await page.selectOption('#view', 'pages');
   await page.waitForSelector('#pages .fn-sheet svg', { timeout: 10000 });
   const sheets = await page.locator('#pages .fn-sheet').count();
   const previewHidden = await page.locator('#preview').isHidden();
   if (sheets < 1 || !previewHidden) fail(`page view: ${sheets} pages, preview hidden ${previewHidden}`);
   console.log('page view:', sheets, 'pages');
   if (shots) await page.screenshot({ path: `${shots}/site-pages.png` });
-  await page.click('#paged');
+  await page.selectOption('#view', 'flow');
   if (await page.locator('#pages').isVisible()) fail('page view did not turn off');
 
   const spot = (sel, word) => page.evaluate(([sel, word]) => {
@@ -107,7 +107,7 @@ try {
   if (!hl.here || !hl.here.includes('An estimate')) fail('the preview does not mark the block at the cursor');
   if (shots) await page.screenshot({ path: `${shots}/site-locate.png` });
 
-  await page.click('#paged');
+  await page.selectOption('#view', 'pages');
   await page.waitForSelector('#pages .fn-sheet svg.fn-page');
   at = await spot('#pages', 'related');
   if (!at) fail('no word "related" in the pages');
@@ -153,7 +153,7 @@ try {
   console.log('pages live edit:', Date.now() - typed, 'ms,', live);
   if (!live.keptFirst || !live.newLast) fail('an edit on the last page did not redraw only that page');
   for (let i = 0; i < 'Zebra.'.length; i++) await page.keyboard.press('Backspace');
-  await page.click('#paged');
+  await page.selectOption('#view', 'flow');
 
   await page.click('.cm-content');
   await page.keyboard.press('Control+End');
@@ -162,8 +162,8 @@ try {
   await page.waitForFunction(() => [...document.querySelectorAll('#panel-problems li')].some((li) => li.textContent.includes('eq:nope')), null, { timeout: 5000 }).catch(() => {});
   const items = await page.locator('#panel-problems li').allTextContents();
   console.log('problems:', items);
-  if (!items.some((t) => t.includes('Did you mean `alpha`?'))) fail('no suggestion for alpah');
-  if (!items.some((t) => t.includes('Did you mean `circle`?'))) fail('no suggestion for circel');
+  if (!items.some((t) => t.includes('Did you mean alpha?'))) fail('no suggestion for alpah');
+  if (!items.some((t) => t.includes('Did you mean circle?'))) fail('no suggestion for circel');
   if (!items.some((t) => t.includes('eq:nope'))) fail('no missing label error');
 
   await page.keyboard.type('$theta.ha');
@@ -183,7 +183,7 @@ try {
   console.log('inspector:', layers);
   if (layers.length !== 4 || !layers[0].includes('object vec: v') || !layers[2].includes('v.arrow')) fail('inspector does not show the four layers of v');
   const notes = await page.locator('#panel-problems li').allTextContents();
-  if (!notes.some((t) => t.includes('Write `norm(v)`.'))) fail('no notation warning for (v).vbar.x2');
+  if (!notes.some((t) => t.includes('Write norm(v).'))) fail('no notation warning for (v).vbar.x2');
   if (shots) await page.screenshot({ path: `${shots}/site-inspector.png` });
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('ArrowUp');
@@ -192,15 +192,22 @@ try {
   await page.waitForFunction(() => document.querySelector('#panel-symbol .insp-source')?.textContent === '(v).vbar.x2', null, { timeout: 5000 });
   if (shots) await page.screenshot({ path: `${shots}/site-inspector-hand.png` });
 
-  await page.click('#panel-symbol [data-act="move"]');
-  await page.waitForSelector('#dock-side:not([hidden]) #panel-symbol .insp-layers', { timeout: 5000 });
-  if (await page.locator('#dock-bottom #panel-symbol').count()) fail('the symbol panel did not leave the bottom dock');
-  if (shots) await page.screenshot({ path: `${shots}/site-dock-side.png` });
-  const [popup] = await Promise.all([page.waitForEvent('popup'), page.click('#panel-problems [data-act="pop"]')]);
+  const fixed = await page.locator('#panel-symbol .insp-fix').count();
+  if (!fixed) fail('the inspector offers no fix for (v).vbar.x2');
+  const tabs0 = await page.locator('#dock-side .dock-tab').allTextContents();
+  console.log('inspector tabs:', tabs0);
+  if (tabs0.length !== 2 || !tabs0[0].startsWith('Symbol') || !tabs0[1].startsWith('Problems')) fail('the inspector does not have Symbol and Problems tabs');
+
+  await page.click('#dock-side .dock-tabs [data-act="move"]');
+  await page.waitForSelector('#dock-bottom:not([hidden]) #panel-symbol .insp-layers', { timeout: 5000 });
+  if (await page.locator('#dock-side #panel-symbol').count()) fail('the symbol panel did not leave the side');
+  if (shots) await page.screenshot({ path: `${shots}/site-dock-bottom.png` });
+  await page.click('#dock-tab-problems');
+  const [popup] = await Promise.all([page.waitForEvent('popup'), page.click('#dock-side .dock-tabs [data-act="pop"]')]);
   await popup.waitForSelector('#panel li.warning', { timeout: 5000 });
   const popped = await popup.locator('#panel li').allTextContents();
   console.log('popped problems:', popped);
-  if (!popped.some((t) => t.includes('Write `norm(v)`.'))) fail('the popped problems window does not show the warning');
+  if (!popped.some((t) => t.includes('Write norm(v).'))) fail('the popped problems window does not show the warning');
   if (await page.locator('#panel-problems:not([hidden])').count()) fail('the problems panel stays in the editor after pop-out');
   if ((await page.getAttribute('#show-problems', 'aria-pressed')) !== 'true') fail('the Problems button does not show the panel as open');
   await page.keyboard.press('Control+End');
@@ -214,14 +221,53 @@ try {
     await popup.screenshot({ path: `${shots}/site-popped-problems.png` });
   }
   await popup.click('[data-act="dock"]');
-  await page.waitForSelector('#dock-bottom #panel-problems:not([hidden]) li', { timeout: 5000 });
-  await page.waitForFunction(() => document.body.classList.contains('has-side-dock'));
-  await page.click('#show-symbol');
+  await page.waitForSelector('#dock-side #panel-problems:not([hidden]) li', { timeout: 5000 });
+  await page.click('#show-problems');
   if (!(await page.locator('#dock-side[hidden]').count())) fail('the side dock stays open with no panel');
-  await page.click('#show-symbol');
+  await page.click('#show-problems');
+  await page.waitForSelector('#dock-side #panel-problems:not([hidden])', { timeout: 5000 });
+  await page.click('#dock-bottom .dock-tabs [data-act="move"]');
   await page.waitForSelector('#dock-side #panel-symbol:not([hidden])', { timeout: 5000 });
-  await page.click('#panel-symbol [data-act="move"]');
-  await page.waitForSelector('#dock-bottom #panel-symbol', { timeout: 5000 });
+  if (!(await page.locator('#dock-bottom[hidden]').count())) fail('the bottom dock stays open with no panel');
+
+  await page.click('#panel-symbol .insp-fix');
+  await page.waitForFunction(() => document.querySelector('.cm-content').textContent.includes('norm(v) = norm(v)'), null, { timeout: 5000 }).catch(() => fail('the inspector fix did not change the source'));
+
+  await page.click('.cm-content');
+  await page.keyboard.press('Control+k');
+  await page.waitForSelector('.palette-scrim:not([hidden])', { timeout: 3000 });
+  await page.keyboard.type('pages like');
+  const first = await page.textContent('.palette-item[aria-selected="true"]');
+  console.log('palette:', first);
+  if (!first.includes('Show pages')) fail('the command bar does not find the pages view');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('#pages .fn-sheet svg', { timeout: 10000 });
+  await page.selectOption('#view', 'flow');
+  await page.click('.cm-content');
+  await page.keyboard.press('Control+k');
+  await page.keyboard.type('nabla');
+  await page.waitForSelector('.palette-item code', { timeout: 3000 });
+  const sym = await page.textContent('.palette-item[aria-selected="true"] code');
+  if (sym !== 'nabla') fail(`the command bar finds ${sym}, not nabla`);
+  await page.keyboard.press('Escape');
+  if (await page.locator('.palette-scrim:not([hidden])').count()) fail('Escape does not close the command bar');
+
+  await page.click('#export');
+  await page.waitForSelector('#export-menu:not([hidden]) #html', { timeout: 3000 });
+  await page.keyboard.press('Escape');
+  if (await page.locator('#export-menu:not([hidden])').count()) fail('Escape does not close the export menu');
+
+  await page.click('#fold-preview');
+  if (!(await page.evaluate(() => document.body.classList.contains('writing') && document.querySelector('.viewer').offsetParent === null))) fail('the preview arrow does not hide the preview');
+  await page.click('#show-preview');
+  const div = await page.locator('#divider').boundingBox();
+  await page.mouse.move(div.x + 1, div.y + 200);
+  await page.mouse.down();
+  await page.mouse.move(3, div.y + 200, { steps: 6 });
+  await page.mouse.up();
+  if (!(await page.evaluate(() => document.body.classList.contains('reading')))) fail('a drag to the left edge does not hide the source');
+  await page.click('#show-source');
+  if (await page.evaluate(() => document.body.classList.contains('reading'))) fail('the rail does not show the source again');
 
   await page.click('#tabs .tab-add');
   await page.waitForFunction(() => document.querySelectorAll('#tabs .tab').length === 2);
@@ -335,9 +381,9 @@ try {
   }));
   console.log('phone reader:', reader);
   if (!reader.reading || reader.editor || reader.focused) fail('phone does not open as a reader');
-  await mobile.click('#edit');
-  if (!(await mobile.evaluate(() => document.querySelector('.left').offsetParent !== null))) fail('Edit does not show the editor');
-  await mobile.click('#edit');
+  await mobile.click('#show-source');
+  if (!(await mobile.evaluate(() => document.querySelector('.left').offsetParent !== null))) fail('the source rail does not show the editor');
+  await mobile.click('#fold-source');
   const manifest = await mobile.evaluate(async () => (await fetch(document.querySelector('link[rel=manifest]').href)).json());
   if (!manifest.icons?.some((i) => i.sizes === '512x512') || !manifest.share_target) fail('the web app manifest is incomplete');
 

@@ -15,20 +15,31 @@ function readSaved(store) {
 
 export async function createDock({ store, docks, toggles, onJump, onNote }) {
   const id = native ? 'desktop' : Math.random().toString(36).slice(2, 10);
-  const names = Object.keys(PANELS);
+  const names = Object.keys(PANELS).sort((a, b) => (PANELS[a].order ?? 0) - (PANELS[b].order ?? 0));
   const saved = readSaved(store);
   const state = {};
   const data = {};
   const els = {};
   const wins = {};
+  const picked = { bottom: saved.picked?.bottom ?? null, side: saved.picked?.side ?? null };
+  const strips = {};
 
   for (const name of names) {
     const s = saved[name] || {};
-    const home = PLACES.includes(s.home) ? s.home : 'bottom';
+    const home = PLACES.includes(s.home) ? s.home : 'side';
     state[name] = { home, place: s.place === 'hidden' ? 'hidden' : home };
     data[name] = PANELS[name].empty;
     els[name] = build(name);
     toggles[name].addEventListener('click', () => toggle(name));
+  }
+
+  for (const place of PLACES) {
+    const strip = document.createElement('div');
+    strip.className = 'dock-tabs';
+    strip.setAttribute('role', 'tablist');
+    strip.setAttribute('aria-label', place === 'side' ? 'Inspector' : 'Bottom panels');
+    docks[place].prepend(strip);
+    strips[place] = strip;
   }
 
   const send = await openLink(id, onMessage);
@@ -71,6 +82,7 @@ export async function createDock({ store, docks, toggles, onJump, onNote }) {
     body.className = 'dock-body';
     if (name === 'symbol') body.setAttribute('aria-live', 'polite');
     el.append(head, body);
+    el.tools = tools;
     return el;
   }
 
@@ -78,29 +90,84 @@ export async function createDock({ store, docks, toggles, onJump, onNote }) {
     return PLACES.includes(state[name].place);
   }
 
+  function inDock(place) {
+    return names.filter((n) => state[n].place === place);
+  }
+
+  function current(place) {
+    const here = inDock(place);
+    if (!here.includes(picked[place])) picked[place] = here[0] ?? null;
+    return picked[place];
+  }
+
+  function drawStrip(place) {
+    const strip = strips[place];
+    const here = inDock(place);
+    const on = current(place);
+    const tabs = here.map((name) => {
+      const b = document.createElement('button');
+      b.className = 'dock-tab';
+      b.id = `dock-tab-${name}`;
+      b.dataset.panel = name;
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', String(name === on));
+      b.setAttribute('aria-controls', `panel-${name}`);
+      const label = document.createElement('span');
+      label.textContent = PANELS[name].title;
+      const count = document.createElement('span');
+      count.className = 'dock-count';
+      const info = PANELS[name].count?.(data[name]);
+      count.textContent = info?.text ?? '';
+      count.className = `dock-count ${info?.tone ?? ''}`;
+      count.hidden = !info?.text;
+      b.append(label, count);
+      b.addEventListener('click', () => select(name));
+      b.addEventListener('dblclick', () => popOut(name));
+      return b;
+    });
+    const tools = on ? els[on].tools : null;
+    strip.replaceChildren(...tabs, ...(tools ? [tools] : []));
+  }
+
   function layout() {
     for (const name of names) {
       const { place } = state[name];
       const el = els[name];
+      const head = el.querySelector('.dock-head');
+      if (el.tools.parentNode !== head) head.append(el.tools);
       if (PLACES.includes(place)) {
         docks[place].append(el);
-        el.hidden = false;
         const other = place === 'bottom' ? 'side' : 'bottom';
-        const move = el.querySelector('[data-act="move"]');
+        const move = el.tools.querySelector('[data-act="move"]');
         move.innerHTML = ICONS[other];
         move.title = other === 'side' ? 'Move to the side' : 'Move to the bottom';
         move.setAttribute('aria-label', move.title);
       } else el.hidden = true;
-      const t = toggles[name];
-      t.setAttribute('aria-pressed', String(place !== 'hidden'));
-      t.title = place === 'window' ? `${PANELS[name].title} is in its own window. Click to show it` : place === 'hidden' ? `Show the ${PANELS[name].title} panel` : `Hide the ${PANELS[name].title} panel`;
     }
     for (const place of PLACES) {
-      const any = [...docks[place].children].some((c) => !c.hidden);
+      const on = current(place);
+      for (const name of inDock(place)) els[name].hidden = name !== on;
+      drawStrip(place);
+      const any = !!on;
       docks[place].hidden = !any;
       document.body.classList.toggle(`has-${place}-dock`, any);
     }
-    store.set(KEY, JSON.stringify(state));
+    for (const name of names) {
+      const { place } = state[name];
+      const t = toggles[name];
+      const shown = PLACES.includes(place) ? picked[place] === name : place === 'window';
+      t.setAttribute('aria-pressed', String(shown));
+      t.title = place === 'window' ? `${PANELS[name].title} is in its own window. Click to show it` : shown ? `Hide the ${PANELS[name].title} panel` : `Show the ${PANELS[name].title} panel`;
+    }
+    store.set(KEY, JSON.stringify({ ...state, picked }));
+  }
+
+  function select(name) {
+    const { place } = state[name];
+    if (!PLACES.includes(place)) return;
+    picked[place] = name;
+    layout();
+    paint(name);
   }
 
   function paint(name) {
@@ -109,6 +176,13 @@ export async function createDock({ store, docks, toggles, onJump, onNote }) {
       const el = els[name];
       p.render(el.querySelector('.dock-body'), data[name], onJump);
       setBadge(el.querySelector('.dock-badge'), p.badge(data[name]));
+      const count = strips[state[name].place].querySelector(`[data-panel="${name}"] .dock-count`);
+      const info = p.count?.(data[name]);
+      if (count) {
+        count.textContent = info?.text ?? '';
+        count.className = `dock-count ${info?.tone ?? ''}`;
+        count.hidden = !info?.text;
+      }
     } else if (state[name].place === 'window') {
       send({ from: 'main', type: 'state', panel: name, data: data[name] });
     }
@@ -116,7 +190,10 @@ export async function createDock({ store, docks, toggles, onJump, onNote }) {
 
   function setPlace(name, place) {
     state[name].place = place;
-    if (PLACES.includes(place)) state[name].home = place;
+    if (PLACES.includes(place)) {
+      state[name].home = place;
+      picked[place] = name;
+    }
     layout();
     paint(name);
   }
@@ -128,7 +205,9 @@ export async function createDock({ store, docks, toggles, onJump, onNote }) {
   function toggle(name) {
     const { place, home } = state[name];
     if (place === 'window') focusWin(name);
-    else setPlace(name, place === 'hidden' ? home : 'hidden');
+    else if (place === 'hidden') setPlace(name, home);
+    else if (picked[place] !== name) select(name);
+    else setPlace(name, 'hidden');
   }
 
   function back(name) {
@@ -218,7 +297,7 @@ export async function createDock({ store, docks, toggles, onJump, onNote }) {
     if (msg.type === 'hello') {
       send({ from: 'main', type: 'state', panel: name, data: data[name] });
     } else if (msg.type === 'jump') {
-      onJump(msg.line, msg.col);
+      onJump(msg.line, msg.col, msg.fix);
       focusMain();
     } else if (msg.type === 'dock') {
       const w = wins[name];
@@ -234,5 +313,14 @@ export async function createDock({ store, docks, toggles, onJump, onNote }) {
       paint(name);
     },
     state: () => JSON.parse(JSON.stringify(state)),
+    show(name) {
+      const { place, home } = state[name];
+      if (place === 'window') focusWin(name);
+      else if (place === 'hidden') setPlace(name, home);
+      else select(name);
+    },
+    hide(name) {
+      if (PLACES.includes(state[name].place)) setPlace(name, 'hidden');
+    },
   };
 }
