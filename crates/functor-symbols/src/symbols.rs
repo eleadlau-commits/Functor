@@ -424,12 +424,20 @@ pub const SYMBOL_STYLE_OPS: &[&str] = &["alt", "bold", "small", "tall", "wide", 
 
 pub const LIMITS: &[&str] = &["over", "side"];
 
+pub fn is_label_relation(cp: u32) -> bool {
+    matches!(cp, 0x3D | 0x2190..=0x21FF | 0x27F0..=0x27FF | 0x2900..=0x297F | 0x2B00..=0x2B4F)
+}
+
 pub fn symbol_set_options(name: &str) -> &'static [&'static str] {
     if ARROW_KINDS.contains(&name) {
         return &[];
     }
     if let Some(n) = named(name) {
-        return if n.large { &["style", "limits"] } else { &["style"] };
+        return match (n.large, n.class) {
+            (true, _) => &["style", "limits"],
+            (false, Class::Rel) => &["style", "scripts"],
+            _ => &["style"],
+        };
     }
     match function(name) {
         Some(Limits::Display) => &["limits"],
@@ -758,6 +766,30 @@ pub fn char_class(c: char) -> Class {
         return if n.large { Op } else { n.class };
     }
     unicode_class(cp).unwrap_or(Ord)
+}
+
+pub const STD_MODULES: &[(&str, &str, &str)] = &[
+    ("algebra", "Groups, rings and modules", include_str!("../std/algebra.fn")),
+    ("logic", "Logic, model theory and universal algebra", include_str!("../std/logic.fn")),
+    ("cat", "Category theory", include_str!("../std/cat.fn")),
+    ("analysis", "Analysis and topology", include_str!("../std/analysis.fn")),
+    ("prob", "Probability and statistics", include_str!("../std/prob.fn")),
+    ("linalg", "Linear algebra", include_str!("../std/linalg.fn")),
+];
+
+pub fn std_module(name: &str) -> Option<&'static str> {
+    STD_MODULES.iter().find(|(m, _, _)| *m == name).map(|(_, _, src)| *src)
+}
+
+pub fn std_words(src: &str) -> impl Iterator<Item = (&str, &str)> {
+    src.lines().filter_map(|l| {
+        let (name, recipe) = l.trim().strip_prefix("sym ")?.split_once('=')?;
+        Some((name.trim(), recipe.trim()))
+    })
+}
+
+pub fn std_word_modules(word: &str) -> Vec<&'static str> {
+    STD_MODULES.iter().filter(|(_, _, src)| std_words(src).any(|(w, _)| w == word)).map(|(m, _, _)| *m).collect()
 }
 
 const CLASS_DATA: &str = include_str!("../data/classes.tsv");

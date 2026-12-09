@@ -21,11 +21,12 @@ pub const HAND_PAGES: &[(&str, &str, &str)] = &[
     ("document/parts", "Headings, lists, tables, code", "Document"),
     ("document/blocks", "Blocks", "Document"),
     ("document/references", "Labels and references", "Document"),
-    ("document/declarations", "object, sym, let", "Document"),
+    ("document/declarations", "object, sym, let, use", "Document"),
     ("document/settings", "Document settings", "Document"),
     ("math/basics", "Math basics", "Math"),
     ("math/calls", "frac, sqrt, text, join", "Math"),
     ("math/display", "Display math and chains", "Math"),
+    ("math/context", "Context rules", "Math"),
     ("symbols/recipes", "Recipes", "Symbols"),
     ("symbols/kinds", "Meaning and style", "Symbols"),
     ("structures/grids", "Grids, matrices, vectors, cases", "Structures"),
@@ -303,6 +304,20 @@ fn functions_page() -> String {
     s
 }
 
+fn modules_page() -> String {
+    let mut s = header("Standard modules");
+    let all: Vec<&str> = symbols::STD_MODULES.iter().map(|(m, _, _)| *m).collect();
+    s.push_str(&format!("use {}\n\n", all.join(", ")));
+    s.push_str("A standard module is a list of `sym` lines that comes with the compiler. Write `use NAME` after the front matter to load it, or `use algebra, logic` for two. A module adds names only to the file that loads it, so `ord` stays the letters o r d in a file with no `use algebra`. When you write a name from a module that is not loaded, the warning names the module.\n\nEach name is a function name, as `sym Gen = \"Gen\"` makes one: upright, with no space before `(`. A `sym` line after the `use` line can change a name.\n");
+    for (m, title, src) in symbols::STD_MODULES {
+        s.push_str(&format!("\n# use {m}\n\n{title}.\n\n| Name | Result |\n|:--|:-:|\n"));
+        for (w, _) in symbols::std_words(src) {
+            s.push_str(&format!("| `{w}` | ${w}(x)$ |\n"));
+        }
+    }
+    s
+}
+
 fn composites_page() -> String {
     let mut s = header("Font composites");
     s.push_str("These recipes have a glyph in the font, so the compiler uses it. All other recipes are built from the base and the operations, and kept in a cache.\n\n| Recipe | Result | Unicode |\n|:--|:-:|:--|\n");
@@ -343,13 +358,14 @@ fn set_rules_page() -> String {
             s.push_str("| `set greek(...)` | a lowercase Greek name, such as `phi` | `italic` |\n");
             s.push_str("| `set NAME(...)`, for a symbol name such as `le` | `style` | `none` |\n");
             s.push_str("| `set NAME(...)`, for a big operator or a function with limits, such as `sum` or `lim` | `limits` | `over`; `side` for `integral` |\n");
+            s.push_str("| `set NAME(...)`, for a relation such as `approx` or `to` | `scripts` | `label` for arrows and `eq`; `side` for other relations |\n");
             continue;
         }
         for k in keys.iter() {
             s.push_str(&format!("| `set {target}(...)` | `{k}` | `{}` |\n", kind_default(target, k)));
         }
     }
-    s.push_str(&format!("\nA `fence` value is a fence operation such as `brack` or `vbar.x2`, the word `none`, or any one symbol, for example a `sym`. A `grow` value is `stretch` or `magnify`. An arrow `style` is {}. A Greek value is {}. A symbol `style` is one to three of {}, joined with dots, such as `wide` or `alt.bold`. A `limits` value is `over` or `side`.\n", symbols::ARROW_STYLES.iter().map(|(st, name, _)| format!("`{st}` (${name}$)")).collect::<Vec<_>>().join(", "), symbols::GREEK_STYLES.iter().map(|g| format!("`{g}`")).collect::<Vec<_>>().join(", "), symbols::SYMBOL_STYLE_OPS.iter().map(|g| format!("`{g}`")).collect::<Vec<_>>().join(", ")));
+    s.push_str(&format!("\nA `fence` value is a fence operation such as `brack` or `vbar.x2`, the word `none`, or any one symbol, for example a `sym`. A `grow` value is `stretch` or `magnify`. An arrow `style` is {}. A Greek value is {}. A symbol `style` is one to three of {}, joined with dots, such as `wide` or `alt.bold`. A `limits` value is `over` or `side`. A `scripts` value is `label` (above and below) or `side`.\n", symbols::ARROW_STYLES.iter().map(|(st, name, _)| format!("`{st}` (${name}$)")).collect::<Vec<_>>().join(", "), symbols::GREEK_STYLES.iter().map(|g| format!("`{g}`")).collect::<Vec<_>>().join(", "), symbols::SYMBOL_STYLE_OPS.iter().map(|g| format!("`{g}`")).collect::<Vec<_>>().join(", ")));
     s
 }
 
@@ -360,6 +376,7 @@ pub fn generated_pages() -> Vec<Page> {
         Page { path: "symbols/functions".into(), title: "Functions and spaces".into(), section: "Symbols", src: functions_page(), generated: true },
         Page { path: "symbols/operations".into(), title: "Operations".into(), section: "Symbols", src: operations_page(), generated: true },
         Page { path: "symbols/composites".into(), title: "Font composites".into(), section: "Symbols", src: composites_page(), generated: true },
+        Page { path: "symbols/modules".into(), title: "Standard modules".into(), section: "Symbols", src: modules_page(), generated: true },
         Page { path: "document/set-rules".into(), title: "All set rules".into(), section: "Document", src: set_rules_page(), generated: true },
     ];
     for d in symbols::OPS {
