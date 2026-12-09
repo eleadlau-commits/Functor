@@ -23,17 +23,19 @@ Download the command line tool, the desktop app and the Chrome extension from [R
 The website has an editor at the left and a live preview at the right. It runs the compiler in your browser as WebAssembly. No server is necessary.
 
 - Type in the editor. The preview changes at each key. Only the blocks that you change are compiled and drawn again, and the compiler runs in a background worker, so long notes stay fast.
-- Errors show in the editor and in the problem list. Click a problem to go to its line.
+- Errors show in the editor and in the **Problems** tab of the inspector at the right. The dots in the status line count them. Click a problem to go to its line.
 - Double-click a word or math in the preview to go to it in the source. Press `Alt+Enter`, or click **Locate**, to find the cursor's place in the preview.
 - Type `.` after a symbol in math to see the operations. Each one shows its meaning and a preview of the glyph.
-- A wavy line marks a word that is not in the dictionary. Only prose is checked: math, code, labels, references and declarations are not. Right-click the word, or press Ctrl+. (Cmd+. on a Mac), for suggestions and **Add to my word list**. Alt+F7 goes to the next word. **Spelling** turns the check on or off, sets UK or US English, and shows your word list.
+- A wavy line marks a word that is not in the dictionary. Only prose is checked: math, code, labels, references and declarations are not. Right-click the word, or press Ctrl+. (Cmd+. on a Mac), for suggestions and **Add to my word list**. Alt+F7 goes to the next word. The dictionary name at the top of the source turns the check on or off, sets UK or US English, and shows your word list.
 - **+** opens a new tab. The browser keeps your tabs and their text.
-- **Save .fn** downloads your file. **Open** loads a file. **HTML** downloads the compiled page. **PDF** downloads a PDF that Functor sets itself. **Print** opens the print dialog.
+- **Export PDF** downloads a PDF that Functor sets itself. The arrow next to it has **Save .fn**, **Export HTML**, **Print** and **New file**. The folder button opens a file.
+- Press Ctrl+K (Cmd+K on a Mac), or click **Search or run a command**, to find any command or symbol by name.
+- The arrow in the bar at the top of each pane hides that pane. A drag of the divider to the edge does the same. Click the thin bar at the edge to show the pane again.
 - The website keeps your last file in this browser.
 
 ### Read on a phone
 
-On a phone or a tablet, the website opens as a reader. The editor is off and the document fills the screen. **Edit** shows the editor again. The website keeps your choice.
+On a phone or a tablet, the website opens as a reader. The editor is off and the document fills the screen. Tap **Source** at the top to show the editor again. The website keeps your choice.
 
 To install Functor on Android:
 
@@ -41,7 +43,7 @@ To install Functor on Android:
 2. Open the Chrome menu and tap **Add to Home screen**, then **Install**.
 3. Open Functor from the home screen. It works with no network after the first visit.
 
-To read a `.fn` file, tap **Open**, or share the file to **Functor** from the Files app or a chat app.
+To read a `.fn` file, tap the folder button, or share the file to **Functor** from the Files app or a chat app.
 
 ### Android app
 
@@ -49,7 +51,7 @@ The release also has an Android app: `functor-vX.Y.Z-android.apk`. It is the des
 
 1. On the phone, open the release page and download the `.apk` file.
 2. Tap the file. If Android asks, allow your browser or Files app to install unknown apps.
-3. Open **Functor**. Tap **Open** to read a `.fn` file. Tap **Edit** to show the editor.
+3. Open **Functor**. Tap the folder button to read a `.fn` file. Tap **Source** to show the editor.
 
 Run it on your computer:
 
@@ -71,13 +73,14 @@ The desktop app is the same editor in a native window. The compiler runs as nati
 ```
 
 - Each file opens in its own tab. Each tab keeps its text, undo history, cursor, scroll and preview. A dot on a tab shows changes that are not saved.
-- **Open** (Ctrl+O) opens one or more `.fn` files in new tabs. A file that is already open gets its tab shown. **Save** (Ctrl+S) writes the current tab. Shift+Save is "Save as".
+- The folder button (Ctrl+O) opens one or more `.fn` files in new tabs. A file that is already open gets its tab shown. **Save** (Ctrl+S, or in the menu next to **Export PDF**) writes the current tab. Shift+Save is "Save as".
 - When another program changes an open file, the app loads the new text into its tab. It does not do this when the tab has unsaved changes.
 - The app opens your tabs from the last session at start, with unsaved text. You can also give a path: `functor-desktop notes.fn`.
 
 | Keys (Cmd on macOS) | Action |
 |---|---|
-| Ctrl+T, or **New** | New tab |
+| Ctrl+T, or **+** | New tab |
+| Ctrl+K | Search or run a command |
 | Ctrl+W, or middle-click | Close tab. The app asks first if the tab has unsaved changes |
 | Ctrl+Tab, Ctrl+Shift+Tab | Next tab, previous tab |
 | Ctrl+1 … Ctrl+8, Ctrl+9 | Go to tab 1 … 8, go to the last tab |

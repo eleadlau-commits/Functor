@@ -6,50 +6,69 @@
     <title>Functor</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="./manifest.webmanifest" />
-    <meta name="theme-color" content="#f4f4f7" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#15161a" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f7f7f8" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#18191d" media="(prefers-color-scheme: dark)" />
     <link rel="apple-touch-icon" href="./icon-192.png" />
   </head>
   <body>
     <header class="bar">
-      <div class="brand"><picture><source srcset="/wordmark-dark.svg" media="(prefers-color-scheme: dark)" /><img class="wordmark" src="/wordmark.svg" alt="Functor" /></picture></div>
-      <input id="name" class="name" value="untitled.fn" spellcheck="false" aria-label="File name" />
-      <div class="actions">
-        <button id="new" class="edit-only" title="New file">New</button>
-        <button id="open" title="Open a .fn file">Open</button>
-        <button id="save" class="edit-only" title="Download the .fn file">Save .fn</button>
-        <button id="html" class="edit-only" title="Download the compiled HTML">HTML</button>
-        <button id="spell" class="edit-only" title="Spelling: check the prose, choose a dictionary and edit your word list" aria-pressed="true">Spelling</button>
-        <button id="paged" title="Show the preview as pages, like the PDF" aria-pressed="false">Pages</button>
-        <button id="dark" title="Read the preview on a dark page. Print and PDF stay light" aria-pressed="false">Dark</button>
-        <button id="print" class="wide-only" title="Print the preview">Print</button>
-        <button id="pdf" class="primary" title="Download a PDF set by Functor">PDF</button>
-        <button id="edit" title="Show the editor. Turn it off to read the document on the full screen" aria-pressed="false">Edit</button>
-        <a class="ref-link wide-only" href="https://eleadlau-commits.github.io/Functor/reference/" target="_blank" rel="noopener" title="The language reference">Reference</a>
+      <img class="mark" src="/favicon.svg" alt="Functor" width="22" height="22" />
+      <nav id="tabs" class="tabs" role="tablist" aria-label="Open files"></nav>
+      <button id="open" class="ghost icon" title="Open a .fn file" aria-label="Open a .fn file"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h3l1.5 1.5h4.5A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5z"/></svg></button>
+      <span class="grow"></span>
+      <button id="cmdk" class="search" title="Search or run a command (Ctrl+K)"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg><span class="search-text">Search or run a command</span><kbd class="kbd">⌘K</kbd></button>
+      <a class="ghost icon ref-link" href="https://eleadlau-commits.github.io/Functor/reference/" target="_blank" rel="noopener" title="The language reference" aria-label="The language reference"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.2a1.8 1.8 0 0 1 3.4.6c0 1.2-1.7 1.4-1.7 2.6M8 11.4v.1"/></svg></a>
+      <div class="split-btn">
+        <button id="pdf" class="primary" title="Download a PDF set by Functor">Export PDF</button>
+        <button id="export" class="primary more" aria-haspopup="menu" aria-expanded="false" aria-controls="export-menu" title="More ways to save and export" aria-label="More ways to save and export"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>
+        <div id="export-menu" class="menu" role="menu" hidden>
+          <button id="save" role="menuitem" class="edit-only" title="Download the .fn file">Save .fn<kbd class="kbd">⌘S</kbd></button>
+          <button id="html" role="menuitem" class="edit-only" title="Download the compiled HTML">Export HTML</button>
+          <button id="print" role="menuitem" title="Print the preview">Print<kbd class="kbd">⌘P</kbd></button>
+          <button id="new" role="menuitem" class="edit-only" title="New file">New file</button>
+        </div>
       </div>
       <input id="file" type="file" accept=".fn,text/plain" hidden />
     </header>
-    <nav id="tabs" class="tabs" role="tablist" aria-label="Open files"></nav>
     <main class="panes">
+      <button id="show-source" class="rail rail-source" title="Show the source" aria-label="Show the source" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg><span>Source</span></button>
       <section class="left">
+        <div class="pane-head">
+          <input id="name" class="name" value="untitled.fn" spellcheck="false" aria-label="File name" />
+          <span id="crumb" class="crumb" aria-label="Section at the cursor"></span>
+          <span class="grow"></span>
+          <button id="spell" class="ghost edit-only" title="Spelling: check the prose, choose a dictionary and edit your word list" aria-pressed="true"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 12 4.5 4 7 12M3 9.5h3M13.5 6a2 2 0 0 0-3.5 1.5V9a2 2 0 0 0 3.5 1.5"/></svg><span id="spell-label">Spelling</span></button>
+          <button id="fold-source" class="ghost icon fold" title="Hide the source. Drag the divider to the left edge for the same" aria-label="Hide the source"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m10 4-4 4 4 4"/></svg></button>
+        </div>
         <div id="editor" class="editor"></div>
         <div id="dock-bottom" class="dock dock-bottom" aria-label="Bottom dock" hidden></div>
-        <div class="statusbar">
-          <span id="status" class="status">Loading the compiler…</span>
-          <span class="status-tools">
-            <button id="locate" class="link" title="Show the cursor's place in the preview (Alt+Enter). Double-click the preview to jump back to the source">Locate</button>
-            <button id="show-problems" class="link toggle" aria-pressed="true">Problems</button>
-            <button id="show-symbol" class="link toggle" aria-pressed="true">Symbol</button>
-          </span>
-        </div>
       </section>
       <div class="divider" id="divider" role="separator" aria-orientation="vertical"></div>
-      <section class="right">
-        <div id="preview" class="preview"></div>
-        <div id="pages" class="pages" aria-label="Pages" hidden></div>
+      <section class="viewer">
+        <div class="pane-head">
+          <button id="fold-preview" class="ghost icon fold" title="Hide the preview. Drag the divider to the right edge for the same" aria-label="Hide the preview"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg></button>
+          <span class="pane-label">Preview</span>
+          <label class="view-pick" title="Show the preview as one long page, or as pages like the PDF"><span class="sr">View</span><select id="view"><option value="flow">Flow</option><option value="pages">Pages</option></select><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></label>
+          <span class="grow"></span>
+          <button id="locate" class="ghost" title="Show the cursor's place in the preview (Alt+Enter). Double-click the preview to jump back to the source"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5"/><circle cx="8" cy="8" r="1.5"/></svg><span>Locate</span></button>
+          <button id="dark" class="ghost icon" title="Read the preview on a dark page. Print and PDF stay light" aria-label="Dark page" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 9.5A5.5 5.5 0 0 1 6.5 3a5.5 5.5 0 1 0 6.5 6.5z"/></svg></button>
+          <button id="show-symbol" class="ghost icon toggle" aria-pressed="true" aria-label="Symbol"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M10 3v10"/></svg></button>
+        </div>
+        <section class="right">
+          <div id="preview" class="preview"></div>
+          <div id="pages" class="pages" aria-label="Pages" hidden></div>
+        </section>
       </section>
-      <aside id="dock-side" class="dock dock-side" aria-label="Side dock" hidden></aside>
+      <button id="show-preview" class="rail rail-preview" title="Show the preview" aria-label="Show the preview" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m10 4-4 4 4 4"/></svg><span>Preview</span></button>
+      <aside id="dock-side" class="dock dock-side" aria-label="Inspector" hidden></aside>
     </main>
+    <footer class="statusbar">
+      <span id="status" class="status">Loading the compiler…</span>
+      <span class="grow"></span>
+      <button id="show-problems" class="ghost toggle counts" aria-pressed="true" aria-label="Problems"><span class="n-err" id="n-err">0</span><span class="n-warn" id="n-warn">0</span></button>
+      <span id="cursor" class="cursor"></span>
+      <span id="preset" class="preset"></span>
+    </footer>
     <script type="module" src="./src/main.js"></script>
   </body>
 </html>

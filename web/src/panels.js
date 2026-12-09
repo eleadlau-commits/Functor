@@ -4,6 +4,7 @@ import { renderTrace } from './inspector.js';
 export const PANELS = {
   problems: {
     title: 'Problems',
+    order: 2,
     label: 'Problems: compiler errors and notation warnings',
     empty: [],
     render: (body, data, jump) => renderProblems(body, data, jump),
@@ -14,12 +15,17 @@ export const PANELS = {
       if (warnings) parts.push(`${warnings} warning${warnings > 1 ? 's' : ''}`);
       return { text: parts.join(' · '), tone: errors ? 'bad' : warnings ? 'warn' : '' };
     },
+    count(data) {
+      const { errors, warnings } = problemCount(data);
+      return { text: errors + warnings ? String(errors + warnings) : '', tone: errors ? 'bad' : warnings ? 'warn' : '' };
+    },
   },
   symbol: {
     title: 'Symbol',
+    order: 1,
     label: 'Symbol: the four layers of the symbol at the cursor',
-    empty: { t: null, svg: '' },
-    render: (body, data) => renderTrace(body, data.t, data.svg),
+    empty: { t: null, svg: '', fix: null },
+    render: (body, data, jump) => renderTrace(body, data.t, data.svg, data.fix, (fix) => jump(fix.line, fix.col, fix)),
     badge: () => ({ text: '', tone: '' }),
   },
 };

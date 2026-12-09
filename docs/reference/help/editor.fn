@@ -5,7 +5,22 @@ title: Editor and preview
 
 set heading(numbering: none)
 
-The website and the desktop app have the same editor. The source is at the left. The preview is at the right.
+The website and the desktop app have the same editor. The source is at the left. The preview is in the middle. The inspector, with the **Symbol** and **Problems** panels, is at the right.
+
+```text
+ ┌ tabs ─────────────────────────────── Search or run a command · Export PDF ▾ ┐
+ │ file › section      dictionary  ‹ │ › PREVIEW  Flow ▾    Locate ☾ ▯ │ Symbol | Problems │
+ │ source                            │ preview                         │ four layers       │
+ └ compile time · glyphs ─────────────────────────────── ● errors ● warnings · Ln, Col · preset ┘
+```
+
+# Show and hide the panes
+
+Each pane has a bar at its top. The arrow in the bar hides the pane. When you drag the divider to the left edge, the source hides. When you drag it to the right edge, the preview hides. A hidden pane becomes a thin bar at the edge. Click it to show the pane again. With the source hidden, the document fills the window for reading. The editor keeps your choice for the next time.
+
+# Search or run a command
+
+Press `Ctrl+K` (`Cmd+K` on a Mac), or click **Search or run a command**. Type a part of a name. The list shows commands, such as **Export HTML** or **Dark page**, symbols and operations with their glyphs. Press `Enter` to run a command or to put the symbol or the operation at the cursor.
 
 # Go between the source and the preview
 
@@ -35,7 +50,7 @@ Click a part of the bar to go to the start of that section. The bar is hidden ab
 
 # See the pages
 
-Click **Pages** to show the preview as pages, like the PDF. Click it again to go back to one long page.
+Choose **Pages** in the view menu at the top of the preview to show the preview as pages, like the PDF. Choose **Flow** to go back to one long page.
 
 | | One long page | **Pages** |
 |:--|:--|:--|
@@ -51,7 +66,7 @@ Click **Pages** to show the preview as pages, like the PDF. Click it again to go
                           └──► SVG pages     (Pages view)
 ```
 
-The pages and the PDF come from the same page layout, so they are the same. The pages stay white in **Dark** mode, like paper. **Print** prints the pages. The editor keeps your choice for the next time.
+The pages and the PDF come from the same page layout, so they are the same. The pages stay white with the dark page button (the moon), like paper. **Print**, in the menu next to **Export PDF**, prints the pages. The editor keeps your choice for the next time.
 
 # Spelling
 
@@ -61,7 +76,7 @@ The editor checks the spelling of prose. A wavy line marks a word that is not in
 |:--|:--|
 | Right-click a marked word, or press `Ctrl+.` (`Cmd+.` on a Mac) | A menu shows suggestions and **Add to my word list**. |
 | Press `Alt+F7` | The next marked word is selected. |
-| Click **Spelling** | Turn the check on or off, choose English (UK) or English (US), and remove words from your word list. |
+| Click the dictionary name at the top of the source | Turn the check on or off, choose English (UK) or English (US), and remove words from your word list. |
 
 Your word list stays in this browser or in the desktop app. It is not in the file.
 

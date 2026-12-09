@@ -1,11 +1,13 @@
 const LAYERS = [
-  ['Meaning', (t) => [t.meaning]],
-  ['Style', (t) => (t.style.length ? t.style : ['No style rule. The look comes from the recipe.'])],
-  ['Construction', (t) => [t.recipe, ...t.ops.map((o) => `.${o.name}: ${o.meaning}`)]],
-  ['Glyph', (t) => [t.glyph]],
+  { name: 'Meaning', sub: 'what it is', empty: (t) => t.form === 'hand', lines: (t) => [t.meaning] },
+  { name: 'Style', sub: 'how this kind looks', empty: (t) => !t.style.length, lines: (t) => (t.style.length ? t.style : ['No style rule. The recipe sets the look.']) },
+  { name: 'Construction', sub: 'recipe', empty: () => false, lines: (t) => [t.recipe], ops: (t) => t.ops },
+  { name: 'Glyph', sub: 'outline', empty: () => false, lines: (t) => [t.glyph] },
 ];
 
-function code(text) {
+const FORMS = { hand: 'Written by hand', object: 'Object', sym: 'Named symbol', kind: 'Kind' };
+
+export function code(text) {
   const frag = document.createDocumentFragment();
   text.split(/(`[^`]*`)/).forEach((part) => {
     if (part.startsWith('`') && part.endsWith('`') && part.length > 1) {
@@ -35,7 +37,7 @@ export function traceKey(t) {
   return t ? `${t.line}:${t.col}:${t.source}:${t.recipe}:${t.style.join('|')}` : null;
 }
 
-export function renderTrace(root, t, svg) {
+export function renderTrace(root, t, svg, fix, onFix) {
   if (!t) {
     const empty = document.createElement('p');
     empty.className = 'dock-empty';
@@ -48,27 +50,56 @@ export function renderTrace(root, t, svg) {
   const pic = document.createElement('div');
   pic.className = 'insp-glyph';
   if (svg) pic.innerHTML = svg;
+  const words = document.createElement('div');
+  words.className = 'insp-words';
   const src = document.createElement('code');
   src.className = 'insp-source';
   src.textContent = t.source;
   const form = document.createElement('span');
   form.className = `insp-form insp-${t.form}`;
-  form.textContent = t.form === 'hand' ? 'no meaning in the source' : t.form;
-  head.append(pic, src, form);
+  form.textContent = FORMS[t.form] ?? t.form;
+  words.append(src, form);
+  head.append(pic, words);
   const rows = document.createElement('ol');
   rows.className = 'insp-layers';
-  for (const [name, lines] of LAYERS) {
+  for (const layer of LAYERS) {
     const li = document.createElement('li');
+    li.classList.toggle('empty', layer.empty(t));
+    const top = document.createElement('div');
+    top.className = 'insp-top';
     const h = document.createElement('span');
     h.className = 'insp-name';
-    h.textContent = name;
-    li.append(h);
-    lines(t).forEach((text, i) => {
-      const p = document.createElement('span');
-      p.className = i === 0 ? 'insp-main' : 'insp-op';
+    h.textContent = layer.name;
+    const sub = document.createElement('span');
+    sub.className = 'insp-sub';
+    sub.textContent = layer.sub;
+    top.append(h, sub);
+    li.append(top);
+    for (const text of layer.lines(t)) {
+      const p = document.createElement('div');
+      p.className = 'insp-main';
       p.append(code(text));
       li.append(p);
-    });
+    }
+    for (const op of layer.ops?.(t) ?? []) {
+      const row = document.createElement('div');
+      row.className = 'insp-op';
+      const c = document.createElement('code');
+      c.textContent = `.${op.name}`;
+      const m = document.createElement('span');
+      m.textContent = op.meaning;
+      row.append(c, m);
+      li.append(row);
+    }
+    if (layer.name === 'Meaning' && fix && onFix) {
+      const b = document.createElement('button');
+      b.className = 'insp-fix';
+      b.type = 'button';
+      b.title = `Replace ${t.source} with ${fix.text}`;
+      b.append('Use ', code(`\`${fix.text}\``));
+      b.addEventListener('click', () => onFix(fix));
+      li.append(b);
+    }
     rows.append(li);
   }
   root.replaceChildren(head, rows);

@@ -10,6 +10,8 @@ import { createDock } from './dock.js';
 import { patch } from './parts.js';
 import { spellCheck } from './spell/index.js';
 import { spellPanel } from './spell/panel.js';
+import { speller, LANGS } from './spell/index.js';
+import { createPalette } from './palette.js';
 import { createSync, jumpMark } from './sync.js';
 import { createPages } from './pages.js';
 import sample from '../../examples/sample.fn?raw';
@@ -67,6 +69,8 @@ let tabs = [];
 let active = null;
 let nextId = 1;
 let reading = false;
+let writing = false;
+let palette = null;
 
 let widthPt = 0;
 let lastSrc = null;
@@ -141,12 +145,17 @@ function updateChrome() {
   const warnings = last.diagnostics.length - errors;
   const parts = [fn.native ? `Compiled in ${last.nativeMs.toFixed(1)} ms (native)` : `Compiled in ${last.ms.toFixed(1)} ms`];
   parts.push(`${last.stats.rendered} of ${last.stats.rendered + last.stats.reused} blocks new`);
-  parts.push(errors ? `${errors} error${errors > 1 ? 's' : ''}` : 'no errors');
-  if (warnings) parts.push(`${warnings} warning${warnings > 1 ? 's' : ''}`);
-  parts.push(`${last.stats.built} built, ${last.stats.hits} cached, ${last.stats.fromFont} from font`);
+  parts.push(`glyphs: ${last.stats.hits} cached, ${last.stats.built} built, ${last.stats.fromFont} from font`);
   statusEl.textContent = parts.join(' · ');
-  statusEl.title = statusEl.textContent;
+  statusEl.title = `${statusEl.textContent} · ${errors ? `${errors} error${errors > 1 ? 's' : ''}` : 'no errors'}${warnings ? ` · ${warnings} warning${warnings > 1 ? 's' : ''}` : ''}`;
   statusEl.className = 'status ' + (errors ? 'bad' : warnings ? 'warn' : 'ok');
+  $('n-err').textContent = errors;
+  $('n-warn').textContent = warnings;
+  $('show-problems').classList.toggle('none', !errors && !warnings);
+  $('show-problems').setAttribute('aria-label', `Problems: ${errors} error${errors === 1 ? '' : 's'}, ${warnings} warning${warnings === 1 ? '' : 's'}`);
+  const preset = /\bfn-style-(\w+)/.exec(last.html || '');
+  $('preset').textContent = preset ? preset[1][0].toUpperCase() + preset[1].slice(1) : '';
+  $('preset').title = 'Document style preset';
   dock?.update('problems', last.diagnostics);
   if (view) {
     sync?.mark();
@@ -156,7 +165,54 @@ function updateChrome() {
   }
 }
 
-function jumpTo(lineNo, col) {
+function applyFix(fix) {
+  const doc = view.state.doc;
+  if (fix.line > doc.lines || fix.endLine > doc.lines) return;
+  const from = doc.line(fix.line).from + fix.col - 1;
+  const to = doc.line(fix.endLine).from + fix.endCol - 1;
+  if (doc.sliceString(from, to) !== fix.source) return;
+  view.dispatch({ changes: { from, to, insert: fix.text }, selection: { anchor: from + fix.text.length } });
+  view.focus();
+}
+
+function fixFor(t) {
+  if (!t || !last || t.form !== 'hand') return null;
+  for (const d of last.diagnostics) {
+    if (d.line !== t.line || d.col < t.col || (d.line === t.endLine && d.col > t.endCol)) continue;
+    const m = /Write `([^`]+)`/.exec(d.hint || '');
+    if (m) return { text: m[1], source: t.source, line: t.line, col: t.col, endLine: t.endLine, endCol: t.endCol };
+  }
+  return null;
+}
+
+function previewGlyph(t) {
+  if (!t) return '';
+  for (const svg of previewEl.querySelectorAll('svg.fn-math')) {
+    if (svg.getAttribute('aria-label') === t.source) return svg.outerHTML;
+  }
+  return '';
+}
+
+const HEADING = /^(#{1,6})\s+(.*?)\s*(\{[^}]*\})?\s*$/;
+
+function crumbAt(state) {
+  const doc = state.doc;
+  const at = doc.lineAt(state.selection.main.head);
+  const path = [];
+  let need = 7;
+  for (let n = at.number; n >= 1 && n > at.number - 4000 && need > 1; n--) {
+    const m = HEADING.exec(doc.line(n).text);
+    if (m && m[1].length < need) {
+      need = m[1].length;
+      path.unshift(m[2]);
+    }
+  }
+  $('crumb').textContent = path.join(' › ');
+  $('cursor').textContent = `Ln ${at.number}, Col ${state.selection.main.head - at.from + 1}`;
+}
+
+function jumpTo(lineNo, col, fix) {
+  if (fix) return applyFix(fix);
   const doc = view.state.doc;
   const line = doc.line(Math.min(Math.max(lineNo, 1), doc.lines));
   const pos = Math.min(line.from + col - 1, line.to);
@@ -165,6 +221,7 @@ function jumpTo(lineNo, col) {
 }
 
 function inspectCursor(state) {
+  crumbAt(state);
   if (!last || !last.traces) return inspect(null);
   const head = state.selection.main.head;
   const line = state.doc.lineAt(head);
@@ -444,7 +501,7 @@ async function saveNative(as) {
 function setupDesktop() {
   const files = fn.files;
   nameEl.hidden = true;
-  $('save').textContent = 'Save';
+  $('save').firstChild.textContent = 'Save';
   $('save').title = 'Save the file (Ctrl+S). Shift-click to save as';
   $('open').title = 'Open a .fn file from disk';
   $('html').title = 'Export the compiled HTML';
@@ -559,23 +616,38 @@ function setupOffline() {
   }).catch(() => {});
 }
 
-function setupReading() {
-  const edit = $('edit');
+function setupFold() {
+  const panes = document.querySelector('.panes');
   const asked = new URLSearchParams(location.search).get('mode');
   const saved = store.get(KEY_MODE);
   const small = matchMedia('(max-width: 760px), (pointer: coarse)').matches;
-  const set = (on) => {
-    reading = on;
-    document.body.classList.toggle('reading', on);
-    edit.setAttribute('aria-pressed', String(!on));
-    nameEl.readOnly = on;
-    store.set(KEY_MODE, on ? 'read' : 'edit');
-    if (on) view.contentDOM.blur();
+  const set = (mode) => {
+    reading = mode === 'read';
+    writing = mode === 'write';
+    document.body.classList.toggle('reading', reading);
+    document.body.classList.toggle('writing', writing);
+    $('show-source').hidden = !reading;
+    $('show-preview').hidden = !writing;
+    nameEl.readOnly = reading;
+    store.set(KEY_MODE, reading ? 'read' : writing ? 'write' : 'edit');
+    if (reading) view.contentDOM.blur();
     else requestAnimationFrame(() => view.requestMeasure());
+    if (!writing && !previewEl.hidden && flowStale && last) drawFlow();
+    if (!writing) requestAnimationFrame(rebreak);
   };
-  set(asked ? asked === 'read' : saved ? saved === 'read' : small);
-  edit.addEventListener('click', () => set(!reading));
+  const split = () => {
+    const pct = parseFloat(panes.style.getPropertyValue('--split'));
+    if (!(pct > 15 && pct < 85)) panes.style.setProperty('--split', '50%');
+    set('edit');
+  };
+  const want = asked || saved || (small ? 'read' : 'edit');
+  set(want === 'read' || want === 'write' ? want : 'edit');
+  $('fold-source').addEventListener('click', () => set('read'));
+  $('fold-preview').addEventListener('click', () => set('write'));
+  $('show-source').addEventListener('click', split);
+  $('show-preview').addEventListener('click', split);
   rightEl.addEventListener('dblclick', (e) => { if (reading) e.stopPropagation(); }, true);
+  return { set, split, get mode() { return reading ? 'read' : writing ? 'write' : 'edit'; } };
 }
 
 function download(name, text, type) {
@@ -614,23 +686,120 @@ async function standalone() {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${title.replace(/[<&]/g, '')}</title><style>${fonts}${docCss}</style></head><body>${last ? last.html : ''}<script>${refsJs}functorRefs(document.body);</script></body></html>`;
 }
 
-function setupDivider() {
+function setupDivider(fold) {
   const div = $('divider');
   const panes = document.querySelector('.panes');
+  const EDGE = 8;
   div.addEventListener('pointerdown', (e) => {
     div.setPointerCapture(e.pointerId);
+    div.classList.add('dragging');
+    let pct = parseFloat(panes.style.getPropertyValue('--split')) || 50;
+    const before = pct;
     const move = (ev) => {
       const r = panes.getBoundingClientRect();
-      const pct = Math.min(80, Math.max(20, ((ev.clientX - r.left) / r.width) * 100));
-      panes.style.setProperty('--split', pct + '%');
+      const side = document.body.classList.contains('has-side-dock') ? $('dock-side').getBoundingClientRect().width : 0;
+      pct = ((ev.clientX - r.left) / (r.width - side)) * 100;
+      panes.style.setProperty('--split', Math.min(85, Math.max(15, pct)) + '%');
     };
     const up = () => {
       div.removeEventListener('pointermove', move);
       div.removeEventListener('pointerup', up);
+      div.removeEventListener('pointercancel', up);
+      div.classList.remove('dragging');
+      if (pct < EDGE || pct > 100 - EDGE) {
+        panes.style.setProperty('--split', before + '%');
+        fold.set(pct < EDGE ? 'read' : 'write');
+      }
     };
     div.addEventListener('pointermove', move);
     div.addEventListener('pointerup', up);
+    div.addEventListener('pointercancel', up);
   });
+}
+
+function setupExportMenu() {
+  const btn = $('export');
+  const menu = $('export-menu');
+  const toggle = (open) => {
+    menu.hidden = !open;
+    btn.setAttribute('aria-expanded', String(open));
+    if (open) menu.querySelector('button:not([hidden])')?.focus();
+  };
+  btn.addEventListener('click', () => toggle(menu.hidden));
+  menu.addEventListener('click', (e) => { if (e.target.closest('button')) toggle(false); });
+  document.addEventListener('pointerdown', (e) => { if (!menu.hidden && !menu.contains(e.target) && !btn.contains(e.target)) toggle(false); });
+  menu.addEventListener('keydown', (e) => {
+    const items = [...menu.querySelectorAll('button')].filter((b) => b.offsetParent);
+    const i = items.indexOf(document.activeElement);
+    if (e.key === 'Escape') { toggle(false); btn.focus(); }
+    else if (e.key === 'ArrowDown') items[(i + 1) % items.length]?.focus();
+    else if (e.key === 'ArrowUp') items[(i - 1 + items.length) % items.length]?.focus();
+    else return;
+    e.preventDefault();
+  });
+}
+
+function setupSpellLabel() {
+  const label = $('spell-label');
+  const draw = () => {
+    label.textContent = speller.on ? LANGS[speller.lang]?.label ?? 'Spelling' : 'Spelling off';
+  };
+  speller.onChange(draw);
+  draw();
+}
+
+function setupPalette(info, fold) {
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform);
+  const mod = mac ? '⌘' : 'Ctrl+';
+  const alt = mac ? '⌥' : 'Alt+';
+  document.querySelectorAll('.kbd').forEach((k) => { if (!mac) k.textContent = k.textContent.replace('⌘', 'Ctrl+'); });
+  const click = (id) => () => $(id).click();
+  const pick = $('view');
+  const commands = () => [
+    { group: 'File', label: 'New tab', keys: fn.native ? `${mod}T` : '', run: newTab },
+    { group: 'File', label: 'Open a file', keys: fn.native ? `${mod}O` : '', run: click('open') },
+    { group: 'File', label: fn.native ? 'Save' : 'Save .fn', keys: `${mod}S`, run: click('save'), when: () => !reading },
+    { group: 'File', label: 'Save as', run: () => saveNative(true).catch(showError), when: () => fn.native && !fn.mobile && !reading },
+    { group: 'File', label: 'Close tab', keys: fn.native ? `${mod}W` : '', run: () => closeTab(active) },
+    { group: 'File', label: 'Next tab', run: () => cycle(1), when: () => tabs.length > 1 },
+    { group: 'File', label: 'Previous tab', run: () => cycle(-1), when: () => tabs.length > 1 },
+    { group: 'Export', label: 'Export PDF', run: click('pdf') },
+    { group: 'Export', label: 'Export HTML', run: click('html'), when: () => !reading },
+    { group: 'Export', label: 'Print', keys: `${mod}P`, run: click('print'), when: () => !fn.mobile },
+    { group: 'View', label: 'Show pages, like the PDF', run: () => { pick.value = 'pages'; pick.dispatchEvent(new Event('change')); }, when: () => pick.value !== 'pages' },
+    { group: 'View', label: 'Show one long page (flow)', run: () => { pick.value = 'flow'; pick.dispatchEvent(new Event('change')); }, when: () => pick.value !== 'flow' },
+    { group: 'View', label: $('dark').getAttribute('aria-pressed') === 'true' ? 'Light page' : 'Dark page', run: click('dark') },
+    { group: 'View', label: 'Hide the source', run: () => fold.set('read'), when: () => fold.mode !== 'read' },
+    { group: 'View', label: 'Hide the preview', run: () => fold.set('write'), when: () => fold.mode !== 'write' },
+    { group: 'View', label: 'Show source and preview', run: fold.split, when: () => fold.mode !== 'edit' },
+    { group: 'View', label: 'Show the cursor in the preview', keys: `${alt}↵`, run: () => sync?.toPreview(), when: () => !reading && !writing },
+    { group: 'Panels', label: 'Show the Symbol panel', run: () => dock.show('symbol') },
+    { group: 'Panels', label: 'Show the Problems panel', run: () => dock.show('problems') },
+    { group: 'Text', label: speller.on ? 'Turn spelling off' : 'Turn spelling on', run: () => speller.setOn(!speller.on) },
+    ...Object.entries(LANGS).filter(([k]) => k !== speller.lang).map(([k, v]) => ({ group: 'Text', label: `Dictionary: ${v.label}`, run: () => speller.setLang(k) })),
+    { group: 'Help', label: 'Language reference', run: () => window.open('https://eleadlau-commits.github.io/Functor/reference/', '_blank', 'noopener') },
+  ];
+  palette = createPalette({
+    commands,
+    symbols: info.names,
+    ops: info.ops,
+    glyph: (name) => fn.glyph(name),
+    insert: (name) => {
+      if (reading) fold.split();
+      const r = view.state.selection.main;
+      view.dispatch({ changes: { from: r.from, to: r.to, insert: name }, selection: { anchor: r.from + name.length } });
+      view.focus();
+    },
+  });
+  $('cmdk').addEventListener('click', () => palette.open());
+  document.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      e.stopPropagation();
+      if (palette.isOpen) palette.close();
+      else palette.open();
+    }
+  }, true);
 }
 
 async function main() {
@@ -640,10 +809,10 @@ async function main() {
     store,
     docks: { bottom: $('dock-bottom'), side: $('dock-side') },
     toggles: { problems: $('show-problems'), symbol: $('show-symbol') },
-    onJump: (line, col) => view && jumpTo(line, col),
+    onJump: (line, col, fix) => view && jumpTo(line, col, fix),
     onNote: showError,
   });
-  inspect = createInspector(fn, (t, svg) => dock.update('symbol', { t, svg }));
+  inspect = createInspector(fn, (t, svg) => dock.update('symbol', { t, svg: svg || previewGlyph(t), fix: fixFor(t) }));
   const info = await fn.symbols();
   extensions = [
     basicSetup,
@@ -668,7 +837,7 @@ async function main() {
   if (!tabs.length) tabs.push(fn.native && !fn.mobile ? makeTab({ name: 'untitled.fn', text: EMPTY }) : makeTab({ name: 'sample.fn', text: sample }));
   const first = tabs[Math.min(Math.max(session?.active ?? 0, 0), tabs.length - 1)];
   view = new EditorView({ parent: $('editor'), state: first.state });
-  setupReading();
+  const fold = setupFold();
   flowSync = createSync(view, previewEl);
   pageSync = createSync(view, $('pages'));
   sync = flowSync;
@@ -688,6 +857,9 @@ async function main() {
   }
   $('print').addEventListener('click', () => window.print());
   spellPanel($('spell'));
+  setupSpellLabel();
+  setupExportMenu();
+  setupPalette(info, fold);
   window.functorRefs(previewEl);
   const dark = $('dark');
   const setDark = (on) => {
@@ -697,7 +869,7 @@ async function main() {
   };
   setDark(store.get(KEY_DARK) === '1');
   dark.addEventListener('click', () => setDark(!previewEl.classList.contains('fn-dark')));
-  const paged = $('paged');
+  const viewPick = $('view');
   const setPaged = (on) => {
     previewEl.hidden = on;
     if (!on && flowStale && last) {
@@ -705,14 +877,14 @@ async function main() {
       rebreak();
     }
     rightEl.classList.toggle('paged', on);
-    paged.setAttribute('aria-pressed', String(on));
+    viewPick.value = on ? 'pages' : 'flow';
     sync = on ? pageSync : flowSync;
     store.set(KEY_PAGED, on ? '1' : '0');
     pages.show(on);
   };
-  paged.addEventListener('click', () => setPaged(paged.getAttribute('aria-pressed') !== 'true'));
+  viewPick.addEventListener('change', () => setPaged(viewPick.value === 'pages'));
   setPaged(store.get(KEY_PAGED) === '1');
-  setupDivider();
+  setupDivider(fold);
 }
 
 main().catch((err) => {

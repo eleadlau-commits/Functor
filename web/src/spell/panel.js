@@ -61,7 +61,7 @@ export function spellPanel(button) {
   speller.onChange(draw);
 
   const close = (e) => {
-    if (!box.contains(e.target) && e.target !== button) toggle(false);
+    if (!box.contains(e.target) && !button.contains(e.target)) toggle(false);
   };
   const toggle = (open) => {
     box.hidden = !open;
