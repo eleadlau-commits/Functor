@@ -1,6 +1,5 @@
-import { EditorSelection, Prec } from '@codemirror/state';
-import { keymap } from '@codemirror/view';
-import { openSearchPanel, gotoLine, findNext, findPrevious } from '@codemirror/search';
+import { EditorSelection } from '@codemirror/state';
+import { openSearchPanel } from '@codemirror/search';
 
 function wrapped(doc, from, to, mark) {
   const n = mark.length;
@@ -99,14 +98,3 @@ export function insertStamp(view) {
   view.dispatch(view.state.replaceSelection(text), { scrollIntoView: true, userEvent: 'input' });
   return true;
 }
-
-export const editorKeys = Prec.high(keymap.of([
-  { key: 'Mod-b', run: toggleMark('**') },
-  { key: 'Mod-i', run: toggleMark('*') },
-  { key: 'Mod-m', run: toggleMark('$'), shift: toggleDisplayMath },
-  { key: 'Mod-f', run: openSearchPanel, scope: 'editor search-panel' },
-  { key: 'Mod-h', run: openReplace, scope: 'editor search-panel' },
-  { key: 'Mod-g', run: gotoLine },
-  { key: 'F3', run: findNext, shift: findPrevious, scope: 'editor search-panel' },
-  { key: 'F5', run: insertStamp },
-]));
