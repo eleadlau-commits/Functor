@@ -92,7 +92,7 @@ Click a formula to edit it in place. You edit the real formula: the compiler dra
 | `/` | A fraction. The part before the cursor goes on top. |
 | `^`, `_` | A box for a superscript or a subscript. |
 | `rt.(`, `fr.(` | A root or a fraction with empty boxes. |
-| A name, such as `alpha`, `le`, `theta.hat`, `F.frak` | The symbol, when the name builds. A name that does not build becomes upright text, and it goes into the file as text in quotes. While you type a name, the cursor can stop between its letters. A name that builds is one object, as in Desmos. |
+| A name, such as `alpha`, `le`, `theta.hat`, `F.frak` | The symbol, when the name builds. A name that does not build becomes upright text, and it goes into the file as text in quotes. The cursor stops between the letters of a word that is not a name, and between the digits of a number. A name that builds is one object, as in Desmos. When the cursor is inside a fraction, root or script, a light band marks that part. |
 | `Tab` | A `quad` space. It is one object: select it and delete it. |
 | `Ctrl+Right`, `Ctrl+Left` | Go to the next or the previous empty box. |
 | `Shift+Left`, `Shift+Right` | Select objects. At the end of a box, the selection grows to the full fraction, root or script. |

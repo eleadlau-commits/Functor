@@ -274,8 +274,11 @@ try {
   }));
   console.log('notepad:', np);
   if (np.pressed !== 'true' || np.bold !== 'bold' || np.stars || np.math < 1 || !np.hole || !np.head) fail('Notepad mode does not hide marks or show math');
+  const look = (sel) => page.evaluate((q) => { const el = document.querySelector(q); const r = el.getBoundingClientRect(); return [el.querySelector('svg').outerHTML.replace(/ aria-[a-z]+="[^"]*"/g, ''), Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join('|'); }, sel);
+  const still = await look('.cm-np-math');
   await page.click('.cm-np-math');
   await page.waitForSelector('.mf:focus', { timeout: 3000 });
+  if ((await look('.mf')) !== still) fail('the formula moves or changes when you click it');
   await page.keyboard.press('End');
   await page.keyboard.type('+b/');
   await page.keyboard.type('2');

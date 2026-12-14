@@ -465,9 +465,12 @@ button.link:hover { color: var(--ink); background: var(--hover); }
 .keys-msg.warn { color: var(--warn); }
 
 .cm-notepad .mf { position: relative; outline: none; cursor: text; }
+.cm-notepad .mf-art { display: contents; }
 .cm-notepad .mf-layer { position: absolute; inset: 0; pointer-events: none; }
 .cm-notepad .mf-caret { position: absolute; background: var(--ink); animation: mf-blink 1s steps(1) infinite; }
 .cm-notepad .mf:not(:focus) .mf-caret { visibility: hidden; }
 .cm-notepad .mf-pick { position: absolute; background: color-mix(in srgb, var(--accent, #7091AC) 30%, transparent); border-radius: 2px; }
+.cm-notepad .mf-here { position: absolute; border-radius: 3px; background: color-mix(in srgb, var(--accent, #7091AC) 12%, transparent); }
+.cm-notepad .mf:not(:focus) .mf-here { visibility: hidden; }
 .cm-notepad .mf-quad { position: absolute; border-bottom: 1px dotted var(--sub); }
 @keyframes mf-blink { 50% { opacity: 0; } }

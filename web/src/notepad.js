@@ -6,71 +6,51 @@ import { createField, staticMath, setNames, setDocNames } from './mathfield.js';
 const refresh = StateEffect.define();
 const startEdit = StateEffect.define();
 const stopEdit = StateEffect.define();
-const svgs = new Map();
-const seen = new Map();
+const drawn = new Map();
+let envKey = null;
+let ready = Promise.resolve();
+let wake = null;
 let enabled = false;
 let glyph = () => '';
 let render = null;
 let setDoc = () => {};
 let current = null;
 
-export const mathKey = (src) => src.replace(/\s+/g, ' ').trim();
 
-function harvest(html) {
-  const t = document.createElement('template');
-  t.innerHTML = html;
-  const walk = document.createTreeWalker(t.content, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
-  const out = [];
-  let cur = null;
-  let gap = false;
-  let n = walk.nextNode();
-  while (n) {
-    let skip = false;
-    if (n.nodeType === 1 && n.matches('svg.fn-math')) {
-      skip = true;
-      if (n.hasAttribute('aria-label')) {
-        cur = [n.getAttribute('aria-label'), n.outerHTML];
-        out.push(cur);
-      } else if (cur) cur[1] += (gap ? ' ' : '') + n.outerHTML;
-      gap = false;
-    } else if (n.nodeType === 3) {
-      if (n.textContent.trim()) cur = null;
-      else gap = true;
-    }
-    n = skip ? walk.nextSibling() || nextOut(walk) : walk.nextNode();
-  }
-  return out;
+function envOf(text) {
+  return (text.match(/^[ \t]*(sym|object|type|set|let|use)\b.*$/gm) || []).join('\n');
 }
 
-function nextOut(walk) {
-  while (walk.parentNode()) {
-    const s = walk.nextSibling();
-    if (s) return s;
-  }
-  return null;
+function syncDoc(view) {
+  const text = view.state.doc.toString();
+  const k = envOf(text);
+  if (k === envKey) return false;
+  envKey = k;
+  drawn.clear();
+  ready = Promise.resolve(setDoc(text)).catch(() => {});
+  return true;
 }
 
-export function feedMath(out) {
-  if (!enabled || !out) return false;
-  const parts = out.parts || [{ key: 'all', html: out.html }];
-  let changed = false;
-  for (const p of parts) {
-    if (!p.html) continue;
-    let list = seen.get(p.key);
-    if (!list || list.html !== p.html) {
-      list = { html: p.html, math: harvest(p.html) };
-      seen.set(p.key, list);
-    }
-    for (const [k, svg] of list.math) {
-      const key = mathKey(k);
-      if (svgs.get(key) !== svg) {
-        svgs.set(key, svg);
-        changed = true;
-      }
-    }
-  }
-  if (seen.size > 4000) seen.clear();
-  return changed;
+function drawMath(src, display) {
+  const key = (display ? 'D' : 'I') + src;
+  if (drawn.has(key)) return drawn.get(key);
+  if (!render) return '';
+  drawn.set(key, '');
+  const keep = (out) => {
+    if (drawn.size > 3000) drawn.clear();
+    drawn.set(key, out?.svg || '');
+    return out?.svg || '';
+  };
+  let sync = null;
+  try {
+    sync = render(src, display);
+  } catch {}
+  if (sync && typeof sync.then !== 'function') return keep(sync);
+  ready.then(() => render(src, display)).then((out) => {
+    keep(out);
+    wake?.();
+  }, () => {});
+  return '';
 }
 
 class MathWidget extends WidgetType {
@@ -305,7 +285,7 @@ function build(state, session) {
       all.push([m.from, m.to, Decoration.replace({ widget: new EditWidget(session), block })]);
       continue;
     }
-    const svg = svgs.get(mathKey(m.src)) || '';
+    const svg = drawMath(m.src.trim(), m.display);
     all.push([m.from, m.to, Decoration.replace({ widget: new MathWidget(m, svg), block })]);
   }
   all.sort((x, y) => x[0] - y[0] || (x[2].startSide ?? 0) - (y[2].startSide ?? 0) || x[1] - y[1]);
@@ -370,6 +350,12 @@ function begin(view, m, atStart) {
       if (view.state.field(field).session?.field === fieldObj) finish(view, dir, cmd);
     },
   });
+  if (m.label) {
+    const tag = document.createElement('span');
+    tag.className = 'cm-np-label';
+    tag.textContent = m.label;
+    fieldObj.el.appendChild(tag);
+  }
   const session = { from: m.from, to: m.to, cfrom: m.cfrom, cto: m.cto, display: m.display, field: fieldObj };
   current = fieldObj;
   view.dispatch({ effects: startEdit.of(session), selection: { anchor: m.from } });
@@ -557,6 +543,18 @@ const picked = hoverTooltip(
 
 export const notepad = [field, keys, dollar, inside, picked];
 
+let later = 0;
+
+function hook(view) {
+  wake = () => {
+    if (!later) later = requestAnimationFrame(() => {
+      later = 0;
+      view.dispatch({ effects: refresh.of(null) });
+    });
+  };
+  return syncDoc(view);
+}
+
 export const notepadMode = {
   get on() {
     return enabled;
@@ -588,11 +586,11 @@ export const notepadMode = {
     if (!on && view.state.field(field).session) finish(view, 'after');
     enabled = on;
     view.dom.parentElement?.classList.toggle('cm-notepad', on);
-    if (on) feedMath(out);
+    if (on) hook(view);
     view.dispatch({ effects: refresh.of(null) });
   },
-  feed(view, out) {
-    if (feedMath(out)) view.dispatch({ effects: refresh.of(null) });
+  feed(view) {
+    if (enabled && hook(view)) view.dispatch({ effects: refresh.of(null) });
   },
   redraw(view) {
     if (current) current = null;
