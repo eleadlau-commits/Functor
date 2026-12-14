@@ -91,7 +91,7 @@ Click a formula to edit it in place. Type `$` in text, or press `Ctrl+M`, to sta
 |:--|:--|
 | `/` | A fraction. The part before the cursor goes on top. |
 | `^`, `_` | A box for a superscript or a subscript. |
-| `sqrt(`, `frac(` | A root or a fraction with empty boxes. |
+| `rt.(`, `fr.(` | A root or a fraction with empty boxes. |
 | A name, such as `alpha`, `le`, `theta.hat`, `F.frak` | The symbol, when the name builds. A name that does not build stays as grey text, and it goes into the file as text in quotes. |
 | `Tab` | A `quad` space. It is one object: select it and delete it. |
 | `Ctrl+Right`, `Ctrl+Left` | Go to the next or the previous empty box. |

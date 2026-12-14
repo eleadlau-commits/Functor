@@ -15,7 +15,7 @@ Put one line in the page. Then write math in `fn-math` and `fn-doc` elements.
 <script src="https://cdn.jsdelivr.net/npm/functor-js@0.1.0/functor.js"></script>
 
 <p>Each <fn-math>x in R.bb</fn-math> has a square <fn-math>x^2 ge 0</fn-math>.</p>
-<fn-math display>sum_(k = 1)^n k = frac(n(n + 1), 2)</fn-math>
+<fn-math display>sum_(k = 1)^n k = fr.(n(n + 1), 2)</fn-math>
 ```
 
 | You write | You see |

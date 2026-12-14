@@ -1,4 +1,4 @@
-pub use functor_math::{deform, diag, glyph, lint, math, symbols, trace};
+pub use functor_math::{deform, diag, glyph, lint, math, stdlib, symbols, trace};
 pub mod ast;
 pub mod doc;
 pub mod incr;
@@ -174,8 +174,11 @@ pub fn glyph_svg(recipe: &str) -> Option<String> {
 }
 
 pub fn symbols_json() -> String {
-    let names = json::array(symbols::all_names().into_iter().map(|n| {
-        let kind = if symbols::CALLS.contains(&n) {
+    let env = math::MathEnv::new();
+    let mut all = symbols::all_names();
+    all.extend(env.all_types().filter(|t| !symbols::all_names().contains(t)));
+    let names = json::array(all.into_iter().map(|n| {
+        let kind = if symbols::CALLS.contains(&n) || env.is_type(n) {
             "call"
         } else if symbols::function(n).is_some() {
             "function"
@@ -291,8 +294,34 @@ mod tests {
 
     #[test]
     fn phase_one_features_are_refused_clearly() {
-        let out = compile("functor: 1\n\nuse physics\n\n$x.deform$\n");
-        assert!(out.diagnostics.iter().any(|d| d.message.contains("phase 1")));
+        let out = compile("functor: 1\n\nkind tensor\n\n$x.deform$\n");
+        assert!(out.diagnostics.iter().any(|d| d.hint.as_deref() == Some("Write `type tensor`.")), "{:?}", out.diagnostics);
+    }
+
+    #[test]
+    fn standard_package_loads_by_default() {
+        let out = compile("---\nfunctor: 1\n---\n\n$Th(S) = Gen(G, R) / approx_S$ and $ord(g)$\n");
+        assert!(out.diagnostics.is_empty(), "{:?}", out.diagnostics);
+        let out = compile("---\nfunctor: 1\n---\n\nuse logic\n");
+        assert!(out.diagnostics.iter().any(|d| d.message.contains("not necessary")), "{:?}", out.diagnostics);
+        let out = compile("---\nfunctor: 1\n---\n\nuse logik\n");
+        assert!(out.diagnostics.iter().any(|d| d.hint.as_deref() == Some("Did you mean `logic`?")), "{:?}", out.diagnostics);
+    }
+
+    #[test]
+    fn own_types() {
+        let src = "---\nfunctor: 1\n---\n\ntype frame\nset frame(style: frak)\nobject frame: F, G\n\n$F + G + frame.(H)$ and $F.frak.frak$\n";
+        let out = compile(src);
+        let plain = compile("---\nfunctor: 1\n---\n\n$F.frak + G.frak + H.frak$ and $F.frak.frak$\n");
+        assert!(out.diagnostics.iter().any(|d| d.message.contains("type `frame`")), "{:?}", out.diagnostics);
+        assert_eq!(out.html.matches("<svg").count(), plain.html.matches("<svg").count());
+        let bad = compile("---\nfunctor: 1\n---\n\ntype fr\ntype ring = matrix\nobject grp: K\nset frame(style: frak)\ntype frame\nset frame(style: hat)\n");
+        let msgs: Vec<&str> = bad.diagnostics.iter().map(|d| d.message.as_str()).collect();
+        for want in ["`fr` is a built-in call, so it cannot be a type.", "A type line has a name and, at the end, its meaning in quotes.", "Unknown type `grp`.", "`set frame` is not known.", "`hat` is not a style."] {
+            assert!(msgs.contains(&want), "missing {want}: {msgs:?}");
+        }
+        let vec = compile("---\nfunctor: 1\n---\n\ntype vec \"вектор\"\nset vec(style: bold)\nobject vec: v\ntype w\nobject w: a\n\n$v + cv.(1, 2) + w.(b) + w(t) + a$\n");
+        assert!(vec.diagnostics.is_empty(), "{:?}", vec.diagnostics);
     }
 
     #[test]
@@ -312,11 +341,11 @@ mod tests {
 
     #[test]
     fn set_rules_for_structures() {
-        let ok = compile("---\nfunctor: 1\n---\n\nsym lsf = L.script\nset vec(fence: angle, body: row, grow: magnify)\nset mat(fence: brack)\nset cases(word: \"if\")\nset norm(fence: lsf)\n\n$vec(1, 2) + mat(1; 2) + norm(x) + cases(1, x gt 0)$\n");
+        let ok = compile("---\nfunctor: 1\n---\n\nsym lsf = L.script\nset cv(fence: angle, grow: magnify)\nset mat(fence: brack)\nset cs(word: \"if\")\nset norm(fence: lsf)\n\n$cv.(1, 2) + mat.(1; 2) + norm.(x) + cs.(1, x gt 0)$\n");
         assert!(ok.diagnostics.is_empty(), "{:?}", ok.diagnostics);
-        let bad = compile("---\nfunctor: 1\n---\n\nset abs(fence: nope.x)\nset vec(body: diagonal)\nset wrap(grow: big)\nset vec(style: column)\n");
+        let bad = compile("---\nfunctor: 1\n---\n\nset abs(fence: nope.x)\nset vec(fence: angle)\nset wrap(grow: big)\nset vec(style: column)\n");
         assert_eq!(bad.errors(), 4, "{:?}", bad.diagnostics);
-        assert!(bad.diagnostics.iter().any(|d| d.hint.as_deref() == Some("For vectors with components, write `set vec(body: column)`.")));
+        assert!(bad.diagnostics.iter().any(|d| d.hint.as_deref() == Some("A type has only `style`. For a column of entries, write `set cv(fence: ...)`.")));
     }
 
     #[test]
@@ -389,12 +418,12 @@ mod tests {
 
     #[test]
     fn svg_pages_match_pdf() {
-        let src = "---\nfunctor: 1\ntitle: T\n---\n\nset heading(new_page: 1)\n\n# One\n\nText $sum_(n=1)^infty a_n$ and $sqrt(x)$.\n\n# Two\n\nMore.\n\n===\n\nLast.\n";
+        let src = "---\nfunctor: 1\ntitle: T\n---\n\nset heading(new_page: 1)\n\n# One\n\nText $sum_(n=1)^infty a_n$ and $rt.(x)$.\n\n# Two\n\nMore.\n\n===\n\nLast.\n";
         let out = compile_pages(src);
         let pdf = compile_pdf(src);
         assert_eq!(out.matches("<svg class=\\\"fn-page\\\"").count(), pdf.pages);
         assert!(out.contains("data-fn-line=\\\"10\\\" data-fn-end-line=\\\"10\\\""));
-        assert!(out.contains("aria-label=\\\"sqrt(x)\\\""));
+        assert!(out.contains("aria-label=\\\"rt.(x)\\\""));
         assert!(out.contains(">More.</text>"));
         assert_eq!(pdf.pages, 3);
         assert!(out.contains("\"diagnostics\":[]"));
@@ -423,14 +452,14 @@ mod tests {
 
     #[test]
     fn trace_shows_four_layers() {
-        let out = compile("---\nfunctor: 1\n---\n\nobject vec: v\nsym csum = sum.circle\n\n$v + norm(v) + csum + theta.hat$\n");
+        let out = compile("---\nfunctor: 1\n---\n\nobject vec: v\nsym csum = sum.circle\n\n$v + norm.(v) + csum + theta.hat$\n");
         assert!(out.diagnostics.is_empty(), "{:?}", out.diagnostics);
         let at = |src: &str| out.traces.iter().find(|t| t.source == src).unwrap_or_else(|| panic!("no trace for {src}: {:?}", out.traces));
         let v = at("v");
         assert_eq!((v.line, v.col, v.form), (8, 2, trace::Form::Object));
         assert_eq!(v.recipe, "v.arrow");
         assert!(v.style[0].contains("set vec(style: arrow)"));
-        let n = at("norm(v)");
+        let n = at("norm.(v)");
         assert_eq!((n.form, n.recipe.as_str()), (trace::Form::Kind, "fence: vbar.x2"));
         let c = at("csum");
         assert_eq!((c.form, c.recipe.as_str()), (trace::Form::Sym, "sum.circle"));
@@ -442,10 +471,10 @@ mod tests {
 
     #[test]
     fn notation_check() {
-        let src = "---\nfunctor: 1\n---\n\nobject vec: v\nsym csum = sum.circle\n\n$norm(v) + (w).vbar.x2 + abs(x) + (y).vbar + v.bold + v.arrow + u.arrow + u.bold + csum + sum.circle$\n";
+        let src = "---\nfunctor: 1\n---\n\nobject vec: v\nsym csum = sum.circle\n\n$norm.(v) + (w).vbar.x2 + abs.(x) + (y).vbar + v.bold + v.arrow + u.arrow + u.bold + csum + sum.circle$\n";
         let out = compile(src);
         let hints: Vec<&str> = out.diagnostics.iter().filter_map(|d| d.hint.as_deref()).collect();
-        for want in ["Write `norm(w)`.", "Write `abs(y)`.", "Remove `.bold`, or change the rule for all vectors: `set vec(style: bold)`.", "Remove `.arrow`.", "Write `csum`."] {
+        for want in ["Write `norm.(w)`.", "Write `abs.(y)`.", "Remove `.bold`, or change the rule for the whole type: `set vec(style: bold)`.", "Remove `.arrow`.", "Write `csum`."] {
             assert!(hints.contains(&want), "missing {want}: {:?}", out.diagnostics);
         }
         assert!(out.diagnostics.iter().any(|d| d.message.starts_with("`u` has two vector looks")));
@@ -453,7 +482,7 @@ mod tests {
         assert_eq!(out.diagnostics.len(), 6, "{:?}", out.diagnostics);
         let off = compile(&src.replace("sym csum", "set lint(notation: off)\nsym csum"));
         assert!(off.diagnostics.is_empty(), "{:?}", off.diagnostics);
-        let two = compile("---\nfunctor: 1\n---\n\nset abs(fence: vbar.x2)\n\n$abs(x) + norm(v)$\n");
+        let two = compile("---\nfunctor: 1\n---\n\nset abs(fence: vbar.x2)\n\n$abs.(x) + norm.(v)$\n");
         assert!(two.diagnostics.iter().any(|d| d.message.contains("different meanings")), "{:?}", two.diagnostics);
         let bad = compile("---\nfunctor: 1\n---\n\nset lint(notation: maybe)\n");
         assert_eq!(bad.errors(), 1);

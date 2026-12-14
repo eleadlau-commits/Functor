@@ -17,9 +17,9 @@ Functor is a typesetting language for mathematics. This reference describes each
 
 | Part | Pages |
 |:--|:--|
-| Document | [File](document/file.html), [Text](document/text.html), [Headings, lists, tables, code](document/parts.html), [Blocks](document/blocks.html), [References](document/references.html), [object, sym, let](document/declarations.html), [Settings](document/settings.html), [All set rules](document/set-rules.html) |
-| Math | [Basics](math/basics.html), [frac, sqrt, text, join](math/calls.html), [Display math and chains](math/display.html) |
-| Symbols | [Recipes](symbols/recipes.html), [Meaning and style](symbols/kinds.html), [Named symbols](symbols/names.html), [Greek](symbols/greek.html), [Functions and spaces](symbols/functions.html), [Operations](symbols/operations.html), [Font composites](symbols/composites.html) |
+| Document | [File](document/file.html), [Text](document/text.html), [Headings, lists, tables, code](document/parts.html), [Blocks](document/blocks.html), [References](document/references.html), [object, sym, let, use](document/declarations.html), [Settings](document/settings.html), [All set rules](document/set-rules.html) |
+| Math | [Basics](math/basics.html), [frac, sqrt, text, join](math/calls.html), [Display math and chains](math/display.html), [Context rules](math/context.html) |
+| Symbols | [Recipes](symbols/recipes.html), [Meaning and style](symbols/kinds.html), [Named symbols](symbols/names.html), [Greek](symbols/greek.html), [Functions and spaces](symbols/functions.html), [Standard package](symbols/standard.html), [Operations](symbols/operations.html), [Font composites](symbols/composites.html) |
 | Structures | [Grids, matrices, vectors, cases](structures/grids.html), [Fences and wrap](structures/fences.html), [Diagrams and labelled arrows](structures/diagrams.html) |
 | Help | [Common errors](help/errors.html), [Notation check and trace](help/notation.html), [Editor and preview](help/editor.html), [Math on web pages](help/web.html) |
 
@@ -29,8 +29,8 @@ Functor builds each symbol and each structure in four layers. The reference show
 
 | Layer | Job | Example |
 |:--|:--|:--|
-| Meaning | What the object is | `object vec: F`, `mat(1, 0; 0, 1)` |
-| Style | How this kind looks in this document | `set vec(style: arrow)`, `set mat(fence: brack)` |
+| Meaning | What the object is | `object vec: F`, `mat.(1, 0; 0, 1)` |
+| Style | How this type or structure looks in this document | `set vec(style: arrow)`, `set mat(fence: brack)` |
 | Construction | Which operations make the glyph | `F.arrow`, `sum.circle`, a grid in a fence |
 | Glyph | The outline that is drawn | a font glyph, or a built glyph from the cache |
 

@@ -28,7 +28,7 @@ Functor is not compatible with LaTeX, and it does not try to be. This page maps 
 | `\bar{x}`, `\overline{x}` | `x.bar` | $x.bar$ |
 | `\dot{x}`, `\ddot{x}` | `x.dot`, `x.ddot` | $x.dot + x.ddot$ |
 | `\check{f}`, `\breve{u}` | `f.check`, `u.breve` | $f.check + u.breve$ |
-| `\vec{v}` | `v.arrow`, or `object vec: v` | $v.arrow$ |
+| `\vec{v}` | `vec.(v)`, or `object vec: v` | $vec.(v)$ |
 | `\underline{x}` | `x.under` | $x.under$ |
 | `\mathbf{A}`, `\boldsymbol{\alpha}` | `A.bold`, `alpha.bold` | $A.bold + alpha.bold$ |
 | `\mathbb{R}` | `R.bb` | $R.bb$ |
@@ -63,12 +63,12 @@ Functor is not compatible with LaTeX, and it does not try to be. This page maps 
 | `\ldots`, `\cdots` | `dots`, `cdots` | $dots, cdots$ |
 | `\emptyset` | `emptyset` | $emptyset$ |
 | `\ll`, `\gg`, `\lll` | `lt.x2`, `gt.x2`, `lt.x3` | $lt.x2, gt.x2, lt.x3$ |
-| `\prec`, `\succ`, `\preceq` | `prec`, `succ`, `stack(prec, eq)` | $prec, succ, stack(prec, eq)$ |
-| `\leqslant`, `\lesssim`, `\lessgtr` | `le.alt`, `stack(lt, sim)`, `stack(lt, gt)` | $le.alt, stack(lt, sim), stack(lt, gt)$ |
+| `\prec`, `\succ`, `\preceq` | `prec`, `succ`, `stack.(prec, eq)` | $prec, succ, stack.(prec, eq)$ |
+| `\leqslant`, `\lesssim`, `\lessgtr` | `le.alt`, `stack.(lt, sim)`, `stack.(lt, gt)` | $le.alt, stack.(lt, sim), stack.(lt, gt)$ |
 | `\leqslant` in the whole file | `set le(style: alt)`, then plain `le` | $le.alt$ |
 | `\cong`, `\simeq`, `\asymp`, `\doteq` | `cong`, `simeq`, `asymp`, `eq.dot` | $cong, simeq, asymp, eq.dot$ |
 | `\sqsubset`, `\sqsubseteq` | `subset.square`, `subseteq.square` | $subset.square, subseteq.square$ |
-| `\subsetneq`, `\Subset` | `stack(subset, eq.not)`, `subset.x2` | $stack(subset, eq.not), subset.x2$ |
+| `\subsetneq`, `\Subset` | `stack.(subset, eq.not)`, `subset.x2` | $stack.(subset, eq.not), subset.x2$ |
 | `\vdash`, `\dashv`, `\models`, `\Vdash` | `proves`, `proves.flip`, `models`, `forces` | $proves, proves.flip, models, forces$ |
 | `\top`, `\bot`, `\neg` | `bot.flipv`, `bot`, `lnot` | $bot.flipv, bot, lnot$ |
 | `\therefore`, `\because`, `\Diamond` | `therefore`, `because`, `diamond` | $therefore, because, diamond$ |
@@ -86,7 +86,7 @@ Functor is not compatible with LaTeX, and it does not try to be. This page maps 
 | `\hookrightarrow`, `\rightarrowtail`, `\twoheadrightarrow` | `incl`, `mono`, `epi` | $incl, mono, epi$ |
 | `\yo` (Yoneda embedding) | `yo` | $yo(A)$ |
 | `\rightleftharpoons`, `\rightharpoonup` | `equil`, `to.harpoon` | $equil, to.harpoon$ |
-| `\rightrightarrows`, `\rightleftarrows` | `stack(to, to)`, `stack(to, to.flip)` | $stack(to, to), stack(to, to.flip)$ |
+| `\rightrightarrows`, `\rightleftarrows` | `stack.(to, to)`, `stack.(to, to.flip)` | $stack.(to, to), stack.(to, to.flip)$ |
 | `\nrightarrow`, `\nRightarrow` | `to.not`, `implies.not` | $to.not, implies.not$ |
 | `\vdots`, `\ddots`, `\iddots` | `vdots`, `ddots`, `udots` | $vdots, ddots, udots$ |
 | `\complement`, `\wp`, `\beth` | `complement`, `wp`, `beth` | $complement, wp, beth$ |
@@ -117,19 +117,21 @@ Functor is not compatible with LaTeX, and it does not try to be. This page maps 
 | `\operatorname{Hom}`, `\operatorname{rank}` | `Hom`, `rank` | $Hom(A, B)$ |
 | `\operatorname{Gen}`, `\DeclareMathOperator{\Gen}{Gen}` | `"Gen"(x)`, `sym Gen = "Gen"` | $"Gen"(x)$ |
 | `\lim_{n\to\infty}` | `lim_(n to infty)` | $lim_(n to infty)$ |
+| `\pmod{n}` | `(mod n)` | $a equiv b (mod n)$ |
+| `\approx_S`, `\equiv_n` | `approx_S`, `equiv_n` | $x approx_S y$ |
 
 # Fractions, roots, brackets
 
 | LaTeX | Functor | Result |
 |:--|:--|:-:|
-| `\frac{a}{b}` | `frac(a, b)` | $frac(a, b)$ |
-| `\sqrt{x}` | `sqrt(x)` | $sqrt(x)$ |
-| `\binom{n}{k}` | `binom(n, k)` | $binom(n, k)$ |
-| `\left( \frac{a}{b} \right)` | `(frac(a, b))` | $(frac(a, b))$ |
-| `\left[ 0, \frac{1}{2} \right)` | `[0, frac(1, 2))` | $[0, frac(1, 2))$ |
-| `\lvert x \rvert`, `\lVert v \rVert` | `abs(x)`, `norm(v)` | $abs(x) + norm(v)$ |
-| `\langle u, v \rangle` | `inner(u, v)` | $inner(u, v)$ |
-| `\lfloor x \rfloor`, `\lceil x \rceil` | `floor(x)`, `ceil(x)` | $floor(x) + ceil(x)$ |
+| `\frac{a}{b}` | `fr.(a, b)` | $fr.(a, b)$ |
+| `\sqrt{x}` | `rt.(x)` | $rt.(x)$ |
+| `\binom{n}{k}` | `ch.(n, k)` | $ch.(n, k)$ |
+| `\left( \frac{a}{b} \right)` | `(fr.(a, b))` | $(fr.(a, b))$ |
+| `\left[ 0, \frac{1}{2} \right)` | `[0, fr.(1, 2))` | $[0, fr.(1, 2))$ |
+| `\lvert x \rvert`, `\lVert v \rVert` | `abs.(x)`, `norm.(v)` | $abs.(x) + norm.(v)$ |
+| `\langle u, v \rangle` | `ip.(u, v)` | $ip.(u, v)$ |
+| `\lfloor x \rfloor`, `\lceil x \rceil` | `fl.(x)`, `ce.(x)` | $fl.(x) + ce.(x)$ |
 | `\llbracket x \rrbracket` | `(x).brack.x2` | $(x).brack.x2$ |
 
 The n-th root, `\sqrt[n]{x}`, has no form yet.
@@ -138,18 +140,18 @@ The n-th root, `\sqrt[n]{x}`, has no form yet.
 
 | LaTeX | Functor |
 |:--|:--|
-| `\begin{pmatrix} a & b \\ c & d \end{pmatrix}` | `mat(a, b; c, d)` |
-| `bmatrix`, `vmatrix`, `Bmatrix` | `mat(...)` with `set mat(fence: brack)`, `vbar` or `brace` |
-| `smallmatrix` | `mat(...)` in running text; it is small by default |
+| `\begin{pmatrix} a & b \\ c & d \end{pmatrix}` | `mat.(a, b; c, d)` |
+| `bmatrix`, `vmatrix`, `Bmatrix` | `mat.(...)` with `set mat(fence: brack)`, `vbar` or `brace` |
+| `smallmatrix` | `mat.(...)` in running text; it is small by default |
 | `\xrightarrow{f}`, `\xleftarrow[g]{}` | `to^f`, `gets_g` |
 | `\overset{\text{def}}{=}`, `\stackrel{?}{=}` | `=^"def"`, `=^"?"` |
-| tikz-cd: `A \arrow[r, "f"] \arrow[d, "g"'] & B \\ C` | `diagram(...)`: see [Diagrams](structures/diagrams.html) |
-| tikz-cd: `\arrow[r, bend left]`, `bend right` | `A to.bend B`, `A to.bend.flipv B` in a `diagram` |
-| tikz-cd: `\arrow[r, bend left=15]` | `set diagram(bend: 15)`, then `A to.bend B` |
+| tikz-cd: `A \arrow[r, "f"] \arrow[d, "g"'] & B \\ C` | `cd.(...)`: see [Diagrams](structures/diagrams.html) |
+| tikz-cd: `\arrow[r, bend left]`, `bend right` | `A to.bend B`, `A to.bend.flipv B` in a `cd` |
+| tikz-cd: `\arrow[r, bend left=15]` | `set cd(bend: 15)`, then `A to.bend B` |
 | tikz-cd: `\arrow[loop above]`, `loop left` | `A to A` (a free side), `A to.rot A`, `A to.turn A` |
-| tikz-cd: `\arrow[Rightarrow, from=1, to=2]` (a 2-cell) | `alpha: f implies g` in a `diagram` |
+| tikz-cd: `\arrow[Rightarrow, from=1, to=2]` (a 2-cell) | `alpha: f implies g` in a `cd` |
 | tikz-cd: `crossing over` | automatic: the arrow written first gets a gap |
-| `\begin{cases} x & x \ge 0 \\ -x & x < 0 \end{cases}` | `cases(x, x ge 0; -x, x lt 0)` |
+| `\begin{cases} x & x \ge 0 \\ -x & x < 0 \end{cases}` | `cs.(x, x ge 0; -x, x lt 0)` |
 | `\begin{align} a &= b \\ &= c \end{align}` | `$$`, then `a = b`, then `  = c` on the next line |
 | `\begin{theorem}[Name] \label{thm:a}` | `::: theorem {#thm:a title="Name"}` |
 | `\newtheorem*{remark}{Remark}` | `set remark(numbering: none)` |

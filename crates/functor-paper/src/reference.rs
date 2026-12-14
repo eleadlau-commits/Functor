@@ -21,11 +21,12 @@ pub const HAND_PAGES: &[(&str, &str, &str)] = &[
     ("document/parts", "Headings, lists, tables, code", "Document"),
     ("document/blocks", "Blocks", "Document"),
     ("document/references", "Labels and references", "Document"),
-    ("document/declarations", "object, sym, let", "Document"),
+    ("document/declarations", "object, sym, let, use", "Document"),
     ("document/settings", "Document settings", "Document"),
     ("math/basics", "Math basics", "Math"),
     ("math/calls", "frac, sqrt, text, join", "Math"),
     ("math/display", "Display math and chains", "Math"),
+    ("math/context", "Context rules", "Math"),
     ("symbols/recipes", "Recipes", "Symbols"),
     ("symbols/kinds", "Meaning and style", "Symbols"),
     ("structures/grids", "Grids, matrices, vectors, cases", "Structures"),
@@ -83,12 +84,12 @@ const OP_EXAMPLES: &[(&str, &[&str])] = &[
     ("bend", &["to.wide.bend", "to.wide.bend.flipv"]),
     ("slant", &["A.slant", "x.slant"]),
     ("taper", &["to.wide.taper", "mid.taper"]),
-    ("paren", &["(a + b).paren", "(frac(1, 2)).paren"]),
+    ("paren", &["(a + b).paren", "(fr.(1, 2)).paren"]),
     ("brack", &["(a, b).brack", "(M).brack.x2"]),
     ("brace", &["(x).brace", "(x).brace.left"]),
     ("angle", &["(a + b).angle", "(u, v).angle"]),
     ("vbar", &["(x).vbar", "(v).vbar.x2"]),
-    ("floor", &["(x).floor", "(frac(n, 2)).floor"]),
+    ("floor", &["(x).floor", "(fr.(n, 2)).floor"]),
     ("ceil", &["(x).ceil"]),
 ];
 
@@ -121,15 +122,15 @@ const OP_LATEX: &[(&str, &str)] = &[
     ("small", "no direct LaTeX command"),
     ("tall", "`\\bigl(` and the like, for a bigger glyph"),
     ("wide", "`\\longrightarrow`, `\\xrightarrow{}` without the label"),
-    ("bend", "tikz-cd `bend left` and `bend right` in a `diagram`"),
+    ("bend", "tikz-cd `bend left` and `bend right` in a `cd`"),
     ("slant", "`\\textsl` and slanted fonts, for one symbol"),
     ("paren", "`\\left( x \\right)` becomes `(x).paren`, or just `(x)`"),
     ("brack", "`\\left[ x \\right]` becomes `(x).brack`, `\\llbracket x \\rrbracket` becomes `(x).brack.x2`"),
     ("brace", "`\\left\\{ x \\right\\}` becomes `(x).brace`, `\\left\\{ x \\right.` becomes `(x).brace.left`"),
-    ("angle", "`\\langle u, v \\rangle` becomes `(u, v).angle` or `inner(u, v)`"),
-    ("vbar", "`\\lvert x \\rvert` becomes `(x).vbar` or `abs(x)`, `\\lVert v \\rVert` becomes `(v).vbar.x2` or `norm(v)`"),
-    ("floor", "`\\lfloor x \\rfloor` becomes `(x).floor` or `floor(x)`"),
-    ("ceil", "`\\lceil x \\rceil` becomes `(x).ceil` or `ceil(x)`"),
+    ("angle", "`\\langle u, v \\rangle` becomes `(u, v).angle` or `ip.(u, v)`"),
+    ("vbar", "`\\lvert x \\rvert` becomes `(x).vbar` or `abs.(x)`, `\\lVert v \\rVert` becomes `(v).vbar.x2` or `norm.(v)`"),
+    ("floor", "`\\lfloor x \\rfloor` becomes `(x).floor` or `fl.(x)`"),
+    ("ceil", "`\\lceil x \\rceil` becomes `(x).ceil` or `ce.(x)`"),
 ];
 
 const OP_RULES: &[(&str, &str)] = &[
@@ -143,7 +144,7 @@ const OP_RULES: &[(&str, &str)] = &[
     ("small", "Scales the base to four fifths of its size."),
     ("tall", "Makes the base half again as tall. Stems and straight parts grow, the ends keep their shape."),
     ("wide", "Makes the base wider. The shaft of an arrow grows, the head keeps its shape."),
-    ("bend", "Bends the long axis into an arc of 60 degrees, with the middle up. Add `flipv` after it to bend down. In a `diagram`, it makes a curved arrow."),
+    ("bend", "Bends the long axis into an arc of 60 degrees, with the middle up. Add `flipv` after it to bend down. In a `cd`, it makes a curved arrow."),
     ("slant", "Leans the base 12 degrees to the right. The width stays the same."),
     ("taper", "The start of the long axis goes to about one third of its size. On an arrow, the tail is thin and the head keeps its shape."),
     ("x2", "Uses the font glyph when the font has one, for example the double integral."),
@@ -299,7 +300,22 @@ fn functions_page() -> String {
     for d in symbols::DIFFERENTIALS {
         s.push_str(&format!("| `{d}` | `f(x) {d} x` | $f(x) {d} x$ |\n"));
     }
-    s.push_str("\n`dd` is the letter d with a thin space before it. There is no space at the start of a group, so `frac(dd y, dd x)` is correct. `set dd(style: up)` makes it upright.\n");
+    s.push_str("\n`dd` is the letter d with a thin space before it. There is no space at the start of a group, so `fr.(dd y, dd x)` is correct. `set dd(style: up)` makes it upright.\n");
+    s
+}
+
+fn standard_page() -> String {
+    let mut s = header("Standard package");
+    s.push_str("The standard package is a set of Functor files that comes with the compiler. Every document loads all of them, so you do not write a line for them. They are normal Functor source, so they also show how to make your own types, rules and names.\n\nIn the desktop app, open them with **Standard package** in the menu. You can change them there. The app keeps your copy, and **Reset** brings back the default. **Export with my standard package** saves a copy of a document with your changed lines in it, so it compiles the same on every computer.\n\nParts of the compiler that are not Functor source, such as the symbol names, Greek letters, functions and font glyphs, are not in these files.\n");
+    for f in crate::stdlib::STD_FILES {
+        s.push_str(&format!("\n# {}.fn\n\n{}.\n\n```text\n{}```\n", f.name, f.title, f.source));
+        if !crate::stdlib::module_words_of(f.source).is_empty() {
+            s.push_str("\n| Name | Result |\n|:--|:-:|\n");
+            for (w, _) in crate::stdlib::module_words_of(f.source) {
+                s.push_str(&format!("| `{w}` | ${w}(x)$ |\n"));
+            }
+        }
+    }
     s
 }
 
@@ -316,7 +332,6 @@ fn kind_default(kind: &str, key: &str) -> String {
     let env = MathEnv::new();
     let st = Settings::default();
     let v = match (kind, key) {
-        ("vec", "style") => env.vec_style.clone(),
         ("document", "style") => st.style.clone(),
         ("document", "accent") => "none".into(),
         ("heading", "numbering") => if st.numbering { "on".into() } else { "none".into() },
@@ -343,13 +358,14 @@ fn set_rules_page() -> String {
             s.push_str("| `set greek(...)` | a lowercase Greek name, such as `phi` | `italic` |\n");
             s.push_str("| `set NAME(...)`, for a symbol name such as `le` | `style` | `none` |\n");
             s.push_str("| `set NAME(...)`, for a big operator or a function with limits, such as `sum` or `lim` | `limits` | `over`; `side` for `integral` |\n");
+            s.push_str("| `set NAME(...)`, for a relation such as `approx` or `to` | `scripts` | `label` for arrows and `eq`; `side` for other relations |\n");
             continue;
         }
         for k in keys.iter() {
             s.push_str(&format!("| `set {target}(...)` | `{k}` | `{}` |\n", kind_default(target, k)));
         }
     }
-    s.push_str(&format!("\nA `fence` value is a fence operation such as `brack` or `vbar.x2`, the word `none`, or any one symbol, for example a `sym`. A `grow` value is `stretch` or `magnify`. An arrow `style` is {}. A Greek value is {}. A symbol `style` is one to three of {}, joined with dots, such as `wide` or `alt.bold`. A `limits` value is `over` or `side`.\n", symbols::ARROW_STYLES.iter().map(|(st, name, _)| format!("`{st}` (${name}$)")).collect::<Vec<_>>().join(", "), symbols::GREEK_STYLES.iter().map(|g| format!("`{g}`")).collect::<Vec<_>>().join(", "), symbols::SYMBOL_STYLE_OPS.iter().map(|g| format!("`{g}`")).collect::<Vec<_>>().join(", ")));
+    s.push_str(&format!("\nA `fence` value is a fence operation such as `brack` or `vbar.x2`, the word `none`, or any one symbol, for example a `sym`. A `grow` value is `stretch` or `magnify`. An arrow `style` is {}. A Greek value is {}. A symbol `style` is one to three of {}, joined with dots, such as `wide` or `alt.bold`. A `limits` value is `over` or `side`. A `scripts` value is `label` (above and below) or `side`.\n", symbols::ARROW_STYLES.iter().map(|(st, name, _)| format!("`{st}` (${name}$)")).collect::<Vec<_>>().join(", "), symbols::GREEK_STYLES.iter().map(|g| format!("`{g}`")).collect::<Vec<_>>().join(", "), symbols::SYMBOL_STYLE_OPS.iter().map(|g| format!("`{g}`")).collect::<Vec<_>>().join(", ")));
     s
 }
 
@@ -360,6 +376,7 @@ pub fn generated_pages() -> Vec<Page> {
         Page { path: "symbols/functions".into(), title: "Functions and spaces".into(), section: "Symbols", src: functions_page(), generated: true },
         Page { path: "symbols/operations".into(), title: "Operations".into(), section: "Symbols", src: operations_page(), generated: true },
         Page { path: "symbols/composites".into(), title: "Font composites".into(), section: "Symbols", src: composites_page(), generated: true },
+        Page { path: "symbols/standard".into(), title: "Standard package".into(), section: "Symbols", src: standard_page(), generated: true },
         Page { path: "document/set-rules".into(), title: "All set rules".into(), section: "Document", src: set_rules_page(), generated: true },
     ];
     for d in symbols::OPS {
@@ -457,7 +474,7 @@ mod tests {
     fn every_construct_has_a_place() {
         let all: String = pages().iter().map(|p| p.src.as_str()).collect::<Vec<_>>().join("\n");
         for c in symbols::CALLS {
-            assert!(all.contains(&format!("{c}(")), "call `{c}` is not in the reference");
+            assert!(all.contains(&format!("{c}.(")), "call `{c}` is not in the reference");
         }
         for k in ENV_KINDS {
             assert!(all.contains(&format!("::: {k}")), "block `{k}` has no example");
@@ -480,7 +497,7 @@ mod tests {
             assert!(cs.contains(&format!("`{}`", op.name)) || cs.contains(&format!(".{}", op.name)), "cheat sheet misses `{}`", op.name);
         }
         for c in symbols::CALLS {
-            assert!(cs.contains(&format!("{c}(")), "cheat sheet misses `{c}(`");
+            assert!(cs.contains(&format!("{c}.(")), "cheat sheet misses `{c}.(`");
         }
         for k in ENV_KINDS {
             assert!(cs.contains(k), "cheat sheet misses block `{k}`");

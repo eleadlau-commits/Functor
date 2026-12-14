@@ -278,7 +278,9 @@ pub fn space(name: &str) -> Option<f64> {
 
 pub const DIFFERENTIALS: &[&str] = &["dd"];
 
-pub const CALLS: &[&str] = &["frac", "sqrt", "vec", "text", "join", "grid", "mat", "cases", "binom", "abs", "norm", "inner", "floor", "ceil", "wrap", "stack", "diagram"];
+pub const LONG_CALLS: &[(&str, &str)] = &[("frac", "fr"), ("sqrt", "rt"), ("cvec", "cv"), ("cases", "cs"), ("binom", "ch"), ("inner", "ip"), ("floor", "fl"), ("ceil", "ce"), ("diagram", "cd")];
+
+pub const CALLS: &[&str] = &["fr", "rt", "cv", "text", "join", "grid", "mat", "cs", "ch", "abs", "norm", "ip", "fl", "ce", "wrap", "stack", "cd"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OpKind {
@@ -378,32 +380,27 @@ pub fn fence_def(name: &str) -> Option<&'static FenceDef> {
     FENCES.iter().find(|f| f.name == name)
 }
 
-pub const KIND_DEFAULTS: &[(&str, &str, &str)] = &[
-    ("vec", "fence", "paren"),
-    ("vec", "body", "column"),
-    ("mat", "fence", "paren"),
-    ("mat", "inline", "small"),
-    ("vec", "inline", "small"),
-    ("diagram", "inline", "small"),
-    ("diagram", "gap", "normal"),
-    ("diagram", "cross", "gap"),
-    ("diagram", "bend", "normal"),
-    ("cases", "fence", "brace.left"),
-    ("cases", "word", ""),
-    ("binom", "fence", "paren"),
-    ("abs", "fence", "vbar"),
-    ("norm", "fence", "vbar.x2"),
-    ("inner", "fence", "angle"),
-    ("floor", "fence", "floor"),
-    ("ceil", "fence", "ceil"),
-    ("wrap", "grow", "stretch"),
-    ("lint", "notation", "on"),
-    ("mono", "style", "tail"),
-    ("epi", "style", "twohead"),
-    ("incl", "style", "hook"),
-    ("dd", "style", "italic"),
-    ("limits", "overhang", "on"),
-];
+
+pub fn type_style_error(value: &str) -> Option<(String, String)> {
+    let ops: Vec<&str> = value.split('.').collect();
+    if value.is_empty() || ops.iter().any(|o| o.is_empty()) {
+        return Some(("A type style is one or more operations.".into(), "For example `frak`, `bold` or `bold.up`.".into()));
+    }
+    if ops.len() > 3 {
+        return Some((format!("`{value}` has {} operations. A style rule takes at most 3.", ops.len()), "Use fewer operations.".into()));
+    }
+    if ops.iter().skip(1).any(|o| *o == "up") {
+        return Some(("`up` must be the first operation.".into(), format!("Write `up.{}`.", ops.iter().filter(|o| **o != "up").copied().collect::<Vec<_>>().join("."))));
+    }
+    for o in &ops {
+        match op_def(o) {
+            Some(d) if d.kind == OpKind::Style || *o == "arrow" => {}
+            Some(_) => return Some((format!("`{o}` is not a style."), "A type style takes style operations, such as `bold`, `frak`, `cal`, `bb`, `script`, `up`, or `arrow`.".into())),
+            None => return Some((format!("`{o}` is not a style."), "Use a style operation, such as `bold`, `frak`, `cal`, `bb`, `script`, `up`, or `arrow`.".into())),
+        }
+    }
+    None
+}
 
 pub const ARROW_KINDS: &[&str] = &["mono", "epi", "incl"];
 
@@ -424,12 +421,20 @@ pub const SYMBOL_STYLE_OPS: &[&str] = &["alt", "bold", "small", "tall", "wide", 
 
 pub const LIMITS: &[&str] = &["over", "side"];
 
+pub fn is_label_relation(cp: u32) -> bool {
+    matches!(cp, 0x3D | 0x2190..=0x21FF | 0x27F0..=0x27FF | 0x2900..=0x297F | 0x2B00..=0x2B4F)
+}
+
 pub fn symbol_set_options(name: &str) -> &'static [&'static str] {
     if ARROW_KINDS.contains(&name) {
         return &[];
     }
     if let Some(n) = named(name) {
-        return if n.large { &["style", "limits"] } else { &["style"] };
+        return match (n.large, n.class) {
+            (true, _) => &["style", "limits"],
+            (false, Class::Rel) => &["style", "scripts"],
+            _ => &["style"],
+        };
     }
     match function(name) {
         Some(Limits::Display) => &["limits"],
@@ -459,18 +464,20 @@ pub fn symbol_style_error(name: &str, value: &str) -> Option<(String, String)> {
     None
 }
 
+pub const TYPE_OPTIONS: &[&str] = &["style"];
+
 pub const SET_OPTIONS: &[(&str, &[&str])] = &[
-    ("vec", &["style", "fence", "body", "grow", "inline"]),
+    ("cv", &["fence", "grow", "inline"]),
     ("mat", &["fence", "grow", "inline"]),
-    ("cases", &["fence", "word", "grow"]),
-    ("binom", &["fence", "grow"]),
+    ("cs", &["fence", "word", "grow"]),
+    ("ch", &["fence", "grow"]),
     ("abs", &["fence", "grow"]),
     ("norm", &["fence", "grow"]),
-    ("inner", &["fence", "grow"]),
-    ("floor", &["fence", "grow"]),
-    ("ceil", &["fence", "grow"]),
+    ("ip", &["fence", "grow"]),
+    ("fl", &["fence", "grow"]),
+    ("ce", &["fence", "grow"]),
     ("wrap", &["grow"]),
-    ("diagram", &["gap", "inline", "cross", "bend"]),
+    ("cd", &["gap", "inline", "cross", "bend"]),
     ("mono", &["style"]),
     ("epi", &["style"]),
     ("incl", &["style"]),
@@ -496,7 +503,7 @@ pub const LATER_OPS: &[(&str, &str)] = &[
     ("stretch", "Write `tall` or `wide`. They stretch the straight parts and keep the ends."),
     ("curve", "Write `bend`, for example `to.bend`."),
     ("italic", "Write `slant`, for example `x.slant`."),
-    ("fuse", "`fuse` comes in a later phase. Use `join(a, b)` for now."),
+    ("fuse", "`fuse` comes in a later phase. Use `join.(a, b)` for now."),
 ];
 
 pub const COMPOSITES: &[(&str, &str, u32)] = &[
@@ -810,7 +817,7 @@ mod tests {
         let missing: Vec<String> = COMPOSITES
             .iter()
             .map(|(b, o, cp)| (format!("{b}.{o}"), *cp))
-            .chain(STACKS.iter().map(|(a, b, cp)| (format!("stack({a}, {b})"), *cp)))
+            .chain(STACKS.iter().map(|(a, b, cp)| (format!("stack.({a}, {b})"), *cp)))
             .filter(|(_, cp)| Glyph::from_font(*cp, false).is_none())
             .map(|(r, _)| r)
             .collect();
@@ -851,7 +858,7 @@ mod tests {
     #[test]
     fn no_two_recipes_share_a_glyph() {
         let mut seen: std::collections::HashMap<u32, String> = std::collections::HashMap::new();
-        let recipes = COMPOSITES.iter().map(|(b, o, cp)| (format!("{b}.{o}"), *cp)).chain(STACKS.iter().map(|(a, b, cp)| (format!("stack({a}, {b})"), *cp)));
+        let recipes = COMPOSITES.iter().map(|(b, o, cp)| (format!("{b}.{o}"), *cp)).chain(STACKS.iter().map(|(a, b, cp)| (format!("stack.({a}, {b})"), *cp)));
         for (r, cp) in recipes {
             if let Some(other) = seen.insert(cp, r.clone()) {
                 panic!("`{other}` and `{r}` make the same glyph");

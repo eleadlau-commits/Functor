@@ -11,8 +11,8 @@ Put meaning in the source and style in one rule. This is the most important guid
 
 | Layer | You write | Example |
 |:--|:--|:--|
-| Meaning | what the object is | `object vec: F` |
-| Style | how this kind looks | `set vec(style: arrow)` |
+| Meaning | what the object is | `type vec "a vector"`, `object vec: F` |
+| Style | how this type looks | `set vec(style: arrow)` |
 | Construction | the recipe | `F.arrow` |
 | Glyph | nothing: the compiler picks or builds it | font glyph or built glyph |
 
@@ -22,10 +22,12 @@ Put meaning in the source and style in one rule. This is the most important guid
 object vec: F, v
 set vec(style: arrow)
 
-$F = m frac(dd v, dd t)$
+$F = m fr.(dd v, dd t)$
 ```
 
-Change `arrow` to `bold`, and every vector in the document changes. You do not edit each formula. `vec(x)` marks one symbol as a vector without a declaration.
+Change `arrow` to `bold`, and every vector in the document changes. You do not edit each formula. `vec.(x)` marks one symbol as a vector without a declaration.
+
+`vec` is not special. It is a type in the standard file `types.fn`, and you can make your own types in the same way. See Own types below.
 
 # Why not write the operation each time
 
@@ -33,15 +35,15 @@ Change `arrow` to `bold`, and every vector in the document changes. You do not e
 
 The notation check gives a warning when you mix the two: `F.bold` by hand on a declared vector, `F.arrow` when the rule already gives the arrow, or `u.arrow` in one place and `u.bold` in another. The editor inspector shows the four layers of the symbol at the cursor. See [Notation check and trace](help/notation.html).
 
-The same idea works for structures: `mat(...)` is a matrix, and `set mat(fence: brack)` gives every matrix square brackets. See [Grids, matrices, vectors, cases](structures/grids.html).
+The same idea works for structures: `mat.(...)` is a matrix, and `set mat(fence: brack)` gives every matrix square brackets. See [Grids, matrices, vectors, cases](structures/grids.html).
 
 # Style operations
 
-`bold`, `bb`, `frak`, `script` and `up` change the alphabet of a letter. Use them for fixed notation: `R.bb` for the real numbers, `g.frak` for a Lie algebra, `d.up` for the differential. For a kind of object that can change its look, use `object` and a `set` rule.
+`bold`, `bb`, `frak`, `script` and `up` change the alphabet of a letter. Use them for fixed notation: `R.bb` for the real numbers, `g.frak` for a Lie algebra, `d.up` for the differential. For a type of object that can change its look, use `type`, `object` and a `set` rule.
 
-# Arrow kinds
+# Arrows with a meaning
 
-`mono`, `epi` and `incl` say what a map is: a monomorphism, an epimorphism, an inclusion. A rule picks the arrow for each kind.
+`mono`, `epi` and `incl` say what a map is: a monomorphism, an epimorphism, an inclusion. A rule picks the arrow for each of them.
 
 ```fn
 set mono(style: hook)
@@ -56,7 +58,7 @@ $f: A mono B$, $p: B epi C$, $i: U incl X$
 | `hook` | $incl$ |
 | `plain` | $to$ |
 
-The defaults are `tail` for `mono`, `twohead` for `epi` and `hook` for `incl`. The rules also work in a diagram: `diagram(A, B | f: A mono B)`.
+The defaults are `tail` for `mono`, `twohead` for `epi` and `hook` for `incl`. The rules also work in a diagram: `cd.(A, B | f: A mono B)`.
 
 # Greek letters in the whole file
 
@@ -98,6 +100,18 @@ Operations in one place add to the rule. With `set le(style: alt)`, `le.not` giv
 
 `mono`, `epi` and `incl` keep their own arrow styles, and Greek letters use `set greek(...)`.
 
-# Own kinds
+# Own types
 
-`kind` comes in phase 1. Then you can declare a kind, for example `kind tensor`, and give it a style rule.
+`type` makes a type, `set` gives its look, and `object` gives the type to letters. The text in quotes is the meaning in plain words.
+
+```fn
+type tensor "a tensor"
+set tensor(style: bold)
+object tensor: T, S
+
+$T + S + tensor.(R)$
+```
+
+The notation check works for every type. It warns when you write the look by hand, for example `T.bold`, or a second look, for example `T.cal`.
+
+`.` followed by a name always gives a look. A type is given by `object`, or by `NAME.(x)` for one letter. `NAME(x)` stays a normal function, also when NAME is a type.

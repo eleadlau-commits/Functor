@@ -26,7 +26,7 @@ impl Form {
             Form::Name => "name",
             Form::Object => "object",
             Form::Sym => "sym",
-            Form::Kind => "kind",
+            Form::Kind => "structure",
             Form::Hand => "hand",
         }
     }
@@ -236,13 +236,13 @@ pub fn kind_text(kind: &str) -> &'static str {
     match kind {
         "abs" => "an absolute value or a size",
         "norm" => "a norm",
-        "floor" => "rounding down",
-        "ceil" => "rounding up",
-        "inner" => "an inner product",
-        "binom" => "a binomial coefficient",
-        "vec" => "a vector",
+        "fl" => "rounding down",
+        "ce" => "rounding up",
+        "ip" => "an inner product",
+        "ch" => "a binomial coefficient",
+        "cv" => "a column vector",
         "mat" => "a matrix",
-        "cases" => "a choice between cases",
+        "cs" => "a choice between cases",
         _ => "a structure",
     }
 }

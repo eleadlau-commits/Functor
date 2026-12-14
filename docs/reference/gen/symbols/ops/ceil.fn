@@ -32,7 +32,7 @@ set heading(numbering: none)
 
 # From LaTeX
 
-`\lceil x \rceil` becomes `(x).ceil` or `ceil(x)`.
+`\lceil x \rceil` becomes `(x).ceil` or `ce.(x)`.
 
 # See also
 

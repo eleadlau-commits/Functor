@@ -31,44 +31,44 @@ Write `x2` after a fence to double it. Write `left` or `right` after a fence to 
 
 # Meaning names
 
-These calls give the meaning, and a rule gives the fence. Use them when the fence has a meaning. `norm(v)` tells the reader that this is a norm. `(v).vbar.x2` gives the same look, but it does not tell the reader what it is.
+These calls give the meaning, and a rule gives the fence. Use them when the fence has a meaning. `norm.(v)` tells the reader that this is a norm. `(v).vbar.x2` gives the same look, but it does not tell the reader what it is.
 
 The notation check gives a warning when a hand fence looks the same as a meaning name in the same document. It says which name to write. This page shows both forms on purpose, so it turns the check off with `set lint(notation: off)`. See [Notation check](help/notation.html).
 
 | Call | Default fence | Example | Result |
 |:--|:--|:--|:-:|
-| `abs(x)` | `vbar` | `abs(x - y)` | $abs(x - y)$ |
-| `norm(v)` | `vbar.x2` | `norm(v)` | $norm(v)$ |
-| `inner(u, v)` | `angle` | `inner(u, v)` | $inner(u, v)$ |
-| `floor(x)` | `floor` | `floor(frac(n, 2))` | $floor(frac(n, 2))$ |
-| `ceil(x)` | `ceil` | `ceil(x)` | $ceil(x)$ |
+| `abs.(x)` | `vbar` | `abs.(x - y)` | $abs.(x - y)$ |
+| `norm.(v)` | `vbar.x2` | `norm.(v)` | $norm.(v)$ |
+| `ip.(u, v)` | `angle` | `ip.(u, v)` | $ip.(u, v)$ |
+| `fl.(x)` | `floor` | `fl.(fr.(n, 2))` | $fl.(fr.(n, 2))$ |
+| `ce.(x)` | `ceil` | `ce.(x)` | $ce.(x)$ |
 
 ```fn
 set norm(fence: vbar)
 set abs(grow: magnify)
-set inner(fence: paren)
-set floor(fence: brack)
-set ceil(fence: brack)
+set ip(fence: paren)
+set fl(fence: brack)
+set ce(fence: brack)
 
-$norm(v) + abs(frac(a, b)) + inner(u, v) + floor(x) + ceil(x)$
+$norm.(v) + abs.(fr.(a, b)) + ip.(u, v) + fl.(x) + ce.(x)$
 ```
 
 # wrap: any symbol as a fence
 
-`wrap(glyph, body)` puts the glyph at the left and the glyph turned left to right at the right. `wrap(left, right, body)` gives two different sides.
+`wrap.(glyph, body)` puts the glyph at the left and the glyph turned left to right at the right. `wrap.(left, right, body)` gives two different sides.
 
 | Write | Result |
 |:--|:-:|
-| `wrap(L.script, x + y)` | $wrap(L.script, x + y)$ |
-| `wrap(T.frak, S.frak, a)` | $wrap(T.frak, S.frak, a)$ |
+| `wrap.(L.script, x + y)` | $wrap.(L.script, x + y)$ |
+| `wrap.(T.frak, S.frak, a)` | $wrap.(T.frak, S.frak, a)$ |
 
 A `sym` can name a fence, and a rule can use it:
 
 ```fn
 sym lsf = L.script
-set vec(fence: lsf)
+set cv(fence: lsf)
 
-$vec(1, 2)$
+$cv.(1, 2)$
 ```
 
 # Grow: stretch or magnify
@@ -78,7 +78,7 @@ $vec(1, 2)$
 | `stretch` | the straight parts grow, the ends keep their shape | brackets and bars |
 | `magnify` | the whole glyph grows | letters and symbols that must keep their shape |
 
-`set wrap(grow: magnify)` sets it for `wrap`. Each kind also has a `grow` option, for example `set vec(grow: magnify)`. `stretch` uses `deform`: the straight parts grow, and the ends and thin strokes keep their shape. The `tall` operation does the same on one symbol, for example `integral.tall`.
+`set wrap(grow: magnify)` sets it for `wrap`. Each structure also has a `grow` option, for example `set cv(grow: magnify)`. `stretch` uses `deform`: the straight parts grow, and the ends and thin strokes keep their shape. The `tall` operation does the same on one symbol, for example `integral.tall`.
 
 # Fence values in rules
 

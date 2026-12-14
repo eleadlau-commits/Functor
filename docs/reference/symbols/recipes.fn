@@ -68,4 +68,4 @@ Each operation has a meaning: `hat` is a derived object, `not` is negation, `bb`
 
 # Not yet
 
-`deform` works on one symbol or a group. It does not bend a whole formula. `fuse` comes in a later phase: use `join(a, b)` for now.
+`deform` works on one symbol or a group. It does not bend a whole formula. `fuse` comes in a later phase: use `join.(a, b)` for now.

@@ -1,0 +1,2 @@
+type vec "a vector"
+set vec(style: arrow)

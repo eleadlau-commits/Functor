@@ -37,7 +37,7 @@ A new line inside round, square or curly brackets does not start a row. So a lon
 
 ```fn
 $$
-A = mat(
+A = mat.(
   1, 2, 3;
   4, 5, 6
 )

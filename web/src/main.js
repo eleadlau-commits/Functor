@@ -812,6 +812,28 @@ function setupPalette(info, fold) {
   shortcuts.onChange(kbd);
   kbd();
   $('keys').addEventListener('click', () => shortcuts.open());
+  const stdOn = fn.native && !fn.mobile;
+  let stdNames = [];
+  if (stdOn) fn.files.stdFiles().then((docs) => { stdNames = docs.map((d) => d.name); }).catch(() => {});
+  const openStd = async (name) => {
+    const docs = await fn.files.stdFiles();
+    for (const d of docs.filter((d) => !name || d.name === name)) openDoc(d);
+  };
+  const resetStd = async () => {
+    const docs = await fn.files.stdFiles(true);
+    for (const d of docs) {
+      const t = tabs.find((x) => x.path === d.path);
+      if (t) useDoc(t, d);
+    }
+    schedule(view.state.doc.toString());
+  };
+  const exportStd = () => fn.files.exportWithStd(fileName(), view.state.doc.toString()).catch(showError);
+  if (stdOn) {
+    $('std').hidden = false;
+    $('export-std').hidden = false;
+    $('std').addEventListener('click', () => openStd('types.fn').catch(showError));
+    $('export-std').addEventListener('click', exportStd);
+  }
   const commands = () => [
     { group: 'File', label: 'New tab', keys: fn.native ? k('new') : '', run: newTab },
     { group: 'File', label: 'Open a file', keys: k('open'), run: click('open') },
@@ -832,6 +854,10 @@ function setupPalette(info, fold) {
     { group: 'Export', label: 'Export PDF', run: click('pdf') },
     { group: 'Export', label: 'Export HTML', run: click('html'), when: () => !reading },
     { group: 'Export', label: 'Print', keys: k('print'), run: click('print'), when: () => !fn.mobile },
+    { group: 'Export', label: 'Export with my standard package', run: exportStd, when: () => stdOn && !reading },
+    ...stdNames.map((n) => ({ group: 'Standard package', label: `Open ${n}`, run: () => openStd(n).catch(showError) })),
+    { group: 'Standard package', label: 'Open all standard files', run: () => openStd().catch(showError), when: () => stdOn },
+    { group: 'Standard package', label: 'Reset the standard package to the default', run: () => resetStd().catch(showError), when: () => stdOn },
     { group: 'View', label: 'Show pages, like the PDF', run: () => { pick.value = 'pages'; pick.dispatchEvent(new Event('change')); }, when: () => pick.value !== 'pages' },
     { group: 'View', label: 'Show one long page (flow)', run: () => { pick.value = 'flow'; pick.dispatchEvent(new Event('change')); }, when: () => pick.value !== 'flow' },
     { group: 'View', label: $('dark').getAttribute('aria-pressed') === 'true' ? 'Light page' : 'Dark page', run: click('dark') },

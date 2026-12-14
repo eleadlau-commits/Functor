@@ -12,12 +12,12 @@ Each problem has a line, a column, a message and a hint. Errors stop the output 
 | You wrote | Message | Fix |
 |:--|:--|:--|
 | `\alpha` | the backslash shows as a sign | `alpha` |
-| `\frac{a}{b}` | unknown symbol, or braces shown | `frac(a, b)` |
+| `\frac{a}{b}` | unknown symbol, or braces shown | `fr.(a, b)` |
 | `x_{i+1}` | braces shown in the script | `x_(i + 1)` |
 | `dx` | "`dx` is not a symbol name, so it shows as single letters." | `d x` |
 | `Gen(x)` for an own name | "`Gen` is not a symbol name, so it shows as single letters." | `"Gen"(x)`, or `sym Gen = "Gen"` then `Gen(x)` |
 | `!=` | the two signs show as they are | `eq.not` |
-| `a & b \\ c & d` | the signs show as they are | `mat(a, b; c, d)` |
+| `a & b \\ c & d` | the signs show as they are | `mat.(a, b; c, d)` |
 | `\text{if}` | the backslash shows | `"if"` |
 
 # Names and operations
@@ -29,12 +29,15 @@ Each problem has a line, a column, a message and a hint. Errors stop the output 
 | "`bb` works only on a single capital letter." | Use one capital letter: `R.bb`. |
 | "`frak` works only on a single letter, as the first operation." | Put the style operation first: `g.frak.hat`. |
 | "`x` has 4 operations." (warning) | Use at most three, or define a `sym`. |
-| "`(v).vbar.x2` looks the same as `norm(v)`..." (warning) | Write the meaning form. See [Notation check and trace](help/notation.html). |
-| "`v` is a vector, and the style rule draws vectors with `.arrow`..." (warning) | Remove the hand style, or change the `set vec` rule. |
+| "`(v).vbar.x2` looks the same as `norm.(v)`..." (warning) | Write the meaning form. See [Notation check and trace](help/notation.html). |
+| "`v` is a vector, and the style rule draws it with `.arrow`..." (warning) | Remove the hand style, or change the `set vec` rule. |
+| "Unknown type `frame`." | Write `type frame` before the `object` line. |
+| "`vec.(...)` takes one name." | For a column of entries, write `cv.(1, 2, 3)`. |
+| "This document uses your edited standard package..." (warning) | Your own copy of a standard file is in use. To share the file, use **Export with my standard package**. |
 | "Operation `deform` is not in Functor 1." (also `stretch`, `curve`, `italic`) | Write one of the five deform operations: `integral.tall`, `to.wide`, `to.bend`, `x.slant`, `to.taper`. |
 | "An arrow goes from a cell to a cell, or from an arrow to an arrow." | A 2-cell names two arrows: `alpha: f implies g`. |
 | "A 2-cell needs two different arrows." | Name two arrows, and write both before the 2-cell. |
-| "Operation `fuse` is not in Functor 1." | Use `join(a, b)` for now. |
+| "Operation `fuse` is not in Functor 1." | Use `join.(a, b)` for now. |
 | "`left` works only after a fence." | Write a fence first: `(x).brace.left`. |
 
 # Brackets and calls
@@ -44,9 +47,9 @@ Each problem has a line, a column, a message and a hint. Errors stop the output 
 | "This `(` is not closed." | Add the closing bracket. |
 | "A script needs something before it." | Write the base first: `x_1`. |
 | "This term has two `_` scripts." | Put both in one group: `x_(i j)`. |
-| "`frac` takes 2 arguments, but it has 1." | `frac(top, bottom)`. |
-| "`join` takes two single symbols." | Build each side first: `join(o.up, r.up)`. |
-| "`wrap` needs single symbols as its fences." | `wrap(L.script, x + y)`. |
+| "`fr` takes 2 arguments, but it has 1." | `fr.(top, bottom)`. |
+| "`join` takes two single symbols." | Build each side first: `join.(o.up, r.up)`. |
+| "`wrap` needs single symbols as its fences." | `wrap.(L.script, x + y)`. |
 | "The rows of this `mat` have different numbers of cells." (warning) | Give each row the same number of cells. A cell can be empty. |
 
 # Document
@@ -65,7 +68,7 @@ Each problem has a line, a column, a message and a hint. Errors stop the output 
 
 # Known gaps
 
-- `text(x)` sets its argument as math today. Use quotes for words.
+- `text.(x)` sets its argument as math today. Use quotes for words.
 - `{n}` values do not work in math yet.
 - Lists do not nest yet.
 - Error messages have no stable codes yet.

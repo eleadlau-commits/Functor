@@ -22,16 +22,17 @@ export function parse(src) {
       const x = t[k];
       if (depth === 0 && stops.includes(x)) break;
       k++;
-      if ((x === 'frac' || x === 'sqrt') && peek() === '(') {
+      const call = { 'fr.': 'frac', 'rt.': 'sqrt' }[x];
+      if (call && peek() === '(') {
         k++;
         const a = group([',', ')']);
         let c = block();
-        if (x === 'frac' && peek() === ',') {
+        if (call === 'frac' && peek() === ',') {
           k++;
           c = group([')']);
         }
         if (peek() === ')') k++;
-        b.items.push(x === 'frac' ? { t: 'frac', a, b: c } : { t: 'sqrt', a });
+        b.items.push(call === 'frac' ? { t: 'frac', a, b: c } : { t: 'sqrt', a });
       } else if (x === '^' || x === '_') {
         let a;
         if (peek() === '(') {
@@ -90,10 +91,10 @@ export function serialize(b) {
     let s;
     let kind;
     if (it.t === 'frac') {
-      s = `frac(${serialize(it.a)}, ${serialize(it.b)})`;
+      s = `fr.(${serialize(it.a)}, ${serialize(it.b)})`;
       kind = 'w';
     } else if (it.t === 'sqrt') {
-      s = `sqrt(${serialize(it.a)})`;
+      s = `rt.(${serialize(it.a)})`;
       kind = 'w';
     } else if (it.t === 'sup' || it.t === 'sub') {
       const mark = it.t === 'sup' ? '^' : '_';
@@ -437,10 +438,11 @@ export function createField({ src, display, glyph, onChange, onExit, still }) {
     if (ch === '_') return script('sub');
     if (ch === ' ') return;
     if (ch === '(') {
-      if (prev && prev.t === 'w' && (prev.s === 'sqrt' || prev.s === 'frac')) {
+      const call = prev && prev.t === 'w' ? { 'fr.': 'frac', 'rt.': 'sqrt' }[prev.s] : '';
+      if (call) {
         b.items.splice(caret.i - 1, 1);
         caret.i--;
-        const it = prev.s === 'sqrt' ? { t: 'sqrt', a: block() } : { t: 'frac', a: block(), b: block() };
+        const it = call === 'sqrt' ? { t: 'sqrt', a: block() } : { t: 'frac', a: block(), b: block() };
         insert(it);
         caret = { block: it.a, i: 0 };
         return;

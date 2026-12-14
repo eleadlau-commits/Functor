@@ -34,7 +34,7 @@ const fail = (msg) => {
 const shell = () => {
   const disk = JSON.parse(sessionStorage.getItem('mock.disk') || 'null') || {
     '/notes/groups.fn': '---\nfunctor: 1\ntitle: Groups\n---\n\n# Groups\n\nA group $G$ has $g h in G$ for all $g, h in G$.\n\n$$\n|G| = |Z(G)| + sum_(i = 1)^k [G : C_G (x_i)]\n$$\n',
-    '/notes/limits.fn': '---\nfunctor: 1\ntitle: Limits\n---\n\n# Limits\n\n$$\nlim_(n to infty) (1 + frac(1, n))^n = e\n$$\n',
+    '/notes/limits.fn': '---\nfunctor: 1\ntitle: Limits\n---\n\n# Limits\n\n$$\nlim_(n to infty) (1 + fr.(1, n))^n = e\n$$\n',
   };
   const keep = () => sessionStorage.setItem('mock.disk', JSON.stringify(disk));
   const doc = (path) => ({ path, name: path.split('/').pop(), text: disk[path] });

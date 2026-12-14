@@ -10,13 +10,13 @@ This page holds all of Functor on one page. It is for people and for AI models. 
 # Not LaTeX
 
 - No backslashes. Write `alpha`, `sum`, `infty`, not `\alpha`.
-- Round brackets make a group: `x_(i + 1)`, `frac(a, b)`, `sqrt(x)`. Curly brackets are shown as braces. An empty part, such as `frac(a, )` or `x^()`, shows as a box.
+- Round brackets make a group: `x_(i + 1)`, `fr.(a, b)`, `rt.(x)`. Curly brackets are shown as braces. An empty part, such as `fr.(a, )` or `x^()`, shows as a box.
 - A space separates two names: `d x` is d times x. `dx` is not a name, so it gives a warning and shows d x. Write `dd x` for the differential.
 - A symbol is a base and short operations: `theta.hat`, `in.not`, `sum.circle`. There is no `\hat{}`.
 - No `&` and no `\\`. In display math, each new line is a row. Rows align at their first relation.
 - Text in math goes in quotes: `"if"`. There is no `\text{}`.
-- No packages, no macros, no `\newcommand`. Write `sym name = recipe` for a short name.
-- Matrices are calls: `mat(1, 0; 0, 1)`. A comma ends a cell and a semicolon ends a row.
+- No macros, no `\newcommand`. Write `sym name = recipe` for a short name. The standard package loads in every file, with names such as `Th` and `Ob`.
+- Built-in calls have a dot before the bracket and short names: `fr.(a, b)` (fraction), `rt.(x)` (square root), `mat.(1, 0; 0, 1)`, `cv.(1, 2)` (column vector), `cs.(...)` (cases), `ch.(n, k)` (binomial), `ip.(u, v)`, `fl.(x)`, `ce.(x)`, `cd.(...)` (diagram). A plain `f(x)` is always a function. In a grid, a comma ends a cell and a semicolon ends a row.
 - Relations are names: `eq.not` (not `!=` or `\neq`), `ge` (not `\ge`), `in.not` (not `\notin`), `R.bb` (not `\mathbb{R}`).
 
 # Short version for instructions
@@ -26,13 +26,15 @@ Paste this block into the instructions of an AI model. Then give it this page wh
 ```text
 Write math in Functor, not LaTeX. No backslashes. Names: alpha, sum, integral,
 infty, in, le, ge, to, implies. Spaces separate names: "d x", not "dx".
-Groups use round brackets: x_(i + 1), frac(a, b), sqrt(x). Symbols are a base
+Built-in calls: name, dot, bracket: fr.(a, b) fraction, rt.(x) root.
+Plain f(x) is a function. Groups: x_(i + 1). Symbols are a base
 and operations: theta.hat, x.bar, v.arrow, R.bb, L.script, A.bold, d.up,
 in.not, eq.not, integral.x2, integral.circle, plus.circle, (a + b).angle.
-Text in math: "if". Own function name: "Gen"(x). Matrix: mat(a, b; c, d).
-Vector: vec(1, 2, 3).
-Cases: cases(x, x ge 0; -x, x lt 0). abs(x), norm(v), inner(u, v), binom(n, k).
-Labelled arrow: A to^f B. Diagram: diagram(A, B; C, D | f: A to B, g: A to C).
+Text in math: "if". Own function name: "Gen"(x). Matrix: mat.(a, b; c, d).
+Column vector: cv.(1, 2, 3). Named vector: vec.(v), or object vec: v.
+Own type: type frame "a frame", set frame(style: frak), object frame: F.
+Cases: cs.(x, x ge 0; -x, x lt 0). abs.(x), norm.(v), ip.(u, v), ch.(n, k).
+Labelled arrow: A to^f B. Diagram: cd.(A, B; C, D | f: A to B, g: A to C).
 Curved arrow: f: A to.bend B. Loop: e: A to A. 2-cell: alpha: f implies g.
 Display math: $$ on its own line; each line is a row aligned at its first
 relation; label with {#eq:name} after the closing $$; refer with @eq:name.
@@ -41,7 +43,7 @@ In an HTML page or artifact, load
 https://cdn.jsdelivr.net/npm/functor-js@0.1.0/functor.js and write
 <fn-math>x^2</fn-math> inline or <fn-math display>...</fn-math>.
 Check with: functor check file.fn
-Prefer meaning forms: norm(v), not (v).vbar.x2; object vec: v, not v.arrow
+Prefer meaning forms: norm.(v), not (v).vbar.x2; object vec: v, not v.arrow
 by hand. The notation check warns when two forms give one look. To see the
 four layers of one symbol: functor trace file.fn line:col.
 ```
@@ -56,6 +58,9 @@ author: E
 date: 25 November 2026
 ---
 
+type frame "a frame"
+set frame(style: frak)
+object frame: L
 object vec: F, v
 sym csum = sum.circle
 set mat(fence: brack)
@@ -63,7 +68,7 @@ let n = 3
 
 # Fields {#sec:fields}
 
-A force $F = m a$ acts on {n} bodies. See @eq:work and @thm:main [@knuth84].
+A force $F = m a$ acts on {n} bodies in the frame $L$. See @eq:work and @thm:main [@knuth84].
 
 $$
 W = csum_C F cdot dd r
@@ -103,9 +108,11 @@ Blocks are `::: kind` and `:::`. The kinds are theorem, lemma, corollary, propos
 
 | Write | Meaning |
 |:--|:--|
-| `object vec: v, F` | v and F are vectors. Their look comes from `set vec(...)`. |
+| `type frame "a frame"` | A type, with its meaning in plain words. `vec` is a type of the standard package. |
+| `object vec: v, F` | v and F are vectors. Their look comes from `set vec(style: ...)`. `vec.(u)` gives the type to one letter. |
 | `sym csum = sum.circle` | A short name for a recipe. |
 | `sym Gen = "Gen"` | An own function name, like `sin`. |
+| `use` | Not necessary: the standard package (types, default rules, names for `algebra`, `logic`, `cat`, `analysis`, `prob`, `linalg`) loads in every file. |
 | `let n = 3`, `let name = "text"` | A value for `{n}` in text. |
 | `set ...(...)` | A style rule. See "Set rules" below. |
 
@@ -115,15 +122,15 @@ Blocks are `::: kind` and `:::`. The kinds are theorem, lemma, corollary, propos
 |:--|:--|
 | `x y`, `2 x`, `a b c` | Product |
 | `x_1`, `x^2`, `x_(i j)^(n + 1)`, `f'`, `f''`, `f'^2` | Scripts and primes |
-| `frac(a, b)`, `sqrt(x)`, `binom(n, k)` | Fraction, root, binomial |
+| `fr.(a, b)`, `rt.(x)`, `ch.(n, k)` | Fraction, root, binomial |
 | `(a + b)`, `[a, b)`, `(a, b]`, `{x}` | Brackets that grow with the content; half-open intervals work |
 | `"if"`, `"tr" A` | Upright text in math. It gets a space each side. |
 | `"Gen"(x)`, `sym Gen = "Gen"` | Own function name: upright, no space before `(`. Then `Gen(x)`. |
 | `sum_(k = 1)^n`, `lim_(n to infty)`, `integral_0^1 f dd x` | Limits |
 | `sum_(p "prime"; p le n)` | `;` = one condition per line (LaTeX `\substack`) |
 | `dd` | Differential: `f(x) dd x` adds a thin space before d. `set dd(style: up)` for upright. |
-| `join(o.up, r.up)` | Two symbols set as one touching glyph |
-| `stack(lt, sim)`, `stack("def", eq)` | One symbol over another, as one glyph |
+| `join.(o.up, r.up)` | Two symbols set as one touching glyph |
+| `stack.(lt, sim)`, `stack.("def", eq)` | One symbol over another, as one glyph |
 | `thin`, `med`, `thick`, `quad`, `qquad`, `neg` | Spaces. `neg` takes space back. |
 
 **Names.** Large operators: `sum` `prod` `coprod` `integral` `union` `inter`. Binary: `plus` `minus` `times` `cdot` `pm` `mp` `div` `circ` `ast` `star` `wedge` `vee` `cup` `cap` `setminus`. Relations: `eq` `lt` `gt` `le` `ge` `approx` `sim` `equiv` `propto` `in` `ni` `subset` `supset` `subseteq` `supseteq` `perp` `mid` `parallel` `to` `gets` `implies` `iff` `mapsto`. Ordinary: `infty` `partial` `nabla` `forall` `exists` `emptyset` `ell` `aleph` `angle` `triangle` `square` `dots` `cdots` `prime`.
@@ -160,31 +167,33 @@ Examples: `R.bb`, `g.frak`, `L.script`, `d.up`, `v.bold`, `integral.x2.circle`, 
 
 | Write | Result |
 |:--|:--|
-| `mat(1, 0; 0, 1)` | Matrix |
-| `vec(1, 2, 3)` | Vector with components. `vec(x)` is a named vector. |
-| `cases(x, x ge 0; -x, x lt 0)` | Cases: value, then condition |
-| `grid(a, b; c, d)` | Grid with no fence |
-| `abs(x)`, `norm(v)`, `inner(u, v)`, `floor(x)`, `ceil(x)` | Bars, double bars, angle brackets, floor, ceiling |
-| `wrap(L.script, x + y)`, `wrap(T.frak, S.frak, a)` | Any symbol as a fence |
-| `A to^f B`, `A to_p B`, `x =^"def" y` | Label above or below a relation; the arrow grows to fit |
+| `mat.(1, 0; 0, 1)` | Matrix |
+| `cv.(1, 2, 3)` | Column vector. A named vector is the type call `vec.(x)`. |
+| `cs.(x, x ge 0; -x, x lt 0)` | Cases: value, then condition |
+| `grid.(a, b; c, d)` | Grid with no fence |
+| `text.(x)` | Today the same as `x`. For words, use quotes: `"if"`. |
+| `abs.(x)`, `norm.(v)`, `ip.(u, v)`, `fl.(x)`, `ce.(x)` | Bars, double bars, angle brackets, floor, ceiling |
+| `wrap.(L.script, x + y)`, `wrap.(T.frak, S.frak, a)` | Any symbol as a fence |
+| `A to^f B`, `A to_p B`, `x =^"def" y` | Label above or below an arrow or `=`; the arrow grows to fit |
+| `x approx_S y`, `a equiv_n b`, `a equiv b (mod n)` | On other relations a script is an index at the side. `(mod n)` gets a wide space. |
 
 **Diagrams.** A diagram is a grid with arrows: the cells, a bar, then each arrow as a map. Two cells with the same content: write the position, `2.1` (row 2, column 1). Any relation can be the arrow. `to.bend` curves an arrow to its left, `to.bend.flipv` to its right, `to.bend.bend` twice as much. `A to A` is a loop on a free side; `to.rot` and `to.turn` move it a quarter or a half circle. An arrow between two named arrows is a 2-cell. When two arrows cross, the arrow written first gets a gap.
 
 ```fn
 $$
-diagram(A, B; C, D | f: A to B, g: A to C, h: B to D, k: C to D)
+cd.(A, B; C, D | f: A to B, g: A to C, h: B to D, k: C to D)
 $$
 
 $$
-diagram(A, B | f: A to.bend B, g: A to.bend.flipv B, alpha: f implies g)
+cd.(A, B | f: A to.bend B, g: A to.bend.flipv B, alpha: f implies g)
 $$
 
 $$
-diagram(T | mu: T to T, eta: T to T)
+cd.(T | mu: T to T, eta: T to T)
 $$
 ```
 
-**Arrow kinds.** `mono`, `epi` and `incl` are meanings. One rule gives every arrow of a kind its look: `set mono(style: hook)`. Styles: `tail` ↣, `twohead` ↠, `hook` ↪, `plain` →. The rule works in diagrams too: `f: A mono B`.
+**Arrows with a meaning.** `mono`, `epi` and `incl` are meanings. One rule gives every arrow of that meaning its look: `set mono(style: hook)`. Styles: `tail` ↣, `twohead` ↠, `hook` ↪, `plain` →. The rule works in diagrams too: `f: A mono B`.
 
 **Aligned equations.** In display math, write one step on each line. Rows align at the first relation. A line that starts with a relation continues the left side.
 
@@ -199,16 +208,18 @@ $$ {#eq:square}
 
 | Rule | Options |
 |:--|:--|
-| `set vec(...)` | `style: arrow` or `bold`, `fence:`, `body: column` or `row`, `grow:`, `inline: small` or `full` |
+| `set vec(...)`, `set TYPE(...)` | `style:` one to three style operations, such as `arrow`, `bold`, `frak` or `bold.up` |
+| `set cv(...)` | `fence:`, `grow:`, `inline: small` or `full` |
 | `set mat(...)` | `fence:`, `grow:`, `inline: small` or `full` |
-| `set diagram(...)` | `gap: small`, `normal` or `large`, `inline: small` or `full`, `cross: gap` or `plain`, `bend: small`, `normal`, `large` or degrees (one bend step) |
-| `set binom(...)`, `set abs(...)`, `set norm(...)`, `set inner(...)`, `set floor(...)`, `set ceil(...)` | `fence:`, `grow:` |
-| `set cases(...)` | `fence:`, `word: "if"`, `grow:` |
+| `set cd(...)` | `gap: small`, `normal` or `large`, `inline: small` or `full`, `cross: gap` or `plain`, `bend: small`, `normal`, `large` or degrees (one bend step) |
+| `set ch(...)`, `set abs(...)`, `set norm(...)`, `set ip(...)`, `set fl(...)`, `set ce(...)` | `fence:`, `grow:` |
+| `set cs(...)` | `fence:`, `word: "if"`, `grow:` |
 | `set wrap(...)` | `grow: stretch` or `magnify` |
 | `set mono(...)`, `set epi(...)`, `set incl(...)` | `style: tail`, `twohead`, `hook` or `plain` |
 | `set greek(...)` | a Greek name and `alt`, `up` or `bold`: `phi: alt` |
 | `set le(...)`, any symbol name | `style:` one to three of `alt` `bold` `small` `tall` `wide` `bend` `slant` `taper`: `set le(style: alt)` gives ⩽ for each `le`, `set implies(style: wide)` gives ⟹ |
 | `set sum(...)`, `set integral(...)`, `set lim(...)`, other big operators and functions with limits | `limits: over` or `side` |
+| `set approx(...)`, `set to(...)`, any relation | `scripts: label` (above and below) or `side` (an index) |
 | `set limits(...)` | `overhang: off` keeps each limit inside the width of its operator |
 | `set document(...)` | `style: quiet`, `classic`, `lecture`, `compact` or `board`; `accent: #4a6a85` |
 | `set heading(...)` | `numbering: none`, `new_page: 1` (each `#` heading starts a page; `2` adds `##`) |
@@ -223,7 +234,7 @@ Load the script once. Then write math in `fn-math` elements. A Markdown `fn` cod
 ```html
 <script src="https://cdn.jsdelivr.net/npm/functor-js@0.1.0/functor.js"></script>
 <p>Inline <fn-math>x^2 + y^2</fn-math>.</p>
-<fn-math display>sum_(k = 1)^n k = frac(n(n + 1), 2)</fn-math>
+<fn-math display>sum_(k = 1)^n k = fr.(n(n + 1), 2)</fn-math>
 <fn-doc>Text with $x$ and $$ math.</fn-doc>
 ```
 
@@ -231,19 +242,19 @@ Load the script once. Then write math in `fn-math` elements. A Markdown `fn` cod
 
 | LaTeX | Functor |
 |:--|:--|
-| `\frac{a}{b}`, `\sqrt{x}` | `frac(a, b)`, `sqrt(x)` |
+| `\frac{a}{b}`, `\sqrt{x}` | `fr.(a, b)`, `rt.(x)` |
 | `x_{i+1}^{2}` | `x_(i + 1)^2` |
 | `\hat{\theta}`, `\bar{x}`, `\vec{v}` | `theta.hat`, `x.bar`, `v.arrow` |
 | `\mathbb{R}`, `\mathcal{L}`, `\mathbf{A}` | `R.bb`, `L.script`, `A.bold` |
 | `\neq`, `\notin`, `\leq`, `\to` | `eq.not`, `in.not`, `le`, `to` |
 | `\iint`, `\oint`, `\oplus` | `integral.x2`, `integral.circle`, `plus.circle` |
 | `\left( x \right)` | `(x)` |
-| `\begin{pmatrix} a & b \\ c & d \end{pmatrix}` | `mat(a, b; c, d)` |
-| `\begin{cases} ... \end{cases}` | `cases(value, condition; ...)` |
+| `\begin{pmatrix} a & b \\ c & d \end{pmatrix}` | `mat.(a, b; c, d)` |
+| `\begin{cases} ... \end{cases}` | `cs.(value, condition; ...)` |
 | `\varphi` everywhere | `set greek(phi: alt)`, then `phi` |
 | `\leqslant` everywhere | `set le(style: alt)`, then `le` |
 | `\xrightarrow{f}`, `\overset{\text{def}}{=}` | `to^f`, `=^"def"` |
-| tikz-cd | `diagram(...)`, see "Diagrams" above |
+| tikz-cd | `cd.(...)`, see "Diagrams" above |
 | `\begin{align} a &= b \\ &= c \end{align}` | one step on each line in `$$` |
 | `\text{if}`, `\quad` | `"if"`, `quad` |
 | `\label{eq:a}`, `\eqref{eq:a}` | `$$ {#eq:a}` after the math, `@eq:a` |

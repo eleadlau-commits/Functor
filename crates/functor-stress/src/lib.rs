@@ -46,7 +46,7 @@ pub fn census(t: &Tables) -> Vec<String> {
         }
     }
     for (a, b) in &t.stacks {
-        recipes.push(format!("stack({a}, {b})"));
+        recipes.push(format!("stack.({a}, {b})"));
     }
     for r in recipes {
         if !gen::parses_clean(&r, &env) {

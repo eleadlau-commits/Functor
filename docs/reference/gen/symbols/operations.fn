@@ -118,4 +118,4 @@ Brackets around a group or a symbol. The brackets grow with the content.
 
 # Not yet
 
-The compiler refuses these with a clear message: `deform` (Deform has five operations: `tall`, `wide`, `bend`, `slant` and `taper`. For example `integral.tall` or `to.bend`.), `stretch` (Write `tall` or `wide`. They stretch the straight parts and keep the ends.), `curve` (Write `bend`, for example `to.bend`.), `italic` (Write `slant`, for example `x.slant`.), `fuse` (`fuse` comes in a later phase. Use `join(a, b)` for now.).
+The compiler refuses these with a clear message: `deform` (Deform has five operations: `tall`, `wide`, `bend`, `slant` and `taper`. For example `integral.tall` or `to.bend`.), `stretch` (Write `tall` or `wide`. They stretch the straight parts and keep the ends.), `curve` (Write `bend`, for example `to.bend`.), `italic` (Write `slant`, for example `x.slant`.), `fuse` (`fuse` comes in a later phase. Use `join.(a, b)` for now.).

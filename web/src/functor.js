@@ -149,6 +149,8 @@ export async function loadNative() {
       saveAs: (name, text) => invoke('save_as', { name, text }),
       exportHtml: (name, html) => invoke('export_html', { name, html }),
       exportPdf: (name, src) => invoke('export_pdf', { name, src }),
+      exportWithStd: (name, src) => invoke('export_with_std', { name, src }),
+      stdFiles: (reset = false) => invoke('std_files', { reset }),
       close: (path) => invoke('close_file', { path }),
       askDiscard: (name) => invoke('ask_discard', { name }),
       onChange: (cb) => listen('file-changed', (e) => cb(e.payload)),

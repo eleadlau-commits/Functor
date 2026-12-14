@@ -5,28 +5,28 @@ title: Grids, matrices, vectors, cases
 
 set heading(numbering: none)
 
-A matrix, a vector and cases are grids in a fence. In a grid, a comma ends a cell and a semicolon ends a row. New lines are free space.
+A matrix, a column vector and cases are grids in a fence. In a grid, a comma ends a cell and a semicolon ends a row. New lines are free space.
 
 | Write | Result |
 |:--|:-:|
-| `mat(1, 0; 0, 1)` | $mat(1, 0; 0, 1)$ |
-| `vec(1, 2, 3)` | $vec(1, 2, 3)$ |
-| `cases(x, x ge 0; -x, x lt 0)` | $cases(x, x ge 0; -x, x lt 0)$ |
-| `binom(n, k)` | $binom(n, k)$ |
-| `grid(a, b; c, d)` | $grid(a, b; c, d)$ |
+| `mat.(1, 0; 0, 1)` | $mat.(1, 0; 0, 1)$ |
+| `cv.(1, 2, 3)` | $cv.(1, 2, 3)$ |
+| `cs.(x, x ge 0; -x, x lt 0)` | $cs.(x, x ge 0; -x, x lt 0)$ |
+| `ch.(n, k)` | $ch.(n, k)$ |
+| `grid.(a, b; c, d)` | $grid.(a, b; c, d)$ |
 
 The four layers:
 
 | Layer | For a matrix |
 |:--|:--|
-| Meaning | `mat(1, 0; 0, 1)` says "this is a matrix" |
+| Meaning | `mat.(1, 0; 0, 1)` says "this is a matrix" |
 | Style | `set mat(fence: brack)` sets the look of all matrices |
 | Construction | a `grid` in a fence |
 | Layout | cells in columns, a fence that grows with the content |
 
 # grid
 
-`grid(a, b; c, d)` is the layout with no meaning and no fence. Prefer `mat`, `vec` or `cases`, because a rule can change them. A cell can be empty: `grid(a, , c; d, e, f)`. Rows with different numbers of cells give a warning.
+`grid.(a, b; c, d)` is the layout with no meaning and no fence. Prefer `mat`, `cv` or `cs`, because a rule can change them. A cell can be empty: `grid.(a, , c; d, e, f)`. Rows with different numbers of cells give a warning.
 
 # mat
 
@@ -34,7 +34,7 @@ The four layers:
 set mat(fence: brack)
 
 $$
-A = mat(
+A = mat.(
   a_11, a_12;
   a_21, a_22
 )
@@ -47,46 +47,46 @@ $$
 | `set mat(grow: ...)` | `stretch`, `magnify` | `stretch` |
 | `set mat(inline: ...)` | `small`, `full` | `small` |
 
-In running text a matrix is small by default, as $mat(a, b; c, d)$ here. See [Diagrams](diagrams.html) for diagrams, which are grids with arrows.
+In running text a matrix is small by default, as $mat.(a, b; c, d)$ here. See [Diagrams](diagrams.html) for diagrams, which are grids with arrows.
 
-A determinant is a matrix with bars: `set mat(fence: vbar)` for all matrices, or `(grid(a, b; c, d)).vbar` for one.
+A determinant is a matrix with bars: `set mat(fence: vbar)` for all matrices, or `(grid.(a, b; c, d)).vbar` for one.
 
-# vec
+# cvec
 
-`vec(x)` is a named vector. `vec(1, 2, 3)` is a vector with components. Both are the same kind, so one rule changes both.
+`cv.(1, 2, 3)` is a column vector: its entries in one column, in a fence. A named vector such as v is a type: `object vec: v` or `vec.(v)`. See [Meaning and style](symbols/kinds.html).
 
 ```fn
-set vec(style: bold, fence: angle, body: row)
+set cv(fence: brack)
 
-$vec(v) = vec(1, 2, 3)$
+$vec.(v) = cv.(1, 2, 3)$
 ```
 
 | Rule | Values | Default |
 |:--|:--|:--|
-| `set vec(style: ...)` | `arrow`, `bold` | `arrow` |
-| `set vec(fence: ...)` | a fence | `paren` |
-| `set vec(body: ...)` | `column`, `row` | `column` |
-| `set vec(grow: ...)` | `stretch`, `magnify` | `stretch` |
-| `set vec(inline: ...)` | `small`, `full` | `small` |
+| `set cv(fence: ...)` | a fence | `paren` |
+| `set cv(grow: ...)` | `stretch`, `magnify` | `stretch` |
+| `set cv(inline: ...)` | `small`, `full` | `small` |
+
+Without `cv`, the same column is `grid.(1; 2; 3).paren`.
 
 # cases
 
 Each row is a value and a condition.
 
 ```fn
-set cases(word: "if")
+set cs(word: "if")
 
 $$
-abs(x) = cases(x, x ge 0; -x, x lt 0)
+abs.(x) = cs.(x, x ge 0; -x, x lt 0)
 $$
 ```
 
 | Rule | Values | Default |
 |:--|:--|:--|
-| `set cases(fence: ...)` | a fence | `brace.left` |
-| `set cases(word: ...)` | text before each condition | none |
-| `set cases(grow: ...)` | `stretch`, `magnify` | `stretch` |
+| `set cs(fence: ...)` | a fence | `brace.left` |
+| `set cs(word: ...)` | text before each condition | none |
+| `set cs(grow: ...)` | `stretch`, `magnify` | `stretch` |
 
 # binom
 
-`binom(n, k)`. Rules: `set binom(fence: ...)`, `set binom(grow: ...)`.
+`ch.(n, k)`. Rules: `set ch(fence: ...)`, `set ch(grow: ...)`.
