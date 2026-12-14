@@ -122,6 +122,7 @@ pub enum Node {
     Small(Box<Node>),
     Diagram { rows: Vec<Vec<Node>>, edges: Vec<Edge>, gap: f64, cross: bool },
     Hole,
+    Span { s: usize, e: usize, hole: bool, body: Box<Node> },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -148,9 +149,40 @@ pub struct Edge {
     pub quarters: u8,
 }
 
+thread_local! {
+    static EDIT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+fn editing() -> bool {
+    EDIT.with(|e| e.get())
+}
+
+pub fn parse_edit(src: &str, ctx: &mut Ctx) -> Node {
+    EDIT.with(|e| e.set(true));
+    let n = parse(src, ctx);
+    EDIT.with(|e| e.set(false));
+    n
+}
+
+fn span(s: usize, e: usize, hole: bool, body: Node) -> Node {
+    if editing() {
+        Node::Span { s, e, hole, body: Box::new(body) }
+    } else {
+        body
+    }
+}
+
 impl Node {
+    fn bare(&self) -> &Node {
+        match self {
+            Node::Span { body, .. } => body.bare(),
+            n => n,
+        }
+    }
+
     fn class(&self) -> Class {
         match self {
+            Node::Span { body, .. } => body.class(),
             Node::Glyph { class, .. } | Node::Over { class, .. } => *class,
             Node::Scripts { base, .. } => base.class(),
             Node::Row(v) if v.len() == 1 => v[0].class(),
@@ -299,7 +331,7 @@ impl Parser<'_, '_, '_> {
                 Some(_) => {
                     let before = self.i;
                     if let Some(n) = self.term() {
-                        out.push(n);
+                        out.push(span(self.base + before, self.base + self.i, false, n));
                     }
                     if self.i == before {
                         self.bump();
@@ -384,6 +416,7 @@ impl Parser<'_, '_, '_> {
                     self.skip_ws();
                     let arg = match self.peek() {
                         Some('(') => {
+                            let g0 = self.i;
                             self.bump();
                             let mut rows = vec![Node::Row(self.row(&[')', ';']))];
                             while self.peek() == Some(';') {
@@ -395,16 +428,20 @@ impl Parser<'_, '_, '_> {
                             } else {
                                 self.err(at, "This script group has no closing `)`.", Some("Add `)` where the script ends.".into()));
                             }
-                            Some(if rows.len() == 1 { hole(rows.pop().unwrap()) } else { Node::Conds(rows) })
+                            Some(if rows.len() == 1 { self.holed(rows.pop().unwrap(), g0, self.i) } else { Node::Conds(rows) })
                         }
-                        Some(_) => self.atom(),
+                        Some(_) => {
+                            let a0 = self.i;
+                            self.atom().map(|n| if matches!(n, Node::Prime(_)) { n } else { span(self.base + a0, self.base + self.i, false, n) })
+                        }
                         None => None,
                     };
                     let Some(arg) = arg else {
                         self.err(at, format!("`{c}` needs a script after it."), Some(format!("For example `x{c}2` or `x{c}(n + 1)`.")));
+                        let h = span(self.base + at, self.base + self.i, true, Node::Hole);
                         let slot = if c == '_' { &mut sub } else { &mut sup };
                         if slot.is_none() {
-                            *slot = Some(Node::Hole);
+                            *slot = Some(h);
                         }
                         break;
                     };
@@ -634,10 +671,12 @@ impl Parser<'_, '_, '_> {
         self.bump();
         let mut args = Vec::new();
         let mut texts: Vec<String> = Vec::new();
+        let mut spots: Vec<(usize, usize)> = Vec::new();
         loop {
             let a0 = self.i;
             let row = self.row(&[',', ')']);
             texts.push(self.s[a0..self.i].trim().to_string());
+            spots.push((a0, self.i));
             args.push(Node::Row(row));
             match self.peek() {
                 Some(',') => {
@@ -683,9 +722,12 @@ impl Parser<'_, '_, '_> {
         if name == "wrap" {
             return Some(self.wrap(args, start));
         }
-        let mut it = args.into_iter().map(hole);
-        let a = it.next().unwrap_or(Node::Hole);
-        let mut b = || it.next().unwrap_or(Node::Hole);
+        let end = self.i;
+        let holes: Vec<Node> = args.into_iter().zip(spots).map(|(n, (x, y))| self.holed(n, x, y)).collect();
+        let tail = span(self.base + end.saturating_sub(1), self.base + end.saturating_sub(1), true, Node::Hole);
+        let mut it = holes.into_iter();
+        let a = it.next().unwrap_or_else(|| tail.clone());
+        let mut b = || it.next().unwrap_or_else(|| tail.clone());
         Some(match name {
             "fr" => Node::Frac(Box::new(a), Box::new(b())),
             "rt" => Node::Sqrt(Box::new(a)),
@@ -700,6 +742,13 @@ impl Parser<'_, '_, '_> {
             "abs" | "norm" | "fl" | "ce" => self.fenced(name, a),
             _ => a,
         })
+    }
+
+    fn holed(&self, n: Node, x: usize, y: usize) -> Node {
+        match hole(n) {
+            Node::Hole => span(self.base + x, self.base + y, true, Node::Hole),
+            n => n,
+        }
     }
 
     fn structure(&mut self, name: &str, start: usize) -> Option<Node> {
@@ -1287,6 +1336,7 @@ impl Parser<'_, '_, '_> {
                     let (x, y) = a.apply(0.0, rh / 2.0);
                     items.push(glyph::Item { shape: glyph::Shape::Stroke(format!("M{x} {y}L{} {y}", x + rw)), tf: Affine::ID, bold: false });
                 }
+                Draw::Mark(..) => {}
             }
         }
         let base = Rc::new(Glyph { w: b.w, h: b.h, d: b.d, items, italic: false });
@@ -1659,6 +1709,7 @@ fn node_class(n: &Node) -> Option<Class> {
         Node::Glyph { class, .. } => Some(*class),
         Node::Row(v) if v.len() == 1 => node_class(&v[0]),
         Node::Text(t) => node_class(t),
+        Node::Span { body, .. } => node_class(body),
         _ => None,
     }
 }
@@ -1668,6 +1719,7 @@ fn single_glyph(n: &Node) -> Option<Rc<Glyph>> {
         Node::Glyph { g, .. } => Some(g.clone()),
         Node::Row(v) if v.len() == 1 => single_glyph(&v[0]),
         Node::Text(t) => single_glyph(t),
+        Node::Span { body, .. } => single_glyph(body),
         _ => None,
     }
 }
@@ -1721,6 +1773,7 @@ fn ink_extent(b: &LBox) -> (f64, f64, f64, f64) {
                 [(x0, y0), (x1, y0), (x0, y1), (x1, y1)]
             }
             Draw::Rule(w, h) => [(0.0, 0.0), (*w, 0.0), (0.0, *h), (*w, *h)],
+            Draw::Mark(..) => continue,
         };
         for (x, y) in corners {
             let (px, py) = a.apply(x, y);
@@ -1773,6 +1826,7 @@ fn hole(n: Node) -> Node {
 enum Draw {
     G(Rc<Glyph>),
     Rule(f64, f64),
+    Mark(usize, usize, bool, f64, f64, f64),
 }
 
 #[derive(Clone, PartialEq)]
@@ -1848,11 +1902,11 @@ fn layout_stack(rows: &[Node], st: St) -> LBox {
 }
 
 fn is_text(n: &Node) -> bool {
-    matches!(n, Node::Text(_))
+    matches!(n.bare(), Node::Text(_))
 }
 
 fn is_diff(n: &Node) -> bool {
-    match n {
+    match n.bare() {
         Node::Diff(_) => true,
         Node::Scripts { base, .. } => is_diff(base),
         _ => false,
@@ -1866,7 +1920,7 @@ struct Bands {
 }
 
 fn bands(n: &Node, st: St) -> Option<Bands> {
-    let Node::Scripts { base, sub, sup } = n else { return None };
+    let Node::Scripts { base, sub, sup } = n.bare() else { return None };
     let Node::Glyph { g, limits: Limits::Display, .. } = base.as_ref() else { return None };
     if !st.display {
         return None;
@@ -1886,7 +1940,7 @@ fn starts_with_word(s: &str, word: &str) -> bool {
 }
 
 fn opens(n: &Node) -> bool {
-    match n {
+    match n.bare() {
         Node::Fenced { open: Some(_), .. } => true,
         Node::Scripts { base, .. } => opens(base),
         Node::Row(v) if v.len() == 1 => opens(&v[0]),
@@ -1895,7 +1949,7 @@ fn opens(n: &Node) -> bool {
 }
 
 fn closes(n: &Node) -> bool {
-    match n {
+    match n.bare() {
         Node::Fenced { close: Some(_), .. } => true,
         Node::Scripts { base, .. } => closes(base),
         Node::Row(v) if v.len() == 1 => closes(&v[0]),
@@ -1927,7 +1981,7 @@ fn layout_row(nodes: &[Node], st: St) -> LBox {
         let b = layout(n, st);
         let mut bd = bands(n, st);
         if let Some(x) = bd.as_mut() {
-            let base_w = match n {
+            let base_w = match n.bare() {
                 Node::Scripts { base, .. } => layout(base, st).w,
                 _ => b.w,
             };
@@ -1979,6 +2033,11 @@ fn layout_row(nodes: &[Node], st: St) -> LBox {
 fn layout(node: &Node, st: St) -> LBox {
     let s = st.scale;
     match node {
+        Node::Span { s: a, e, hole, body } => {
+            let mut b = layout(body, st);
+            b.items.push((Affine::ID, Draw::Mark(*a, *e, *hole, b.w, b.h, b.d)));
+            b
+        }
         Node::Hole => {
             let (w, h, t, m) = (480.0 * s, 620.0 * s, 28.0 * s, 50.0 * s);
             let mut out = LBox { w: w + 2.0 * m, h, d: 0.0, items: Vec::new() };
@@ -2007,7 +2066,7 @@ fn layout(node: &Node, st: St) -> LBox {
             };
             let (prime, rest) = match sup.as_deref() {
                 Some(Node::Prime(_)) if !limits => (sup.as_deref(), None),
-                Some(Node::Row(v)) if !limits && matches!(v.first(), Some(Node::Prime(_))) => {
+                Some(Node::Row(v)) if !limits && matches!(v.first().map(|n| n.bare()), Some(Node::Prime(_))) => {
                     (v.first(), if v.len() > 1 { Some(Node::Row(v[1..].to_vec())) } else { None })
                 }
                 _ => (None, sup.as_deref().cloned()),
@@ -2693,6 +2752,29 @@ pub fn inline_pieces(node: &Node, label: &str) -> Vec<MathPiece> {
     pieces
 }
 
+pub struct EditMark {
+    pub s: usize,
+    pub e: usize,
+    pub hole: bool,
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
+pub fn render_edit(node: &Node, display: bool) -> (String, Vec<EditMark>) {
+    let b = layout(node, St { scale: 1.0, display, level: 0 });
+    let mut marks = Vec::new();
+    for (a, d) in &b.items {
+        if let Draw::Mark(s, e, hole, w, h, dd) = d {
+            let (x0, y0) = a.apply(0.0, -dd);
+            let (x1, y1) = a.apply(*w, *h);
+            marks.push(EditMark { s: *s, e: *e, hole: *hole, x: x0.min(x1), y: -y0.max(y1), w: (x1 - x0).abs(), h: (y1 - y0).abs() });
+        }
+    }
+    (render_box(&b, display, None), marks)
+}
+
 pub fn display_box(node: &Node) -> LBox {
     layout(node, St { scale: 1.0, display: true, level: 0 })
 }
@@ -2708,6 +2790,7 @@ impl LBox {
             match d {
                 Draw::G(g) => f(Paint::Glyph(*a, g)),
                 Draw::Rule(w, h) => f(Paint::Rule(*a, *w, *h)),
+                Draw::Mark(..) => {}
             }
         }
     }
@@ -2721,6 +2804,7 @@ fn render_box(b: &LBox, display: bool, label: Option<&str>) -> String {
     for (a, draw) in &b.items {
         match draw {
             Draw::G(g) => g.to_svg_group(&mut body, a.then(flip)),
+            Draw::Mark(..) => {}
             Draw::Rule(rw, rh) => {
                 let m = a.then(flip).0;
                 body.push_str(&format!(

@@ -279,6 +279,14 @@ try {
   await page.keyboard.press('End');
   await page.keyboard.type('+b/');
   await page.keyboard.type('2');
+  await page.waitForTimeout(200);
+  const one = await page.evaluate(() => ({
+    svg: !!document.querySelector('.mf svg.fn-math'),
+    caret: !!document.querySelector('.mf .mf-caret'),
+    html: document.querySelectorAll('.mf-block, .mf-frac').length,
+  }));
+  console.log('one editor:', one);
+  if (!one.svg || !one.caret || one.html) fail('the math field does not edit the compiled formula');
   await page.keyboard.press('Escape');
   await page.waitForTimeout(200);
   await page.keyboard.press('Control+e');
