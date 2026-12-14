@@ -48,6 +48,7 @@ MIT licence. The Latin Modern fonts use the GUST Font License.
 ## Build
 
 From the repository root: `node scripts/build-functor-js.mjs`. The result is in `js/dist`. Test: `node scripts/functor-js-smoke.mjs`. The demo page is `js/demo/index.html`.
+The playground page is `js/play/index.html`. The site serves it at `/play/`.
 
 ## Release
 
