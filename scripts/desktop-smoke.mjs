@@ -113,8 +113,8 @@ try {
   if ((await editorText(page)).includes('# ')) fail('first start tab is not empty');
 
   await page.click('.cm-content');
-  await page.keyboard.press('Control+t');
-  if ((await names(page)).join() !== 'untitled.fn,untitled-2.fn') fail(`after Ctrl+T: ${await names(page)}`);
+  await page.keyboard.press('Control+n');
+  if ((await names(page)).join() !== 'untitled.fn,untitled-2.fn') fail(`after Ctrl+N: ${await names(page)}`);
   if (!(await editorText(page)).includes('Write $x.hat$ here.')) fail('new tab has no blank document');
   await page.keyboard.press('Control+End');
   await page.keyboard.type('\nA draft line with $x^2$.');
