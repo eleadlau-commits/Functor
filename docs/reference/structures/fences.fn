@@ -39,18 +39,18 @@ The notation check gives a warning when a hand fence looks the same as a meaning
 |:--|:--|:--|:-:|
 | `abs.(x)` | `vbar` | `abs.(x - y)` | $abs.(x - y)$ |
 | `norm.(v)` | `vbar.x2` | `norm.(v)` | $norm.(v)$ |
-| `inner.(u, v)` | `angle` | `inner.(u, v)` | $inner.(u, v)$ |
-| `floor.(x)` | `floor` | `floor.(frac.(n, 2))` | $floor.(frac.(n, 2))$ |
-| `ceil.(x)` | `ceil` | `ceil.(x)` | $ceil.(x)$ |
+| `ip.(u, v)` | `angle` | `ip.(u, v)` | $ip.(u, v)$ |
+| `fl.(x)` | `floor` | `fl.(fr.(n, 2))` | $fl.(fr.(n, 2))$ |
+| `ce.(x)` | `ceil` | `ce.(x)` | $ce.(x)$ |
 
 ```fn
 set norm(fence: vbar)
 set abs(grow: magnify)
-set inner(fence: paren)
-set floor(fence: brack)
-set ceil(fence: brack)
+set ip(fence: paren)
+set fl(fence: brack)
+set ce(fence: brack)
 
-$norm.(v) + abs.(frac.(a, b)) + inner.(u, v) + floor.(x) + ceil.(x)$
+$norm.(v) + abs.(fr.(a, b)) + ip.(u, v) + fl.(x) + ce.(x)$
 ```
 
 # wrap: any symbol as a fence
@@ -66,9 +66,9 @@ A `sym` can name a fence, and a rule can use it:
 
 ```fn
 sym lsf = L.script
-set cvec(fence: lsf)
+set cv(fence: lsf)
 
-$cvec.(1, 2)$
+$cv.(1, 2)$
 ```
 
 # Grow: stretch or magnify
@@ -78,7 +78,7 @@ $cvec.(1, 2)$
 | `stretch` | the straight parts grow, the ends keep their shape | brackets and bars |
 | `magnify` | the whole glyph grows | letters and symbols that must keep their shape |
 
-`set wrap(grow: magnify)` sets it for `wrap`. Each structure also has a `grow` option, for example `set cvec(grow: magnify)`. `stretch` uses `deform`: the straight parts grow, and the ends and thin strokes keep their shape. The `tall` operation does the same on one symbol, for example `integral.tall`.
+`set wrap(grow: magnify)` sets it for `wrap`. Each structure also has a `grow` option, for example `set cv(grow: magnify)`. `stretch` uses `deform`: the straight parts grow, and the ends and thin strokes keep their shape. The `tall` operation does the same on one symbol, for example `integral.tall`.
 
 # Fence values in rules
 

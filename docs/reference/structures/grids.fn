@@ -10,9 +10,9 @@ A matrix, a column vector and cases are grids in a fence. In a grid, a comma end
 | Write | Result |
 |:--|:-:|
 | `mat.(1, 0; 0, 1)` | $mat.(1, 0; 0, 1)$ |
-| `cvec.(1, 2, 3)` | $cvec.(1, 2, 3)$ |
-| `cases.(x, x ge 0; -x, x lt 0)` | $cases.(x, x ge 0; -x, x lt 0)$ |
-| `binom.(n, k)` | $binom.(n, k)$ |
+| `cv.(1, 2, 3)` | $cv.(1, 2, 3)$ |
+| `cs.(x, x ge 0; -x, x lt 0)` | $cs.(x, x ge 0; -x, x lt 0)$ |
+| `ch.(n, k)` | $ch.(n, k)$ |
 | `grid.(a, b; c, d)` | $grid.(a, b; c, d)$ |
 
 The four layers:
@@ -26,7 +26,7 @@ The four layers:
 
 # grid
 
-`grid.(a, b; c, d)` is the layout with no meaning and no fence. Prefer `mat`, `cvec` or `cases`, because a rule can change them. A cell can be empty: `grid.(a, , c; d, e, f)`. Rows with different numbers of cells give a warning.
+`grid.(a, b; c, d)` is the layout with no meaning and no fence. Prefer `mat`, `cv` or `cs`, because a rule can change them. A cell can be empty: `grid.(a, , c; d, e, f)`. Rows with different numbers of cells give a warning.
 
 # mat
 
@@ -53,40 +53,40 @@ A determinant is a matrix with bars: `set mat(fence: vbar)` for all matrices, or
 
 # cvec
 
-`cvec.(1, 2, 3)` is a column vector: its entries in one column, in a fence. A named vector such as v is a type: `object vec: v` or `vec.(v)`. See [Meaning and style](symbols/kinds.html).
+`cv.(1, 2, 3)` is a column vector: its entries in one column, in a fence. A named vector such as v is a type: `object vec: v` or `vec.(v)`. See [Meaning and style](symbols/kinds.html).
 
 ```fn
-set cvec(fence: brack)
+set cv(fence: brack)
 
-$vec.(v) = cvec.(1, 2, 3)$
+$vec.(v) = cv.(1, 2, 3)$
 ```
 
 | Rule | Values | Default |
 |:--|:--|:--|
-| `set cvec(fence: ...)` | a fence | `paren` |
-| `set cvec(grow: ...)` | `stretch`, `magnify` | `stretch` |
-| `set cvec(inline: ...)` | `small`, `full` | `small` |
+| `set cv(fence: ...)` | a fence | `paren` |
+| `set cv(grow: ...)` | `stretch`, `magnify` | `stretch` |
+| `set cv(inline: ...)` | `small`, `full` | `small` |
 
-Without `cvec`, the same column is `grid.(1; 2; 3).paren`.
+Without `cv`, the same column is `grid.(1; 2; 3).paren`.
 
 # cases
 
 Each row is a value and a condition.
 
 ```fn
-set cases(word: "if")
+set cs(word: "if")
 
 $$
-abs.(x) = cases.(x, x ge 0; -x, x lt 0)
+abs.(x) = cs.(x, x ge 0; -x, x lt 0)
 $$
 ```
 
 | Rule | Values | Default |
 |:--|:--|:--|
-| `set cases(fence: ...)` | a fence | `brace.left` |
-| `set cases(word: ...)` | text before each condition | none |
-| `set cases(grow: ...)` | `stretch`, `magnify` | `stretch` |
+| `set cs(fence: ...)` | a fence | `brace.left` |
+| `set cs(word: ...)` | text before each condition | none |
+| `set cs(grow: ...)` | `stretch`, `magnify` | `stretch` |
 
 # binom
 
-`binom.(n, k)`. Rules: `set binom(fence: ...)`, `set binom(grow: ...)`.
+`ch.(n, k)`. Rules: `set ch(fence: ...)`, `set ch(grow: ...)`.

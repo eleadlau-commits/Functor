@@ -9,20 +9,20 @@ A call is a name and arguments in round brackets, with commas between them. Stru
 
 | Call | Arguments | Result |
 |:--|:--|:-:|
-| `frac.(a, b)` | top, bottom | $frac.(a, b)$ |
-| `sqrt.(x)` | one | $sqrt.(x^2 + y^2)$ |
-| `binom.(n, k)` | top, bottom | $binom.(n, k)$ |
+| `fr.(a, b)` | top, bottom | $fr.(a, b)$ |
+| `rt.(x)` | one | $rt.(x^2 + y^2)$ |
+| `ch.(n, k)` | top, bottom | $ch.(n, k)$ |
 | `join.(o.up, r.up)` | two single symbols | $join.(o.up, r.up)$ |
 | `stack.(lt, sim)` | top, bottom | $stack.(lt, sim)$ |
 | `text.(x)` | one | $text.(x)$ |
 
 # frac
 
-`frac.(a + b, 2)`. In display math the parts are full size. In text they are smaller.
+`fr.(a + b, 2)`. In display math the parts are full size. In text they are smaller.
 
 # sqrt
 
-`sqrt.(x)` draws the root sign over its argument. The sign grows with the content. The n-th root has no form yet.
+`rt.(x)` draws the root sign over its argument. The sign grows with the content. The n-th root has no form yet.
 
 # join
 
@@ -55,12 +55,12 @@ An empty part shows as a small box. Use it while you write, as a mark of a part 
 
 | Write | Result |
 |:--|:-:|
-| `frac.(a, )` | $frac.(a, )$ |
-| `sqrt.()` | $sqrt.()$ |
+| `fr.(a, )` | $fr.(a, )$ |
+| `rt.()` | $rt.()$ |
 | `x^()`, `x_()^2` | $x^(), x_()^2$ |
 
 A script sign with nothing after it, such as `x^`, also shows a box, and it is an error.
 
 # Wrong number of arguments
 
-A call with the wrong number of arguments is an error, and the hint shows the correct form, for example "Write `frac.(top, bottom)`." Each missing part shows as a box.
+A call with the wrong number of arguments is an error, and the hint shows the correct form, for example "Write `fr.(top, bottom)`." Each missing part shows as a box.

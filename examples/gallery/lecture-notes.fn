@@ -32,7 +32,7 @@ In words: in @def:pointwise the speed can change from point to point. In @def:un
 ::: example {#ex:power}
 Let $f_n(x) = x^n$ on $D = [0, 1]$. Then
 $$
-f(x) = lim_(n to infty) x^n = cases.(0, 0 le x lt 1; 1, x = 1).
+f(x) = lim_(n to infty) x^n = cs.(0, 0 le x lt 1; 1, x = 1).
 $$
 Each $f_n$ is continuous, but $f$ is not. So the convergence is not uniform, by @thm:limit below.
 :::

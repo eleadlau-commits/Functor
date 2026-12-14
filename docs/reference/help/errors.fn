@@ -12,7 +12,7 @@ Each problem has a line, a column, a message and a hint. Errors stop the output 
 | You wrote | Message | Fix |
 |:--|:--|:--|
 | `\alpha` | the backslash shows as a sign | `alpha` |
-| `\frac{a}{b}` | unknown symbol, or braces shown | `frac.(a, b)` |
+| `\frac{a}{b}` | unknown symbol, or braces shown | `fr.(a, b)` |
 | `x_{i+1}` | braces shown in the script | `x_(i + 1)` |
 | `dx` | "`dx` is not a symbol name, so it shows as single letters." | `d x` |
 | `Gen(x)` for an own name | "`Gen` is not a symbol name, so it shows as single letters." | `"Gen"(x)`, or `sym Gen = "Gen"` then `Gen(x)` |
@@ -32,7 +32,7 @@ Each problem has a line, a column, a message and a hint. Errors stop the output 
 | "`(v).vbar.x2` looks the same as `norm.(v)`..." (warning) | Write the meaning form. See [Notation check and trace](help/notation.html). |
 | "`v` is a vector, and the style rule draws it with `.arrow`..." (warning) | Remove the hand style, or change the `set vec` rule. |
 | "Unknown type `frame`." | Write `type frame` before the `object` line. |
-| "`vec.(...)` takes one name." | For a column of entries, write `cvec.(1, 2, 3)`. |
+| "`vec.(...)` takes one name." | For a column of entries, write `cv.(1, 2, 3)`. |
 | "This document uses your edited standard package..." (warning) | Your own copy of a standard file is in use. To share the file, use **Export with my standard package**. |
 | "Operation `deform` is not in Functor 1." (also `stretch`, `curve`, `italic`) | Write one of the five deform operations: `integral.tall`, `to.wide`, `to.bend`, `x.slant`, `to.taper`. |
 | "An arrow goes from a cell to a cell, or from an arrow to an arrow." | A 2-cell names two arrows: `alpha: f implies g`. |
@@ -47,7 +47,7 @@ Each problem has a line, a column, a message and a hint. Errors stop the output 
 | "This `(` is not closed." | Add the closing bracket. |
 | "A script needs something before it." | Write the base first: `x_1`. |
 | "This term has two `_` scripts." | Put both in one group: `x_(i j)`. |
-| "`frac` takes 2 arguments, but it has 1." | `frac.(top, bottom)`. |
+| "`fr` takes 2 arguments, but it has 1." | `fr.(top, bottom)`. |
 | "`join` takes two single symbols." | Build each side first: `join.(o.up, r.up)`. |
 | "`wrap` needs single symbols as its fences." | `wrap.(L.script, x + y)`. |
 | "The rows of this `mat` have different numbers of cells." (warning) | Give each row the same number of cells. A cell can be empty. |

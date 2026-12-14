@@ -91,10 +91,10 @@ export function serialize(b) {
     let s;
     let kind;
     if (it.t === 'frac') {
-      s = `frac.(${serialize(it.a)}, ${serialize(it.b)})`;
+      s = `fr.(${serialize(it.a)}, ${serialize(it.b)})`;
       kind = 'w';
     } else if (it.t === 'sqrt') {
-      s = `sqrt.(${serialize(it.a)})`;
+      s = `rt.(${serialize(it.a)})`;
       kind = 'w';
     } else if (it.t === 'sup' || it.t === 'sub') {
       const mark = it.t === 'sup' ? '^' : '_';

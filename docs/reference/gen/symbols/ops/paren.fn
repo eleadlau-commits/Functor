@@ -16,7 +16,7 @@ set heading(numbering: none)
 | Recipe | Result | Glyph |
 |:--|:-:|:--|
 | `(a + b).paren` | $(a + b).paren$ | fence around the group |
-| `(frac.(1, 2)).paren` | $(frac.(1, 2)).paren$ | fence around the group |
+| `(fr.(1, 2)).paren` | $(fr.(1, 2)).paren$ | fence around the group |
 
 # Four layers
 

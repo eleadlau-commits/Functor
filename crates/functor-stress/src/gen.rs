@@ -389,8 +389,8 @@ impl<'a> Gen<'a> {
                     _ => format!("{b}_{}^{}", self.arg(e), self.arg(e)),
                 }
             }
-            11 => format!("frac.({}, {})", self.expr(e), self.expr(e)),
-            12 => format!("sqrt.({})", self.expr(e)),
+            11 => format!("fr.({}, {})", self.expr(e), self.expr(e)),
+            12 => format!("rt.({})", self.expr(e)),
             13 => {
                 let (o, c) = *self.r.pick(&[("(", ")"), ("[", "]"), ("{", "}"), ("[", ")"), ("(", "]")]);
                 format!("{o}{}{c}", self.expr(e))
@@ -430,15 +430,15 @@ impl<'a> Gen<'a> {
                 format!("{f} {}", self.arg(e))
             }
             19 => {
-                let k = *self.r.pick(&["abs", "norm", "floor", "ceil"]);
+                let k = *self.r.pick(&["abs", "norm", "fl", "ce"]);
                 format!("{k}.({})", self.expr(e))
             }
-            20 => format!("inner.({}, {})", self.expr(e), self.expr(e)),
-            21 => format!("binom.({}, {})", self.expr(e), self.expr(e)),
+            20 => format!("ip.({}, {})", self.expr(e), self.expr(e)),
+            21 => format!("ch.({}, {})", self.expr(e), self.expr(e)),
             22 => {
                 let n = self.r.range(2, 4);
                 let cs: Vec<String> = (0..n).map(|_| self.expr(e.saturating_sub(1))).collect();
-                format!("cvec.({})", cs.join(", "))
+                format!("cv.({})", cs.join(", "))
             }
             23 => {
                 let (r, c) = (self.r.range(1, 4), self.r.range(1, 4));
@@ -456,7 +456,7 @@ impl<'a> Gen<'a> {
                         )
                     })
                     .collect();
-                format!("cases.({})", rs.join("; "))
+                format!("cs.({})", rs.join("; "))
             }
             25 => {
                 let (a, b) = (self.base_symbol(), self.base_symbol());
@@ -558,9 +558,9 @@ impl<'a> Gen<'a> {
         }
         let body: Vec<String> = cells.iter().map(|r| r.join(", ")).collect();
         if arrows.is_empty() {
-            format!("diagram.({})", body.join("; "))
+            format!("cd.({})", body.join("; "))
         } else {
-            format!("diagram.({} | {})", body.join("; "), arrows.join(", "))
+            format!("cd.({} | {})", body.join("; "), arrows.join(", "))
         }
     }
 
@@ -652,22 +652,22 @@ impl<'a> Gen<'a> {
             ),
             12 => format!("set limits(overhang: {})", self.r.pick(&["on", "off"])),
             9 => format!(
-                "set diagram(gap: {}, inline: {}, bend: {})",
+                "set cd(gap: {}, inline: {}, bend: {})",
                 self.r.pick(&["small", "normal", "large"]),
                 self.r.pick(&["small", "full"]),
                 self.r.pick(&["small", "normal", "large", "20", "60"])
             ),
             0 => format!(
-                "set vec(style: {})\nset cvec(fence: {fence}, inline: {})",
+                "set vec(style: {})\nset cv(fence: {fence}, inline: {})",
                 self.r.pick(&["arrow", "bold", "frak"]),
                 self.r.pick(&["small", "full"])
             ),
             1 => format!("set mat(fence: {fence}, grow: {grow})"),
-            2 => format!("set cases(word: \"{}\")", self.r.pick(&["if", "when"])),
+            2 => format!("set cs(word: \"{}\")", self.r.pick(&["if", "when"])),
             3 => format!(
                 "set {}(fence: {fence})",
                 self.r
-                    .pick(&["abs", "norm", "inner", "binom", "floor", "ceil"])
+                    .pick(&["abs", "norm", "ip", "ch", "fl", "ce"])
             ),
             4 => format!("set wrap(grow: {grow})"),
             5 => format!("set document(style: {})", self.r.pick(&self.t.doc_styles)),

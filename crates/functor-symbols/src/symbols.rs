@@ -278,7 +278,9 @@ pub fn space(name: &str) -> Option<f64> {
 
 pub const DIFFERENTIALS: &[&str] = &["dd"];
 
-pub const CALLS: &[&str] = &["frac", "sqrt", "cvec", "text", "join", "grid", "mat", "cases", "binom", "abs", "norm", "inner", "floor", "ceil", "wrap", "stack", "diagram"];
+pub const LONG_CALLS: &[(&str, &str)] = &[("frac", "fr"), ("sqrt", "rt"), ("cvec", "cv"), ("cases", "cs"), ("binom", "ch"), ("inner", "ip"), ("floor", "fl"), ("ceil", "ce"), ("diagram", "cd")];
+
+pub const CALLS: &[&str] = &["fr", "rt", "cv", "text", "join", "grid", "mat", "cs", "ch", "abs", "norm", "ip", "fl", "ce", "wrap", "stack", "cd"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OpKind {
@@ -465,17 +467,17 @@ pub fn symbol_style_error(name: &str, value: &str) -> Option<(String, String)> {
 pub const TYPE_OPTIONS: &[&str] = &["style"];
 
 pub const SET_OPTIONS: &[(&str, &[&str])] = &[
-    ("cvec", &["fence", "grow", "inline"]),
+    ("cv", &["fence", "grow", "inline"]),
     ("mat", &["fence", "grow", "inline"]),
-    ("cases", &["fence", "word", "grow"]),
-    ("binom", &["fence", "grow"]),
+    ("cs", &["fence", "word", "grow"]),
+    ("ch", &["fence", "grow"]),
     ("abs", &["fence", "grow"]),
     ("norm", &["fence", "grow"]),
-    ("inner", &["fence", "grow"]),
-    ("floor", &["fence", "grow"]),
-    ("ceil", &["fence", "grow"]),
+    ("ip", &["fence", "grow"]),
+    ("fl", &["fence", "grow"]),
+    ("ce", &["fence", "grow"]),
     ("wrap", &["grow"]),
-    ("diagram", &["gap", "inline", "cross", "bend"]),
+    ("cd", &["gap", "inline", "cross", "bend"]),
     ("mono", &["style"]),
     ("epi", &["style"]),
     ("incl", &["style"]),

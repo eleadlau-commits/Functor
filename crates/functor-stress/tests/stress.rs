@@ -122,11 +122,11 @@ fn collision_check_sees_touching_parts() {
 #[test]
 fn italic_letters_and_roots_do_not_touch() {
     for m in [
-        "frac.(a + b, c) = sum_(i = 1)^n x_i",
+        "fr.(a + b, c) = sum_(i = 1)^n x_i",
         "(V) (Y) (f) (N aleph) V 3",
         "T^d Y^e f(x) P_n^2 integral^d f",
         "W'_(x.tall) f'^2",
-        "sqrt.(w.circle.cross) sqrt.(x)",
+        "rt.(w.circle.cross) rt.(x)",
         "(p) wrap.(P, t)",
     ] {
         for (open, close) in [("$$\n", "\n$$"), ("$", "$")] {

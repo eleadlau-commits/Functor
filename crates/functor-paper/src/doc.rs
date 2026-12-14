@@ -231,9 +231,8 @@ impl DocParser<'_> {
                 self.diags.error(n, at, format!("`{name}` is {why}, so it cannot be a type."), Some("Select another name.".into()));
                 continue;
             }
-            if self.env.syms.contains_key(name) {
-                self.diags.warning(n, at, format!("`{name}` is also a `sym` name. From here, `{name}(x)` is the type, not the name."), Some("Select another name if you want both.".into()));
-                self.env.syms.remove(name);
+            if self.env.has_sym(name) {
+                self.diags.warning(n, at, format!("`{name}` is also a `sym` name. From here, `{name}.(x)` gives the type, and `{name}` alone is still the name."), Some("Select another name if this is not what you want.".into()));
             }
             self.env.types.push(name.to_string());
             if let Some(m) = meaning {
@@ -267,7 +266,7 @@ impl DocParser<'_> {
         };
         let kind = kind.trim();
         if !self.env.is_type(kind) {
-            let hint = did_you_mean(kind, self.env.types.iter().map(String::as_str)).map(|s| format!("Did you mean `{s}`?")).unwrap_or_else(|| format!("Make the type first: `type {kind}`."));
+            let hint = did_you_mean(kind, self.env.all_types()).map(|s| format!("Did you mean `{s}`?")).unwrap_or_else(|| format!("Make the type first: `type {kind}`."));
             self.diags.error(n, col, format!("Unknown type `{kind}`."), Some(hint));
             return;
         }
@@ -358,7 +357,7 @@ impl DocParser<'_> {
                 self.diags.error(n, col, format!("`set {target}` is not known."), Some(hint));
                 return;
             }
-            let names = allowed.iter().map(|(t, _)| *t).chain(crate::symbols::NAMES.iter().map(|x| x.name)).chain(self.env.types.iter().map(String::as_str));
+            let names = allowed.iter().map(|(t, _)| *t).chain(crate::symbols::NAMES.iter().map(|x| x.name)).chain(self.env.all_types());
             let hint = did_you_mean(target, names).map(|s| format!("Did you mean `{s}`?")).or_else(|| builtin_name(target).is_none().then(|| format!("To make a new type, write `type {target}` before this line.")));
             self.diags.error(n, col, format!("`set {target}` is not known."), hint.or(Some(format!("Targets: {}, or a symbol name such as `le` or `sum`.", allowed.iter().map(|(t, _)| *t).collect::<Vec<_>>().join(", ")))));
             return;
@@ -372,7 +371,7 @@ impl DocParser<'_> {
             let (k, v) = (k.trim(), unquote(v.trim()));
             if !keys.contains(&k) {
                 let moved = self.env.is_type(target) && ["fence", "body", "grow", "inline"].contains(&k);
-                let hint = if moved { Some(format!("A type has only `style`. For a column of entries, write `set cvec({k}: ...)`.")) } else { None };
+                let hint = if moved { Some(format!("A type has only `style`. For a column of entries, write `set cv({k}: ...)`.")) } else { None };
                 let hint = hint.or_else(|| did_you_mean(k, keys.iter().copied()).map(|s| format!("Did you mean `{s}`?")));
                 self.diags.error(n, arg_col, format!("`{target}` has no option `{k}`."), hint.or(Some(format!("Options: {}.", keys.join(", ")))));
                 continue;
@@ -407,24 +406,24 @@ impl DocParser<'_> {
                         self.diags.error(n, arg_col, format!("`{v}` is not an inline size."), Some("Use `small` or `full`.".into()));
                     }
                 }
-                ("diagram", "gap") => {
+                ("cd", "gap") => {
                     if ["small", "normal", "large"].contains(&v.as_str()) {
-                        self.env.kinds.insert("diagram.gap".into(), v);
+                        self.env.kinds.insert("cd.gap".into(), v);
                     } else {
                         self.diags.error(n, arg_col, format!("`{v}` is not a diagram gap."), Some("Use `small`, `normal` or `large`.".into()));
                     }
                 }
-                ("diagram", "cross") => {
+                ("cd", "cross") => {
                     if v == "gap" || v == "plain" {
-                        self.env.kinds.insert("diagram.cross".into(), v);
+                        self.env.kinds.insert("cd.cross".into(), v);
                     } else {
                         self.diags.error(n, arg_col, format!("`{v}` is not a diagram crossing."), Some("Use `gap` or `plain`.".into()));
                     }
                 }
-                ("diagram", "bend") => {
+                ("cd", "bend") => {
                     let deg = v.parse::<f64>().ok();
                     if ["small", "normal", "large"].contains(&v.as_str()) || deg.is_some_and(|d| d > 0.0 && d <= crate::math::MAX_BEND) {
-                        self.env.kinds.insert("diagram.bend".into(), v);
+                        self.env.kinds.insert("cd.bend".into(), v);
                     } else {
                         self.diags.error(n, arg_col, format!("`{v}` is not a diagram bend."), Some("Use `small` (15°), `normal` (30°), `large` (45°), or an angle in degrees from 1 to 80, such as `20`.".into()));
                     }
@@ -482,8 +481,8 @@ impl DocParser<'_> {
                         self.diags.error(n, arg_col, format!("`{v}` is not a style of `dd`."), Some("Use `italic` or `up`.".into()));
                     }
                 }
-                ("cases", "word") => {
-                    self.env.kinds.insert("cases.word".into(), v);
+                ("cs", "word") => {
+                    self.env.kinds.insert("cs.word".into(), v);
                 }
                 ("lint", "notation") => {
                     if v == "on" || v == "off" {

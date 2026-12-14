@@ -49,6 +49,10 @@ pub fn set_override(name: &str, source: Option<String>) -> bool {
     true
 }
 
+pub fn version() -> u64 {
+    VERSION.load(Ordering::SeqCst)
+}
+
 pub fn clear_overrides() {
     store().write().unwrap_or_else(|e| e.into_inner()).clear();
     VERSION.fetch_add(1, Ordering::SeqCst);

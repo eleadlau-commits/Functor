@@ -61,7 +61,7 @@ Matrices, vectors, cases and aligned equations use the same four layers as symbo
 
 | Layer | Before | Now | What it does now | Gap |
 |:--|:-:|:-:|:--|:--|
-| Meaning | 1 | 4 | Kinds: `mat`, `vec`, `cases`, `binom`, `abs`, `norm`, `inner`, `floor`, `ceil`. | Own kinds wait for `kind` in phase 1. |
+| Meaning | 1 | 4 | Kinds: `mat`, `vec`, `cs`, `ch`, `abs`, `norm`, `ip`, `fl`, `ce`. | Own kinds wait for `kind` in phase 1. |
 | Style | 1 | 4 | One rule for each kind: `fence`, `grow`, `body`, `word`. A fence can be any symbol. | Named matrices (`object mat: A`) have no style yet. |
 | Construction | 0 | 4 | One `grid`. Fences are an operation family on any group, and `x2` doubles them. `wrap` takes any glyph. | The align point of a chain is always the first relation. |
 | Layout | 1 | 4 | Columns, rows and fences that grow. Since phase 1, `stretch` uses `deform`, so thin strokes stay thin. | The align point of a chain is always the first relation. |
@@ -209,16 +209,16 @@ flowchart LR
   G --> E["+ arrows<br/>diagram"]
 ```
 
-- `diagram.(A, B; C, D | f: A to B, g: A to C)`: the cells, a bar, then each arrow as a map. An arrow names its cells by content, or by position (`2.1`) when two cells have the same content.
+- `cd.(A, B; C, D | f: A to B, g: A to C)`: the cells, a bar, then each arrow as a map. An arrow names its cells by content, or by position (`2.1`) when two cells have the same content.
 - The arrow is any relation glyph. It grows with `wide` (deform) when it has a long straight part (`to`, `=`, `implies`, `mapsto`), and it turns to the angle of the edge. A glyph with no straight part (`sim`) keeps its size, with a line on each side.
 - A script on a relation is a label: `A to^f B`. The arrow grows to fit the label. This also covers `=^"def"`.
-- Inline is a style rule, not syntax: `set mat(inline: small|full)`, the same for `vec` and `diagram`. Default `small`.
+- Inline is a style rule, not syntax: `set mat(inline: small|full)`, the same for `vec` and `cd`. Default `small`.
 - `plain_share` in `deform.rs` decides if a glyph can grow. It counts the bands that have only straight lines along the axis.
 
 | Layer | Score | What it does now | Gap |
 |:--|:-:|:--|:--|
 | Meaning | 4 | An arrow is a map `f: A to B`. Cells are named by content, not by direction letters. Arrow kinds come from the symbol names (`epi`, `cong`, ...). | No own arrow kinds with `kind` yet. |
-| Style | 3 | `set diagram(gap:, inline:)`, `set mat(inline:)`, `set vec(inline:)`. Labels go to the outer side by default. | No rule for the arrow head or the label side for all arrows. |
+| Style | 3 | `set cd(gap:, inline:)`, `set mat(inline:)`, `set vec(inline:)`. Labels go to the outer side by default. | No rule for the arrow head or the label side for all arrows. |
 | Construction | 4 | No new drawing code: a font arrow, `wide` deform, and a turn. | No curved arrows (needs a bend deform), no 2-cells. |
 | Layout | 3 | Gaps grow to fit labels. Edges stop at the cell box. | Crossing arrows and parallel arrows are not handled. |
 
@@ -227,7 +227,7 @@ Total for diagrams: 14 of 20 (0 before). Matrices stay at 16 of 20.
 ### Key hiccups
 
 - The first test for "can this glyph grow" also needed the fewest crossings, so `implies` (two bars) failed. The test now looks only at straight bands.
-- A bar `|` inside a table cell ends the cell, so the reference tables do not show `diagram` code. The examples are in code blocks.
+- A bar `|` inside a table cell ends the cell, so the reference tables do not show `cd` code. The examples are in code blocks.
 
 ## Arrow kinds, Greek rule, Yoneda glyph
 
@@ -287,7 +287,7 @@ Diagrams v2 uses the same tools. Each arrow is one glyph: the arrow is grown wit
 
 - Curved arrow: `f: A to.bend B`. `to.bend.flipv` curves to the right. The same `bend` as on one symbol, so there is no new syntax.
 - 2-cell: `alpha: f implies g`. An arrow between two arrow names is a 2-cell. It goes from the middle of one arc to the middle of the other.
-- Crossing: automatic. The arrow written first gets a gap. `set diagram(cross: plain)` turns it off.
+- Crossing: automatic. The arrow written first gets a gap. `set cd(cross: plain)` turns it off.
 
 | Principle | Score | What it does now | Gap |
 |:--|:-:|:--|:--|
@@ -298,7 +298,7 @@ Diagrams v2 uses the same tools. Each arrow is one glyph: the arrow is grown wit
 | Diagram layer | Score | What it does now | Gap |
 |:--|:-:|:--|:--|
 | Meaning | 5 (was 4) | A 2-cell is a map between maps: `alpha: f implies g`. | None. |
-| Style | 4 | `set diagram(cross: gap or plain)`, and the arrow kind rules from the change above. | The bend angle is fixed at 30 degrees at each end. |
+| Style | 4 | `set cd(cross: gap or plain)`, and the arrow kind rules from the change above. | The bend angle is fixed at 30 degrees at each end. |
 | Construction | 5 (was 4) | Curved arrows and 2-cells use `bend` and font glyphs, no own drawing code. | None. |
 | Layout | 4 (was 3) | Crossings get a gap. Gaps grow for curved arrows. | Loops, and a curved arrow can touch an arrow next to it. |
 
@@ -323,13 +323,13 @@ flowchart LR
 
 - `e: A to A` is a loop. It uses the same arrow glyph as other arrows. The glyph is grown with `wide` and bent with the same arc as `bend`, but to 150° at each end. There is no own drawing code for a loop.
 - The loop goes to a free side. `rot` and `turn` move it. They keep their symbol meaning: a quarter turn to the left, and a half turn.
-- `set diagram(bend: small | normal | large | degrees)` sets one bend step for the file. Each `bend` on an arrow adds one step, up to 80°. The meaning (this arrow curves) stays in the source, and the angle is one rule.
+- `set cd(bend: small | normal | large | degrees)` sets one bend step for the file. Each `bend` on an arrow adds one step, up to 80°. The meaning (this arrow curves) stays in the source, and the angle is one rule.
 - The gap between two cells grows with the bend angle, and with a loop that faces the next cell.
 
 | Diagram layer | Score | What it does now | Gap |
 |:--|:-:|:--|:--|
 | Meaning | 5 | A loop is a map from an object to itself: `A to A`. No new word. | None. |
-| Style | 5 (was 4) | `set diagram(bend:)` sets the angle for the file. | None for the file. One arrow with its own angle needs `bend.bend` or a rule. |
+| Style | 5 (was 4) | `set cd(bend:)` sets the angle for the file. | None for the file. One arrow with its own angle needs `bend.bend` or a rule. |
 | Construction | 5 | Loops use `wide` and the `bend` arc. `rot` and `turn` keep their meaning. | None. |
 | Layout | 4 | Loops go to a free side, and gaps grow for loops and steep bends. | A loop that you move onto an arrow (with `rot` or `turn`) crosses it. A curved arrow can still touch an arrow next to it. |
 
@@ -472,7 +472,7 @@ Total: 19 of 20.
 ### Key hiccups
 
 - The arc bounds in `path_points` added the radius to the end point, not the center. The ink box of each circle was too wide by one radius.
-- A fraction had only 0.04 em of space at each side, so `frac.(y z, L^2) 2 Omega` put the 2 against the superscript. Each side now has 0.1 em more, near the space TeX uses.
+- A fraction had only 0.04 em of space at each side, so `fr.(y z, L^2) 2 Omega` put the 2 against the superscript. Each side now has 0.1 em more, near the space TeX uses.
 
 ## Context rules and the standard package, step 0
 

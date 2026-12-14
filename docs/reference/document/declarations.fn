@@ -33,10 +33,10 @@ A type name can be any name that is not a built-in call, function, symbol or Gre
 object vec: F, v
 set vec(style: bold)
 
-$F = m a$ and $v = frac.(dd x, dd t)$ and $vec.(u)$.
+$F = m a$ and $v = fr.(dd x, dd t)$ and $vec.(u)$.
 ```
 
-`vec.(1, 2, 3)` is an error, because a type call takes one name. For a column of entries, write `cvec.(1, 2, 3)`.
+`vec.(1, 2, 3)` is an error, because a type call takes one name. For a column of entries, write `cv.(1, 2, 3)`.
 
 # sym
 

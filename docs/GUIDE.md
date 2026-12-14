@@ -192,7 +192,7 @@ Functor sets each paragraph itself, as TeX does. It shapes words with the font (
 
 `functor pdf` and the PDF button set whole pages, as TeX does. A page builder puts lines, headings, display math, tables and lists on pages. It avoids a single line of a paragraph at the top or bottom of a page, and it never leaves a heading at the bottom of a page. The PDF embeds the Latin Modern fonts, so text can be selected and searched. Math is drawn with the same glyph recipes as the preview.
 
-Math uses names, not backslashes: `alpha`, `sum`, `integral`, `in`, `to`, `infty`. Groups use round brackets: `x_(i + 1)`, `frac.(a, b)`, `sqrt.(x)`. Spaces separate symbols: `d x` is two symbols. `thin`, `med`, `thick` and `quad` add space, and `neg` takes back one twelfth of an em. `join.(a, b)` sets two symbols so that they touch and become one glyph, for example `join.(o.up, r.up)`.
+Math uses names, not backslashes: `alpha`, `sum`, `integral`, `in`, `to`, `infty`. Groups use round brackets: `x_(i + 1)`, `fr.(a, b)`, `rt.(x)`. Spaces separate symbols: `d x` is two symbols. `thin`, `med`, `thick` and `quad` add space, and `neg` takes back one twelfth of an em. `join.(a, b)` sets two symbols so that they touch and become one glyph, for example `join.(o.up, r.up)`.
 
 ## Structures
 
@@ -200,9 +200,9 @@ A matrix, a vector and cases are grids in a fence. In a grid, a comma ends a cel
 
 ```text
 mat.(1, 0; 0, 1)            matrix
-cvec.(1, 2, 3)              column vector (vec.(x) is a named vector)
-cases.(x, x ge 0; -x, x lt 0)
-binom.(n, k)   abs.(x)   norm.(v)   inner.(u, v)   floor.(x)   ceil.(x)
+cv.(1, 2, 3)              column vector (vec.(x) is a named vector)
+cs.(x, x ge 0; -x, x lt 0)
+ch.(n, k)   abs.(x)   norm.(v)   ip.(u, v)   fl.(x)   ce.(x)
 grid.(a, b; c, d)           a grid with no fence
 ```
 
@@ -217,10 +217,10 @@ The look comes from one rule for each structure or type, not from the source:
 
 | Rule | Options |
 |:--|:--|
-| `set mat(...)`, `set binom(...)`, `set abs(...)`, `set norm(...)`, `set inner(...)`, `set floor(...)`, `set ceil(...)` | `fence`, `grow` |
+| `set mat(...)`, `set ch(...)`, `set abs(...)`, `set norm(...)`, `set ip(...)`, `set fl(...)`, `set ce(...)` | `fence`, `grow` |
 | `set vec(...)`, `set TYPE(...)` | `style` (one to three style operations, such as `arrow`, `bold` or `frak`) |
-| `set cvec(...)` | `fence`, `grow`, `inline` |
-| `set cases(...)` | `fence`, `word` (for example `"if"`), `grow` |
+| `set cv(...)` | `fence`, `grow`, `inline` |
+| `set cs(...)` | `fence`, `word` (for example `"if"`), `grow` |
 | `set wrap(...)` | `grow` (`stretch` or `magnify`) |
 
 A `fence` value is a fence operation (`brack`, `vbar.x2`, `brace.left`), `none`, or any one symbol, for example a `sym`.

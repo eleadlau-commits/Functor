@@ -310,7 +310,8 @@ fn context(doc: &Doc, size: f64, measure: f64, look: Look) -> u64 {
     (look as u8).hash(&mut h);
     let e = &doc.env;
     e.types.hash(&mut h);
-    for m in [&e.syms, &e.objects, &e.kinds, &e.defaults] {
+    e.std.version.hash(&mut h);
+    for m in [&e.syms, &e.objects, &e.kinds] {
         let mut v: Vec<_> = m.iter().collect();
         v.sort();
         v.hash(&mut h);

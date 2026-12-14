@@ -16,7 +16,7 @@ set heading(numbering: none)
 | Recipe | Result | Glyph |
 |:--|:-:|:--|
 | `(x).floor` | $(x).floor$ | fence around the group |
-| `(frac.(n, 2)).floor` | $(frac.(n, 2)).floor$ | fence around the group |
+| `(fr.(n, 2)).floor` | $(fr.(n, 2)).floor$ | fence around the group |
 
 # Four layers
 
@@ -33,7 +33,7 @@ set heading(numbering: none)
 
 # From LaTeX
 
-`\lfloor x \rfloor` becomes `(x).floor` or `floor.(x)`.
+`\lfloor x \rfloor` becomes `(x).floor` or `fl.(x)`.
 
 # See also
 

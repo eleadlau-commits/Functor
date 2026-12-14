@@ -22,7 +22,7 @@ Put meaning in the source and style in one rule. This is the most important guid
 object vec: F, v
 set vec(style: arrow)
 
-$F = m frac.(dd v, dd t)$
+$F = m fr.(dd v, dd t)$
 ```
 
 Change `arrow` to `bold`, and every vector in the document changes. You do not edit each formula. `vec.(x)` marks one symbol as a vector without a declaration.
@@ -58,7 +58,7 @@ $f: A mono B$, $p: B epi C$, $i: U incl X$
 | `hook` | $incl$ |
 | `plain` | $to$ |
 
-The defaults are `tail` for `mono`, `twohead` for `epi` and `hook` for `incl`. The rules also work in a diagram: `diagram.(A, B | f: A mono B)`.
+The defaults are `tail` for `mono`, `twohead` for `epi` and `hook` for `incl`. The rules also work in a diagram: `cd.(A, B | f: A mono B)`.
 
 # Greek letters in the whole file
 

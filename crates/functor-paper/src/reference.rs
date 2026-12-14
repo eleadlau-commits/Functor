@@ -84,12 +84,12 @@ const OP_EXAMPLES: &[(&str, &[&str])] = &[
     ("bend", &["to.wide.bend", "to.wide.bend.flipv"]),
     ("slant", &["A.slant", "x.slant"]),
     ("taper", &["to.wide.taper", "mid.taper"]),
-    ("paren", &["(a + b).paren", "(frac.(1, 2)).paren"]),
+    ("paren", &["(a + b).paren", "(fr.(1, 2)).paren"]),
     ("brack", &["(a, b).brack", "(M).brack.x2"]),
     ("brace", &["(x).brace", "(x).brace.left"]),
     ("angle", &["(a + b).angle", "(u, v).angle"]),
     ("vbar", &["(x).vbar", "(v).vbar.x2"]),
-    ("floor", &["(x).floor", "(frac.(n, 2)).floor"]),
+    ("floor", &["(x).floor", "(fr.(n, 2)).floor"]),
     ("ceil", &["(x).ceil"]),
 ];
 
@@ -122,15 +122,15 @@ const OP_LATEX: &[(&str, &str)] = &[
     ("small", "no direct LaTeX command"),
     ("tall", "`\\bigl(` and the like, for a bigger glyph"),
     ("wide", "`\\longrightarrow`, `\\xrightarrow{}` without the label"),
-    ("bend", "tikz-cd `bend left` and `bend right` in a `diagram`"),
+    ("bend", "tikz-cd `bend left` and `bend right` in a `cd`"),
     ("slant", "`\\textsl` and slanted fonts, for one symbol"),
     ("paren", "`\\left( x \\right)` becomes `(x).paren`, or just `(x)`"),
     ("brack", "`\\left[ x \\right]` becomes `(x).brack`, `\\llbracket x \\rrbracket` becomes `(x).brack.x2`"),
     ("brace", "`\\left\\{ x \\right\\}` becomes `(x).brace`, `\\left\\{ x \\right.` becomes `(x).brace.left`"),
-    ("angle", "`\\langle u, v \\rangle` becomes `(u, v).angle` or `inner.(u, v)`"),
+    ("angle", "`\\langle u, v \\rangle` becomes `(u, v).angle` or `ip.(u, v)`"),
     ("vbar", "`\\lvert x \\rvert` becomes `(x).vbar` or `abs.(x)`, `\\lVert v \\rVert` becomes `(v).vbar.x2` or `norm.(v)`"),
-    ("floor", "`\\lfloor x \\rfloor` becomes `(x).floor` or `floor.(x)`"),
-    ("ceil", "`\\lceil x \\rceil` becomes `(x).ceil` or `ceil.(x)`"),
+    ("floor", "`\\lfloor x \\rfloor` becomes `(x).floor` or `fl.(x)`"),
+    ("ceil", "`\\lceil x \\rceil` becomes `(x).ceil` or `ce.(x)`"),
 ];
 
 const OP_RULES: &[(&str, &str)] = &[
@@ -144,7 +144,7 @@ const OP_RULES: &[(&str, &str)] = &[
     ("small", "Scales the base to four fifths of its size."),
     ("tall", "Makes the base half again as tall. Stems and straight parts grow, the ends keep their shape."),
     ("wide", "Makes the base wider. The shaft of an arrow grows, the head keeps its shape."),
-    ("bend", "Bends the long axis into an arc of 60 degrees, with the middle up. Add `flipv` after it to bend down. In a `diagram`, it makes a curved arrow."),
+    ("bend", "Bends the long axis into an arc of 60 degrees, with the middle up. Add `flipv` after it to bend down. In a `cd`, it makes a curved arrow."),
     ("slant", "Leans the base 12 degrees to the right. The width stays the same."),
     ("taper", "The start of the long axis goes to about one third of its size. On an arrow, the tail is thin and the head keeps its shape."),
     ("x2", "Uses the font glyph when the font has one, for example the double integral."),
@@ -300,7 +300,7 @@ fn functions_page() -> String {
     for d in symbols::DIFFERENTIALS {
         s.push_str(&format!("| `{d}` | `f(x) {d} x` | $f(x) {d} x$ |\n"));
     }
-    s.push_str("\n`dd` is the letter d with a thin space before it. There is no space at the start of a group, so `frac.(dd y, dd x)` is correct. `set dd(style: up)` makes it upright.\n");
+    s.push_str("\n`dd` is the letter d with a thin space before it. There is no space at the start of a group, so `fr.(dd y, dd x)` is correct. `set dd(style: up)` makes it upright.\n");
     s
 }
 

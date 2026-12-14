@@ -30,11 +30,11 @@ set heading(numbering: none)
 # Rules
 
 - More than three operations on one base gives a warning.
-- Bends the long axis into an arc of 60 degrees, with the middle up. Add `flipv` after it to bend down. In a `diagram`, it makes a curved arrow.
+- Bends the long axis into an arc of 60 degrees, with the middle up. Add `flipv` after it to bend down. In a `cd`, it makes a curved arrow.
 
 # From LaTeX
 
-tikz-cd `bend left` and `bend right` in a `diagram`.
+tikz-cd `bend left` and `bend right` in a `cd`.
 
 # See also
 

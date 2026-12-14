@@ -17,7 +17,7 @@ $$
 A = mat.(2, 1, 0; 1, 2, 0; 0, 0, 3).
 $$
 
-**2.** Let $u = vec.(1, 0, 1)$ and $v = vec.(0, 1, 1)$. Find a vector $w eq.not 0$ with $inner.(u, w) = inner.(v, w) = 0$, and show that $(u, v, w)$ is a basis of $R.bb^3$.
+**2.** Let $u = cv.(1, 0, 1)$ and $v = cv.(0, 1, 1)$. Find a vector $w eq.not 0$ with $ip.(u, w) = ip.(v, w) = 0$, and show that $(u, v, w)$ is a basis of $R.bb^3$.
 
 **3.** Show that for each $n times n$ matrix $A$,
 $$
@@ -26,7 +26,7 @@ $$
 
 **4.** Let $T : R.bb^2 to R.bb^2$ be the rotation by $theta$. Write its matrix, and show that $T$ has no real eigenvalue when $theta in.not pi Z.bb$.
 
-**5.** Prove the Cauchy--Schwarz inequality: $abs.(inner.(u, v)) le norm.(u) norm.(v)$. When is it an equality?
+**5.** Prove the Cauchy--Schwarz inequality: $abs.(ip.(u, v)) le norm.(u) norm.(v)$. When is it an equality?
 
 **6.** Solve the system, or show that it has no solution:
 $$

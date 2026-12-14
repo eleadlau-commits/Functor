@@ -45,7 +45,7 @@ Round brackets group and show. `x_(i + 1)` uses the brackets as a group only. `(
 | `(a + b)^2` | $(a + b)^2$ |
 | `[0, 1]` | $[0, 1]$ |
 | `{x}` | ${x}$ |
-| `(frac.(a, b))` | $(frac.(a, b))$ |
+| `(fr.(a, b))` | $(fr.(a, b))$ |
 
 Brackets grow with the content. A square bracket can close with a round one, and a round one with a square one, for half-open intervals: `[0, 1)`, `(a, b]`. Groups can go 48 levels deep in one formula. A group can take operations: `(a + b).bar`, `(F_T).box`. See [Recipes](symbols/recipes.html).
 
@@ -65,7 +65,7 @@ $f(x) = 0 quad "for all" quad x in R.bb$
 
 ```fn
 $$
-sum_(k = 1)^n k = frac.(n (n + 1), 2),   lim_(n to infty) (1 + frac.(1, n))^n = e,   integral_0^1 x^2 dd x = frac.(1, 3)
+sum_(k = 1)^n k = fr.(n (n + 1), 2),   lim_(n to infty) (1 + fr.(1, n))^n = e,   integral_0^1 x^2 dd x = fr.(1, 3)
 $$
 ```
 
@@ -98,13 +98,13 @@ In text: $sum_(p "prime"; p le n) 1/p$.
 
 ## Wide limits
 
-A wide limit can go under the symbols next to the operator when they do not go down into the space of the limit. Then the gap stays small. A deep neighbour, such as a `frac` or a second `sum`, keeps the full gap, so the two never touch.
+A wide limit can go under the symbols next to the operator when they do not go down into the space of the limit. Then the gap stays small. A deep neighbour, such as a `fr` or a second `sum`, keeps the full gap, so the two never touch.
 
 `set limits(overhang: off)` keeps each limit inside the width of its operator, for all operators in the document.
 
 ```fn
 $$
-x = sum_(1 le i lt j le n) a_i b_j,   y = sum_(1 le i lt j le n) frac.(a_i, b_j)
+x = sum_(1 le i lt j le n) a_i b_j,   y = sum_(1 le i lt j le n) fr.(a_i, b_j)
 $$
 ```
 
@@ -114,7 +114,7 @@ $$
 
 ```fn
 $$
-integral_0^1 f(x) dd x,   frac.(dd y, dd x),   integral.x2_D g dd x dd y
+integral_0^1 f(x) dd x,   fr.(dd y, dd x),   integral.x2_D g dd x dd y
 $$
 ```
 
