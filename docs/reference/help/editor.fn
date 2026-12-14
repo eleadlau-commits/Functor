@@ -40,9 +40,26 @@ The editor uses the usual shortcuts of a text editor. On a Mac, use `Cmd` for `C
 | `Ctrl+W`, `Ctrl+Tab`, `Ctrl+1` to `Ctrl+9` | Close the tab, go to the next tab, go to a tab. The desktop app only. |
 | `Ctrl+P` | Print the pages. |
 | `F5` | Put the time and the date at the cursor. |
+| `Ctrl+E` | Turn Notepad mode on or off. |
 | `Ctrl+K` | Search or run a command. |
 
 There is no `Ctrl+U`, because Functor has no underline for text. In math, use the operation `.under`: `x.under`.
+
+# Notepad mode
+
+Click **Notepad** above the source, or press `Ctrl+E`. The source stays plain text, but the marks go away:
+
+- `**bold**` shows as **bold**, and `*italic*` shows as *italic*. The marks are hidden.
+- `# Heading` shows as a large heading, without `#`. A label such as `{#sec:intro}` is hidden.
+- `` `code` `` shows without the backticks.
+- A list item `- item` shows a bullet.
+- Math shows as the rendered formula. A `$$` block takes its own full line.
+
+Put the cursor on a line to see its marks. Put the cursor in math to see its source. Under the source, a card shows the formula, and it changes when you type. An empty part, such as `frac(a, )`, shows as a box. When you type `$`, the closing `$` comes too.
+
+Move the pointer onto a formula to see its source. Select some text and move the pointer onto the selection to see the source of the selection only.
+
+The file does not change. Notepad mode changes only how the editor shows it.
 
 # Go between the source and the preview
 

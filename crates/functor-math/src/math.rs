@@ -75,6 +75,7 @@ pub enum Node {
     Over { g: Rc<Glyph>, class: Class, above: Option<Box<Node>>, below: Option<Box<Node>> },
     Small(Box<Node>),
     Diagram { rows: Vec<Vec<Node>>, edges: Vec<Edge>, gap: f64, cross: bool },
+    Hole,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -321,13 +322,17 @@ impl Parser<'_, '_, '_> {
                             } else {
                                 self.err(at, "This script group has no closing `)`.", Some("Add `)` where the script ends.".into()));
                             }
-                            Some(if rows.len() == 1 { rows.pop().unwrap() } else { Node::Conds(rows) })
+                            Some(if rows.len() == 1 { hole(rows.pop().unwrap()) } else { Node::Conds(rows) })
                         }
                         Some(_) => self.atom(),
                         None => None,
                     };
                     let Some(arg) = arg else {
                         self.err(at, format!("`{c}` needs a script after it."), Some(format!("For example `x{c}2` or `x{c}(n + 1)`.")));
+                        let slot = if c == '_' { &mut sub } else { &mut sup };
+                        if slot.is_none() {
+                            *slot = Some(Node::Hole);
+                        }
                         break;
                     };
                     if c == '^' && matches!(sup, Some(Node::Prime(_))) {
@@ -572,9 +577,9 @@ impl Parser<'_, '_, '_> {
         if name == "wrap" {
             return Some(self.wrap(args, start));
         }
-        let mut it = args.into_iter();
-        let a = it.next().unwrap_or(Node::Row(vec![]));
-        let mut b = || it.next().unwrap_or(Node::Row(vec![]));
+        let mut it = args.into_iter().map(hole);
+        let a = it.next().unwrap_or(Node::Hole);
+        let mut b = || it.next().unwrap_or(Node::Hole);
         Some(match name {
             "frac" => Node::Frac(Box::new(a), Box::new(b())),
             "sqrt" => Node::Sqrt(Box::new(a)),
@@ -1630,6 +1635,13 @@ fn word_glyph(cps: &[u32], kind: &str) -> Rc<Glyph> {
     .unwrap_or_else(|| Rc::new(Glyph::empty(0.0)))
 }
 
+fn hole(n: Node) -> Node {
+    match n {
+        Node::Row(v) if v.is_empty() => Node::Hole,
+        n => n,
+    }
+}
+
 #[derive(Clone, PartialEq)]
 enum Draw {
     G(Rc<Glyph>),
@@ -1815,6 +1827,14 @@ fn layout_row(nodes: &[Node], st: St) -> LBox {
 fn layout(node: &Node, st: St) -> LBox {
     let s = st.scale;
     match node {
+        Node::Hole => {
+            let (w, h, t, m) = (480.0 * s, 620.0 * s, 28.0 * s, 50.0 * s);
+            let mut out = LBox { w: w + 2.0 * m, h, d: 0.0, items: Vec::new() };
+            for (x, y, rw, rh) in [(m, 0.0, w, t), (m, h - t, w, t), (m, 0.0, t, h), (m + w - t, 0.0, t, h)] {
+                out.items.push((Affine::translate(x, y), Draw::Rule(rw, rh)));
+            }
+            out
+        }
         Node::Glyph { g, .. } => LBox {
             w: (g.w + italic_correction(g)) * s,
             h: g.h * s,
@@ -2617,6 +2637,21 @@ mod tests {
             parse(src, &mut ctx)
         };
         (n, diags.finish())
+    }
+
+    #[test]
+    fn empty_parts_show_a_box() {
+        for src in ["frac(a, )", "sqrt()", "x^()", "frac(, )"] {
+            let (n, d) = run(src, false);
+            assert!(d.is_empty(), "{src}: {d:?}");
+            assert!(format!("{n:?}").contains("Hole"), "{src}");
+            assert!(render(&n, false, src).contains("<rect"), "{src}");
+        }
+        let (n, d) = run("x^", false);
+        assert_eq!(d.len(), 1);
+        assert!(format!("{n:?}").contains("Hole"));
+        let (n, _) = run("f()", false);
+        assert!(!format!("{n:?}").contains("Hole"));
     }
 
     #[test]

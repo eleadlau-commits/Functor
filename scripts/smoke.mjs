@@ -210,6 +210,23 @@ try {
   if (!/\d/.test(keys.stamp.slice('*word*'.length))) fail('F5 does not put the time and date');
 
   await page.keyboard.press('Control+a');
+  await page.keyboard.insertText('---\nfunctor: 1\n---\n\n# Top\n\nSome **bold** and $frac(a, )$.\n\n$$\nx^2\n$$\n\nEnd');
+  await page.waitForTimeout(400);
+  await page.keyboard.press('Control+e');
+  await page.waitForSelector('.cm-np-display svg', { timeout: 5000 });
+  const np = await page.evaluate(() => ({
+    pressed: document.querySelector('#notepad').getAttribute('aria-pressed'),
+    bold: document.querySelector('.cm-np-bold')?.textContent,
+    stars: [...document.querySelectorAll('.cm-line')].some((l) => l.textContent.includes('**')),
+    math: document.querySelectorAll('.cm-np-math svg').length,
+    hole: !!document.querySelector('.cm-np-math svg rect'),
+    head: !!document.querySelector('.cm-np-h1'),
+  }));
+  console.log('notepad:', np);
+  if (np.pressed !== 'true' || np.bold !== 'bold' || np.stars || np.math < 1 || !np.hole || !np.head) fail('Notepad mode does not hide marks or show math');
+  await page.keyboard.press('Control+e');
+  if (await page.locator('.cm-np-math').count()) fail('Notepad mode does not turn off');
+  await page.keyboard.press('Control+a');
   await page.keyboard.type('---\nfunctor: 1\n---\n\nobject vec: v\n\n$$\nnorm(v) = (v).vbar.x2\n$$\n\nVector $v$');
   await page.keyboard.press('ArrowLeft');
   await page.waitForSelector('#panel-symbol .insp-layers', { timeout: 5000 });

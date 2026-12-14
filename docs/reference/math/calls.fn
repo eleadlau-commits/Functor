@@ -49,6 +49,18 @@ The glyph is a relation when one of its parts is a relation.
 
 Today `text(x)` sets its argument as math, the same as `x`. For upright words, use quotes: `"if"`. See [Common errors](help/errors.html).
 
+# Empty parts
+
+An empty part shows as a small box. Use it while you write, as a mark of a part that is not done.
+
+| Write | Result |
+|:--|:-:|
+| `frac(a, )` | $frac(a, )$ |
+| `sqrt()` | $sqrt()$ |
+| `x^()`, `x_()^2` | $x^(), x_()^2$ |
+
+A script sign with nothing after it, such as `x^`, also shows a box, and it is an error.
+
 # Wrong number of arguments
 
-A call with the wrong number of arguments is an error, and the hint shows the correct form, for example "Write `frac(top, bottom)`."
+A call with the wrong number of arguments is an error, and the hint shows the correct form, for example "Write `frac(top, bottom)`." Each missing part shows as a box.
