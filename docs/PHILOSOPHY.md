@@ -473,3 +473,65 @@ Total: 19 of 20.
 
 - The arc bounds in `path_points` added the radius to the end point, not the center. The ink box of each circle was too wide by one radius.
 - A fraction had only 0.04 em of space at each side, so `frac(y z, L^2) 2 Omega` put the 2 against the superscript. Each side now has 0.1 em more, near the space TeX uses.
+
+## Context rules and the standard package, step 0
+
+Rule: the context can change the spacing and the size of a construct, but never its meaning. The page [Context rules](reference/math/context.fn) lists every place where the context changes how a construct is set. A test puts `_` and `^` on each named symbol and checks that the result is a script, unless a listed rule says otherwise.
+
+```mermaid
+flowchart LR
+  S["x_S on a symbol"] --> Q{"Arrow or eq?"}
+  Q -- yes --> L["label above or below<br/>A to^f B"]
+  Q -- no --> I["index at the side<br/>x approx_S y"]
+  R["set NAME(scripts: label or side)"] -.-> Q
+```
+
+| Change | Before | Now |
+|:--|:--|:--|
+| Script on a relation | Always a label: `approx_S` put S under the glyph, and `equiv_n` stretched the glyph | A label only on arrows and `=`; an index on other relations. In a diagram, a label on any relation |
+| Function name and bracket | A thin space: "Hom (S)" | The bracket touches: Hom(S). `Hom S` keeps the thin space |
+| `(mod n)` | No space before it | A quad in display math, 8 mu in text |
+
+| Layer (standard notation) | Before | Now | Gap |
+|:--|:-:|:-:|:--|
+| Meaning | 2 | 3 | Own function names exist since #54. No modules yet. |
+| Style | 1 | 2 | `set NAME(scripts:)` for relations. No style for function names. |
+| Construction | 3 | 3 | No change. |
+| Layout | 2 | 4 | Bracket, index and mod spacing follow print use. |
+
+Total: 12 of 20 (8 before). The modules (`use logic`, ...) are the next step.
+
+### Key hiccups
+
+- A parse node does not keep the name of its glyph, so the parser decides label or index from the source text of the base, and it follows `sym` names.
+- The edge of a diagram read only labels. It now also reads an index on a relation, so `f: A sim_g B` still has a label.
+
+## Standard modules, step 2
+
+`use logic` loads a standard module. A module is a file of `sym` lines in `functor-symbols/std/`, so it adds no new syntax and you can read it as Functor.
+
+```mermaid
+flowchart LR
+  U["use logic"] --> F["std/logic.fn<br/>sym Th = &quot;Th&quot; ..."]
+  F --> S["your sym table"]
+  S --> G["upright function names"]
+  W["Th with no use"] -. warning .-> H["hint: write use logic"]
+```
+
+- Six modules: `algebra` (24 names), `logic` (12), `cat` (17), `analysis` (12), `prob` (10), `linalg` (6).
+- A test refuses a module name that hides a built-in name, and a name with two looks in two modules (`Mod` is in `logic` and `cat` with one look).
+- A name from a module that is not loaded gives a warning that names the module.
+
+| Layer (standard notation) | Before | Now | Gap |
+|:--|:-:|:-:|:--|
+| Meaning | 3 | 4 | Modules hold function names only. No own kinds yet. |
+| Style | 2 | 2 | No style rule for function names or named categories yet. |
+| Construction | 3 | 4 | A module is plain `sym` lines, read by the same code as your own. |
+| Layout | 4 | 4 | No change. |
+
+Total: 14 of 20 (12 after step 0). Next: `kind` (named categories with one style rule), then `use "file.fn"`.
+
+### Key hiccups
+
+- The branch rules allow one branch, so steps 0 and 2 are in one PR.
+- `use` works in documents only. A single formula in functor-js cannot load a module yet, because the declarations live in `functor-paper`.

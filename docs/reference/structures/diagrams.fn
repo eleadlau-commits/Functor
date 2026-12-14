@@ -15,7 +15,7 @@ A diagram is a grid with arrows. A matrix is a grid with a fence. Both use the s
 
 # Labelled arrows
 
-A script on a relation is a label. `^` puts the label above, and `_` puts it below. The arrow grows with `wide` to fit the label.
+A script on an arrow or on `=` is a label. `^` puts the label above, and `_` puts it below. The arrow grows with `wide` to fit the label. A script on another relation, such as `approx_S`, is an index at the side. See [Context rules](../math/context.html).
 
 | Write | Result |
 |:--|:-:|
@@ -24,7 +24,7 @@ A script on a relation is a label. `^` puts the label above, and `_` puts it bel
 | `x =^"def" y` | $x =^"def" y$ |
 | `0 to A to^f B to^g C to 0` | $0 to A to^f B to^g C to 0$ |
 
-This works on any relation. A relation with a long straight part, such as `to`, `=`, `implies` or `mapsto`, grows. A relation with no straight part, such as `sim`, keeps its size and stays in the middle.
+A relation with a long straight part, such as `to`, `=`, `implies` or `mapsto`, grows. To put a label on another relation, write `set sim(scripts: label)`. In a diagram, a script on any relation is a label.
 
 # diagram
 

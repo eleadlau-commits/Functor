@@ -189,12 +189,13 @@ impl DocParser<'_> {
             "let" => self.decl_let(n, rest, rest_col),
             "set" => self.decl_set(n, rest, rest_col),
             "type" => self.decl_type(n, rest, rest_col),
+            "use" => self.decl_use(n, rest, rest_col),
             "kind" => self.diags.error(n, col, "`kind` is now `type`.", Some(format!("Write `type {rest}`."))),
             _ => self.diags.error(
                 n,
                 col,
                 format!("`{word}` comes in phase 1."),
-                Some("Functor has `type`, `object`, `set`, `sym` and `let`.".into()),
+                Some("Functor has `type`, `object`, `set`, `sym`, `let` and `use`.".into()),
             ),
         }
         true
@@ -221,6 +222,28 @@ impl DocParser<'_> {
             }
             if !self.env.types.iter().any(|t| t == name) {
                 self.env.types.push(name.to_string());
+            }
+        }
+    }
+
+    fn decl_use(&mut self, n: usize, rest: &str, col: usize) {
+        for name in rest.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+            let at = col + rest.find(name).map_or(0, |i| rest[..i].chars().count());
+            if name.starts_with('"') {
+                self.diags.error(n, at, "A module from a file comes in a later step.", Some("Write the `sym` lines in this file for now.".into()));
+                continue;
+            }
+            match crate::symbols::std_module(name) {
+                Some(src) => {
+                    for (word, recipe) in crate::symbols::std_words(src) {
+                        self.env.syms.insert(word.to_string(), recipe.to_string());
+                    }
+                }
+                None => {
+                    let names = crate::symbols::STD_MODULES.iter().map(|(m, _, _)| *m);
+                    let hint = did_you_mean(name, names.clone()).map(|s| format!("Did you mean `{s}`?"));
+                    self.diags.error(n, at, format!("There is no module `{name}`."), hint.or(Some(format!("Modules: {}.", names.collect::<Vec<_>>().join(", ")))));
+                }
             }
         }
     }
@@ -423,6 +446,13 @@ impl DocParser<'_> {
                         self.env.kinds.insert("limits.overhang".into(), v);
                     } else {
                         self.diags.error(n, arg_col, format!("`{v}` is not a value for `overhang`."), Some("Use `on` or `off`.".into()));
+                    }
+                }
+                (t, "scripts") => {
+                    if v == "label" || v == "side" {
+                        self.env.kinds.insert(format!("{t}.scripts"), v);
+                    } else {
+                        self.diags.error(n, arg_col, format!("`{v}` is not a place for scripts."), Some("Use `label` (above and below, as on an arrow) or `side` (at the side, as on a letter).".into()));
                     }
                 }
                 (t, "limits") => {

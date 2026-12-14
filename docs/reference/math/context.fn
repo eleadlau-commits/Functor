@@ -1,0 +1,43 @@
+---
+functor: 1
+title: Context rules
+---
+
+set heading(numbering: none)
+
+A construct means the same thing in each place. The place where it stands can change its spacing and its size, but never its meaning. This page lists each place where the context changes how a construct is set. If a rule is not on this page, a construct is set the same way everywhere.
+
+# The rule
+
+- `x_S` is always a script of x. A context rule can move the script, for example below a large operator, but the script stays a script of x.
+- `"text"` is always upright text. A context rule can change the space around it.
+- A test puts `_` and `^` on each named symbol and checks that the result is a script. Only the rules on this page can change that.
+
+# All context rules
+
+| Context | What changes | Example | Result |
+|:--|:--|:--|:-:|
+| A script on an arrow or on `=` | The script is a label above or below, and the arrow grows | `A to^f B`, `x =^"def" y` | $A to^f B$ |
+| A script on another relation | The script is an index at the side, as on a letter | `x approx_S y`, `a equiv_n b` | $x approx_S y$ |
+| A script on a large operator or a function with limits | Below and above in display math, at the side in text | `sum_(k = 1)^n`, `lim_(n to infty)` | $sum_(k = 1)^n$ |
+| `;` in a script group | One condition on each line in display math | `sum_(p "prime"; p le n)` | $sum_(p "prime"; p le n)$ |
+| A prime and a `^` script | They join into one script | `f'^2` | $f'^2$ |
+| Quoted text | A word space on each side, but none just inside a bracket or before a comma | `x "if" x gt 0` | $x "if" x gt 0$ |
+| `"Name"` just before `(` | The text is a function name, with no space before `(` | `"Gen"(x)` | $"Gen"(x)$ |
+| A function name before a bracket | The bracket touches the name. With no bracket, a thin space | `Hom(S)`, `Hom S` | $Hom(S), Hom S$ |
+| A bracket that starts with `mod` | A quad before the bracket in display math, a smaller space in text | `a equiv b (mod n)` | $a equiv b (mod n)$ |
+| `dd` | A thin space before the differential | `f(x) dd x` | $f(x) dd x$ |
+| `-` or `+` at the start, or after a relation or an operator | The sign is unary, with no space after it | `-x`, `a = -b` | $a = -b$ |
+| A new line in display math | The rows align at their first relation | See [Display math](display.html) | |
+| A relation in a diagram | Any script on it is a label of the arrow | See [Diagrams](../structures/diagrams.html) | |
+
+# Change a rule
+
+`set NAME(scripts: label)` puts the scripts of one relation above and below. `set NAME(scripts: side)` puts them at the side. `set NAME(limits: over)` or `side` moves the limits of a large operator or a function.
+
+```fn
+set sim(scripts: label)
+set to(scripts: side)
+
+$X sim^"iid" Y$ and $f_n to_n f$
+```

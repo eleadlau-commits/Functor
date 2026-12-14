@@ -15,7 +15,7 @@ This page holds all of Functor on one page. It is for people and for AI models. 
 - A symbol is a base and short operations: `theta.hat`, `in.not`, `sum.circle`. There is no `\hat{}`.
 - No `&` and no `\\`. In display math, each new line is a row. Rows align at their first relation.
 - Text in math goes in quotes: `"if"`. There is no `\text{}`.
-- No packages, no macros, no `\newcommand`. Write `sym name = recipe` for a short name.
+- No macros, no `\newcommand`. Write `sym name = recipe` for a short name. `use logic` loads a standard module of names such as `Th` and `Gen`.
 - Matrices are calls: `mat(1, 0; 0, 1)`. A comma ends a cell and a semicolon ends a row.
 - Relations are names: `eq.not` (not `!=` or `\neq`), `ge` (not `\ge`), `in.not` (not `\notin`), `R.bb` (not `\mathbb{R}`).
 
@@ -29,7 +29,7 @@ infty, in, le, ge, to, implies. Spaces separate names: "d x", not "dx".
 Groups use round brackets: x_(i + 1), frac(a, b), sqrt(x). Symbols are a base
 and operations: theta.hat, x.bar, v.arrow, R.bb, L.script, A.bold, d.up,
 in.not, eq.not, integral.x2, integral.circle, plus.circle, (a + b).angle.
-Text in math: "if". Own function name: "Gen"(x). Matrix: mat(a, b; c, d).
+Text in math: "if". Own function name: "Gen"(x). Modules: use logic. Matrix: mat(a, b; c, d).
 Vector: vec(1, 2, 3).
 Cases: cases(x, x ge 0; -x, x lt 0). abs(x), norm(v), inner(u, v), binom(n, k).
 Labelled arrow: A to^f B. Diagram: diagram(A, B; C, D | f: A to B, g: A to C).
@@ -106,6 +106,7 @@ Blocks are `::: kind` and `:::`. The kinds are theorem, lemma, corollary, propos
 | `object vec: v, F` | v and F are vectors. Their look comes from `set vec(...)`. |
 | `sym csum = sum.circle` | A short name for a recipe. |
 | `sym Gen = "Gen"` | An own function name, like `sin`. |
+| `use logic`, `use algebra, cat` | Load a standard module of function names: `algebra`, `logic`, `cat`, `analysis`, `prob`, `linalg`. |
 | `let n = 3`, `let name = "text"` | A value for `{n}` in text. |
 | `set ...(...)` | A style rule. See "Set rules" below. |
 
@@ -166,7 +167,8 @@ Examples: `R.bb`, `g.frak`, `L.script`, `d.up`, `v.bold`, `integral.x2.circle`, 
 | `grid(a, b; c, d)` | Grid with no fence |
 | `abs(x)`, `norm(v)`, `inner(u, v)`, `floor(x)`, `ceil(x)` | Bars, double bars, angle brackets, floor, ceiling |
 | `wrap(L.script, x + y)`, `wrap(T.frak, S.frak, a)` | Any symbol as a fence |
-| `A to^f B`, `A to_p B`, `x =^"def" y` | Label above or below a relation; the arrow grows to fit |
+| `A to^f B`, `A to_p B`, `x =^"def" y` | Label above or below an arrow or `=`; the arrow grows to fit |
+| `x approx_S y`, `a equiv_n b`, `a equiv b (mod n)` | On other relations a script is an index at the side. `(mod n)` gets a wide space. |
 
 **Diagrams.** A diagram is a grid with arrows: the cells, a bar, then each arrow as a map. Two cells with the same content: write the position, `2.1` (row 2, column 1). Any relation can be the arrow. `to.bend` curves an arrow to its left, `to.bend.flipv` to its right, `to.bend.bend` twice as much. `A to A` is a loop on a free side; `to.rot` and `to.turn` move it a quarter or a half circle. An arrow between two named arrows is a 2-cell. When two arrows cross, the arrow written first gets a gap.
 
@@ -209,6 +211,7 @@ $$ {#eq:square}
 | `set greek(...)` | a Greek name and `alt`, `up` or `bold`: `phi: alt` |
 | `set le(...)`, any symbol name | `style:` one to three of `alt` `bold` `small` `tall` `wide` `bend` `slant` `taper`: `set le(style: alt)` gives ⩽ for each `le`, `set implies(style: wide)` gives ⟹ |
 | `set sum(...)`, `set integral(...)`, `set lim(...)`, other big operators and functions with limits | `limits: over` or `side` |
+| `set approx(...)`, `set to(...)`, any relation | `scripts: label` (above and below) or `side` (an index) |
 | `set limits(...)` | `overhang: off` keeps each limit inside the width of its operator |
 | `set document(...)` | `style: quiet`, `classic`, `lecture`, `compact` or `board`; `accent: #4a6a85` |
 | `set heading(...)` | `numbering: none`, `new_page: 1` (each `#` heading starts a page; `2` adds `##`) |

@@ -291,8 +291,18 @@ mod tests {
 
     #[test]
     fn phase_one_features_are_refused_clearly() {
-        let out = compile("functor: 1\n\nuse physics\n\n$x.deform$\n");
+        let out = compile("functor: 1\n\nkind tensor\n\n$x.deform$\n");
         assert!(out.diagnostics.iter().any(|d| d.message.contains("phase 1")));
+    }
+
+    #[test]
+    fn use_loads_a_standard_module() {
+        let out = compile("---\nfunctor: 1\n---\n\nuse logic, algebra\n\n$Th(S) = Gen(G, R) / approx_S$ and $ord(g)$\n");
+        assert!(out.diagnostics.is_empty(), "{:?}", out.diagnostics);
+        let out = compile("---\nfunctor: 1\n---\n\nuse logik\n");
+        assert!(out.diagnostics.iter().any(|d| d.hint.as_deref() == Some("Did you mean `logic`?")), "{:?}", out.diagnostics);
+        let out = compile("---\nfunctor: 1\n---\n\n$Th(S)$\n");
+        assert!(out.diagnostics.iter().any(|d| d.hint.as_deref().unwrap_or("").contains("use logic")), "{:?}", out.diagnostics);
     }
 
     #[test]

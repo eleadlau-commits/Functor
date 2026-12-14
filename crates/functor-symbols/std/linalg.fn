@@ -1,0 +1,6 @@
+sym null = "null"
+sym col = "col"
+sym row = "row"
+sym adj = "adj"
+sym proj = "proj"
+sym Sym = "Sym"

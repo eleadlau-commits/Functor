@@ -1,6 +1,6 @@
 ---
 functor: 1
-title: object, sym, let
+title: object, sym, let, use
 ---
 
 set heading(numbering: none)
@@ -57,6 +57,18 @@ There are {n} bodies.
 
 `set` lines are style rules. See [Document settings](document/settings.html) and [All set rules](document/set-rules.html).
 
+# use
+
+`use logic` loads a standard module: a list of function names that comes with the compiler. `use algebra, logic` loads two. The names work only in the file that loads them.
+
+```fn
+use logic
+
+$Th(S) = Gen(G, R) / approx_S$
+```
+
+The modules are `algebra`, `logic`, `cat`, `analysis`, `prob` and `linalg`. See [Standard modules](../symbols/modules.html) for each name. When you write a name from a module that you did not load, the warning names the module.
+
 # Not yet
 
-`use`, `kind`, `style` and `default` are reserved for phase 1. The compiler refuses them with a clear message.
+`kind`, `style` and `default` are reserved. `use "file.fn"`, a module from your own file, comes in a later step. The compiler refuses them with a clear message.
