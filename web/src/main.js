@@ -15,7 +15,7 @@ import { createPalette } from './palette.js';
 import { createSync, jumpMark } from './sync.js';
 import { createPages } from './pages.js';
 import { notepad, notepadMode } from './notepad.js';
-import { editorKeys, toggleMark, openReplace, insertStamp } from './keys.js';
+import { editorKeys, toggleMark, toggleDisplayMath, openReplace, insertStamp } from './keys.js';
 import { openSearchPanel, gotoLine } from '@codemirror/search';
 import sample from '../../examples/sample.fn?raw';
 import docCss from './doc.css?raw';
@@ -789,6 +789,8 @@ function setupPalette(info, fold) {
     { group: 'View', label: notepadMode.on ? 'Notepad mode off: show all the marks' : 'Notepad mode: hide the marks, show the math', keys: `${mod}E`, run: click('notepad'), when: () => !reading },
     { group: 'Edit', label: 'Bold', keys: `${mod}B`, run: () => edit(toggleMark('**')), when: () => !reading },
     { group: 'Edit', label: 'Italic', keys: `${mod}I`, run: () => edit(toggleMark('*')), when: () => !reading },
+    { group: 'Edit', label: 'Math', keys: `${mod}M`, run: () => edit(toggleMark('$')), when: () => !reading },
+    { group: 'Edit', label: 'Display math', keys: `${mod}Shift+M`, run: () => edit(toggleDisplayMath), when: () => !reading },
     { group: 'Edit', label: 'Find', keys: `${mod}F`, run: () => edit(openSearchPanel), when: () => !reading },
     { group: 'Edit', label: 'Replace', keys: `${mod}H`, run: () => edit(openReplace), when: () => !reading },
     { group: 'Edit', label: 'Go to line', keys: `${mod}G`, run: () => edit(gotoLine), when: () => !reading },

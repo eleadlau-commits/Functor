@@ -30,6 +30,8 @@ The editor uses the usual shortcuts of a text editor. On a Mac, use `Cmd` for `C
 |:--|:--|
 | `Ctrl+B` | Put `**` on each side of the selection, for **bold**. Press again to remove it. |
 | `Ctrl+I` | Put `*` on each side of the selection, for *italic*. Press again to remove it. |
+| `Ctrl+M` | Put `$` on each side of the selection, to make it math: `x^2` becomes $x^2$. Press again to remove it. |
+| `Ctrl+Shift+M` | Put the selected lines between two `$$` lines, for display math. On an empty line, start a new display block. Press again to remove it. |
 | `Ctrl+Z`, `Ctrl+Y` | Undo, redo. `Ctrl+Shift+Z` also redoes. |
 | `Ctrl+A`, `Ctrl+C`, `Ctrl+X`, `Ctrl+V` | Select all, copy, cut, paste. |
 | `Ctrl+F` | Find. `F3` and `Shift+F3` go to the next and the previous match. |
