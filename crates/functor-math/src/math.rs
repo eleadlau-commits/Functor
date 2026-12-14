@@ -1753,6 +1753,15 @@ fn bands(n: &Node, st: St) -> Option<Bands> {
     })
 }
 
+fn opens(n: &Node) -> bool {
+    match n {
+        Node::Fenced { open: Some(_), .. } => true,
+        Node::Scripts { base, .. } => opens(base),
+        Node::Row(v) if v.len() == 1 => opens(&v[0]),
+        _ => false,
+    }
+}
+
 fn layout_row(nodes: &[Node], st: St) -> LBox {
     let mut items: Vec<(LBox, f64, Option<Bands>)> = Vec::new();
     let mut prev: Option<Class> = None;
@@ -1762,7 +1771,8 @@ fn layout_row(nodes: &[Node], st: St) -> LBox {
         if class == Class::Bin && matches!(prev, None | Some(Class::Bin | Class::Rel | Class::Open | Class::Op | Class::Punct)) {
             class = Class::Ord;
         }
-        let mut sp = prev.map_or(0.0, |p| space(p, class, st));
+        let lead = if class == Class::Ord && opens(n) { Class::Open } else { class };
+        let mut sp = prev.map_or(0.0, |p| space(p, lead, st));
         let text = is_text(n);
         if let Some(p) = prev {
             if (text || prev_text) && !matches!(p, Class::Punct | Class::Open) && !matches!(class, Class::Punct | Class::Close) {
@@ -3297,6 +3307,9 @@ mod tests {
         let gap = |src: &str| wide(src) - wide("(x)");
         assert!((gap("\"sin\"(x)") - gap("sin(x)")).abs() < 1.0);
         assert!(gap("\"sin\" (x)") > gap("sin(x)") + 50.0);
+        assert!((wide("sin(x)") - wide("sin") - wide("(x)")).abs() < 1.0);
+        assert!((wide("Hom(X, A)") - wide("Hom") - wide("(X, A)")).abs() < 1.0);
+        assert!(wide("sin x") > wide("sin") + wide("x") + 100.0);
         let (n, d) = run("Gen(x) + Gen x", false);
         assert!(d.is_empty(), "{d:?}");
         let Node::Row(v) = n else { panic!() };

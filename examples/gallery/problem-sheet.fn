@@ -1,0 +1,46 @@
+---
+functor: 1
+title: Linear algebra, sheet 3
+author: Functor examples
+date: Due Friday
+---
+
+set document(style: compact)
+set heading(numbering: none)
+set mat(fence: brack)
+object vec: u, v, w
+
+# Problems
+
+**1.** Find the eigenvalues and the eigenvectors of
+$$
+A = mat(2, 1, 0; 1, 2, 0; 0, 0, 3).
+$$
+
+**2.** Let $u = vec(1, 0, 1)$ and $v = vec(0, 1, 1)$. Find a vector $w eq.not 0$ with $inner(u, w) = inner(v, w) = 0$, and show that $(u, v, w)$ is a basis of $R.bb^3$.
+
+**3.** Show that for each $n times n$ matrix $A$,
+$$
+det(A^T) = det A,   quad   "tr"(A B) = "tr"(B A).
+$$
+
+**4.** Let $T : R.bb^2 to R.bb^2$ be the rotation by $theta$. Write its matrix, and show that $T$ has no real eigenvalue when $theta in.not pi Z.bb$.
+
+**5.** Prove the Cauchy--Schwarz inequality: $abs(inner(u, v)) le norm(u) norm(v)$. When is it an equality?
+
+**6.** Solve the system, or show that it has no solution:
+$$
+x + 2 y - z = 1
+2 x - y + z = 3
+3 x + y = 4
+$$
+
+# Hints {numbering=none}
+
+::: note
+For problem 5, look at $norm(u - t v)^2 ge 0$ as a polynomial in $t$.
+:::
+
+::: note
+For problem 6, add the first two rows.
+:::

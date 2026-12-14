@@ -1,0 +1,60 @@
+---
+functor: 1
+title: A short proof of the Yoneda lemma
+author: Functor examples
+---
+
+set greek(phi: alt)
+set diagram(gap: large)
+sym Set = "Set"
+sym Nat = "Nat"
+
+# Introduction {#sec:intro}
+
+The Yoneda lemma says that an object is known from the maps into it. This note gives the proof with diagrams only. We fix a locally small category $C.script$ and write $Set$ for the category of sets.
+
+For an object $A$ of $C.script$, the functor $yo A = Hom(-, A) : C.script^"op" to Set$ sends $X$ to the set of arrows $X to A$.
+
+# The lemma {#sec:lemma}
+
+::: theorem {#thm:yoneda title="Yoneda"}
+For each functor $F : C.script^"op" to Set$ and each object $A$, the map
+$$
+Nat(yo A, F) to F(A),   quad   alpha mapsto alpha_A(id_A)
+$$ {#eq:yoneda}
+is a bijection, natural in $A$ and in $F$.
+:::
+
+::: proof
+Let $u in F(A)$. Define $alpha^u_X : Hom(X, A) to F(X)$ by $alpha^u_X(f) = F(f)(u)$. For an arrow $g : Y to X$ the square
+$$
+diagram(Hom(X, A), F(X); Hom(Y, A), F(Y) | alpha^u_X: 1.1 to 1.2, - circ g: 1.1 to 2.1, F(g): 1.2 to 2.2, alpha^u_Y: 2.1 to 2.2)
+$$ {#eq:square}
+commutes, because $F(f circ g)(u) = F(g)(F(f)(u))$. So $alpha^u$ is natural, and $alpha^u_A(id_A) = u$.
+
+Now let $alpha$ be any natural map with $alpha_A(id_A) = u$. For $f : X to A$, naturality at $f$ gives
+$$
+alpha_X(f) = alpha_X(id_A circ f) = F(f)(alpha_A(id_A)) = F(f)(u) = alpha^u_X(f).
+$$
+So $alpha = alpha^u$, and the map @eq:yoneda is a bijection.
+:::
+
+# Consequences {#sec:cons}
+
+::: corollary {#cor:embedding}
+The functor $yo : C.script to Set^(C.script^"op")$ is full and faithful.
+:::
+
+::: proof
+Put $F = yo B$ in @thm:yoneda. Then $Nat(yo A, yo B) cong Hom(A, B)$.
+:::
+
+Two parallel natural maps between functors give a 2-cell:
+$$
+diagram(C.script, Set | F: C.script to.bend Set, G: C.script to.bend.flipv Set, theta: F implies G)
+$$
+
+A monad $T$ on $C.script$ has a unit and a multiplication, drawn as loops:
+$$
+diagram(T | mu: T to T, eta: T to T)
+$$
