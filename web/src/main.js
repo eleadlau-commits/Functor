@@ -14,6 +14,8 @@ import { speller, LANGS } from './spell/index.js';
 import { createPalette } from './palette.js';
 import { createSync, jumpMark } from './sync.js';
 import { createPages } from './pages.js';
+import { editorKeys, toggleMark, openReplace, insertStamp } from './keys.js';
+import { openSearchPanel, gotoLine } from '@codemirror/search';
 import sample from '../../examples/sample.fn?raw';
 import docCss from './doc.css?raw';
 import refsJs from './refs.js?raw';
@@ -505,7 +507,7 @@ function setupDesktop() {
   $('save').title = 'Save the file (Ctrl+S). Shift-click to save as';
   $('open').title = 'Open a .fn file from disk';
   $('html').title = 'Export the compiled HTML';
-  $('new').title = 'New tab (Ctrl+T)';
+  $('new').title = 'New tab (Ctrl+N or Ctrl+T)';
   $('open').title = 'Open .fn files from disk in new tabs (Ctrl+O)';
   $('open').addEventListener('click', () => files.open().then((docs) => docs.forEach(openDoc)).catch(showError));
   $('save').addEventListener('click', (e) => saveNative(e.shiftKey).catch(showError));
@@ -518,7 +520,9 @@ function setupDesktop() {
     let act = null;
     if (mod && k === 's') act = () => saveNative(e.shiftKey).catch(showError);
     else if (mod && k === 'o') act = () => $('open').click();
-    else if (mod && k === 't') act = newTab;
+    else if (mod && (k === 't' || k === 'n') && !e.shiftKey) act = newTab;
+    else if (mod && k === 'p' && !e.shiftKey) act = () => $('print').click();
+    else if (k === 'f5' && !mod) act = () => {};
     else if (mod && k === 'w') act = () => closeTab(active);
     else if (e.ctrlKey && k === 'tab') act = () => cycle(e.shiftKey ? -1 : 1);
     else if (mod && (k === 'pagedown' || k === 'pageup')) act = () => cycle(k === 'pagedown' ? 1 : -1);
@@ -754,15 +758,22 @@ function setupPalette(info, fold) {
   const alt = mac ? '⌥' : 'Alt+';
   document.querySelectorAll('.kbd').forEach((k) => { if (!mac) k.textContent = k.textContent.replace('⌘', 'Ctrl+'); });
   const click = (id) => () => $(id).click();
+  const edit = (cmd) => { view.focus(); cmd(view); };
   const pick = $('view');
   const commands = () => [
-    { group: 'File', label: 'New tab', keys: fn.native ? `${mod}T` : '', run: newTab },
+    { group: 'File', label: 'New tab', keys: fn.native ? `${mod}N` : '', run: newTab },
     { group: 'File', label: 'Open a file', keys: fn.native ? `${mod}O` : '', run: click('open') },
     { group: 'File', label: fn.native ? 'Save' : 'Save .fn', keys: `${mod}S`, run: click('save'), when: () => !reading },
     { group: 'File', label: 'Save as', run: () => saveNative(true).catch(showError), when: () => fn.native && !fn.mobile && !reading },
     { group: 'File', label: 'Close tab', keys: fn.native ? `${mod}W` : '', run: () => closeTab(active) },
     { group: 'File', label: 'Next tab', run: () => cycle(1), when: () => tabs.length > 1 },
     { group: 'File', label: 'Previous tab', run: () => cycle(-1), when: () => tabs.length > 1 },
+    { group: 'Edit', label: 'Bold', keys: `${mod}B`, run: () => edit(toggleMark('**')), when: () => !reading },
+    { group: 'Edit', label: 'Italic', keys: `${mod}I`, run: () => edit(toggleMark('*')), when: () => !reading },
+    { group: 'Edit', label: 'Find', keys: `${mod}F`, run: () => edit(openSearchPanel), when: () => !reading },
+    { group: 'Edit', label: 'Replace', keys: `${mod}H`, run: () => edit(openReplace), when: () => !reading },
+    { group: 'Edit', label: 'Go to line', keys: `${mod}G`, run: () => edit(gotoLine), when: () => !reading },
+    { group: 'Edit', label: 'Insert time and date', keys: 'F5', run: () => edit(insertStamp), when: () => !reading },
     { group: 'Export', label: 'Export PDF', run: click('pdf') },
     { group: 'Export', label: 'Export HTML', run: click('html'), when: () => !reading },
     { group: 'Export', label: 'Print', keys: `${mod}P`, run: click('print'), when: () => !fn.mobile },
@@ -816,6 +827,7 @@ async function main() {
   const info = await fn.symbols();
   extensions = [
     basicSetup,
+    editorKeys,
     keymap.of([indentWithTab, { key: 'Alt-Enter', run: () => sync?.toPreview() ?? false }]),
     functorLanguage,
     functorHighlight,

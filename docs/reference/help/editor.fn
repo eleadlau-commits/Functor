@@ -22,6 +22,28 @@ Each pane has a bar at its top. The arrow in the bar hides the pane. When you dr
 
 Press `Ctrl+K` (`Cmd+K` on a Mac), or click **Search or run a command**. Type a part of a name. The list shows commands, such as **Export HTML** or **Dark page**, symbols and operations with their glyphs. Press `Enter` to run a command or to put the symbol or the operation at the cursor.
 
+# Keyboard shortcuts
+
+The editor uses the usual shortcuts of a text editor. On a Mac, use `Cmd` for `Ctrl`.
+
+| Press | Result |
+|:--|:--|
+| `Ctrl+B` | Put `**` on each side of the selection, for **bold**. Press again to remove it. |
+| `Ctrl+I` | Put `*` on each side of the selection, for *italic*. Press again to remove it. |
+| `Ctrl+Z`, `Ctrl+Y` | Undo, redo. `Ctrl+Shift+Z` also redoes. |
+| `Ctrl+A`, `Ctrl+C`, `Ctrl+X`, `Ctrl+V` | Select all, copy, cut, paste. |
+| `Ctrl+F` | Find. `F3` and `Shift+F3` go to the next and the previous match. |
+| `Ctrl+H` | Find and replace. |
+| `Ctrl+G` | Go to a line. |
+| `Ctrl+S` | Save. `Ctrl+Shift+S` in the desktop app saves as a new file. |
+| `Ctrl+N`, `Ctrl+O` | A new tab, open a file. The desktop app only. `Ctrl+T` also makes a new tab. |
+| `Ctrl+W`, `Ctrl+Tab`, `Ctrl+1` to `Ctrl+9` | Close the tab, go to the next tab, go to a tab. The desktop app only. |
+| `Ctrl+P` | Print the pages. |
+| `F5` | Put the time and the date at the cursor. |
+| `Ctrl+K` | Search or run a command. |
+
+There is no `Ctrl+U`, because Functor has no underline for text. In math, use the operation `.under`: `x.under`.
+
 # Go between the source and the preview
 
 | You do | Result |
