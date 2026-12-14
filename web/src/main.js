@@ -15,8 +15,9 @@ import { createPalette } from './palette.js';
 import { createSync, jumpMark } from './sync.js';
 import { createPages } from './pages.js';
 import { notepad, notepadMode } from './notepad.js';
-import { editorKeys, toggleMark, toggleDisplayMath, openReplace, insertStamp } from './keys.js';
-import { openSearchPanel, gotoLine } from '@codemirror/search';
+import { toggleMark, toggleDisplayMath, openReplace, insertStamp } from './keys.js';
+import { openSearchPanel, gotoLine, findNext, findPrevious } from '@codemirror/search';
+import { createShortcuts } from './shortcuts.js';
 import sample from '../../examples/sample.fn?raw';
 import docCss from './doc.css?raw';
 import refsJs from './refs.js?raw';
@@ -75,6 +76,7 @@ let nextId = 1;
 let reading = false;
 let writing = false;
 let palette = null;
+let shortcuts = null;
 
 let widthPt = 0;
 let lastSrc = null;
@@ -522,12 +524,7 @@ function setupDesktop() {
     const mod = e.metaKey || e.ctrlKey;
     const k = e.key.toLowerCase();
     let act = null;
-    if (mod && k === 's') act = () => saveNative(e.shiftKey).catch(showError);
-    else if (mod && k === 'o') act = () => $('open').click();
-    else if (mod && (k === 't' || k === 'n') && !e.shiftKey) act = newTab;
-    else if (mod && k === 'p' && !e.shiftKey) act = () => $('print').click();
-    else if (k === 'f5' && !mod) act = () => {};
-    else if (mod && k === 'w') act = () => closeTab(active);
+    if (k === 'f5' && !mod) act = () => {};
     else if (e.ctrlKey && k === 'tab') act = () => cycle(e.shiftKey ? -1 : 1);
     else if (mod && (k === 'pagedown' || k === 'pageup')) act = () => cycle(k === 'pagedown' ? 1 : -1);
     else if (mod && !e.shiftKey && !e.altKey && /^[1-9]$/.test(k)) act = () => activate(k === '9' ? tabs[tabs.length - 1] : tabs[Number(k) - 1] ?? active);
@@ -572,12 +569,6 @@ function setupWeb() {
       download(fileName().replace(/\.fn$/, '.pdf'), fn.pdf(view.state.doc.toString()), 'application/pdf');
     } catch (e) {
       showError(e);
-    }
-  });
-  document.addEventListener('keydown', (e) => {
-    if ((e.metaKey || e.ctrlKey) && e.key === 's') {
-      e.preventDefault();
-      download(fileName(), view.state.doc.toString(), 'text/plain');
     }
   });
 }
@@ -772,43 +763,83 @@ function setupNotepad() {
 
 function setupPalette(info, fold) {
   const mac = /Mac|iPhone|iPad/.test(navigator.platform);
-  const mod = mac ? '⌘' : 'Ctrl+';
-  const alt = mac ? '⌥' : 'Alt+';
   document.querySelectorAll('.kbd').forEach((k) => { if (!mac) k.textContent = k.textContent.replace('⌘', 'Ctrl+'); });
   const click = (id) => () => $(id).click();
   const edit = (cmd) => { view.focus(); cmd(view); };
   const pick = $('view');
+  const writable = () => !reading;
+  const native = () => fn.native && !fn.mobile;
+  shortcuts = createShortcuts({
+    store,
+    commands: [
+      { id: 'bold', group: 'Format', label: 'Bold', keys: ['Ctrl+B'], run: () => edit(toggleMark('**')), when: writable },
+      { id: 'italic', group: 'Format', label: 'Italic', keys: ['Ctrl+I'], run: () => edit(toggleMark('*')), when: writable },
+      { id: 'math', group: 'Format', label: 'Inline math', keys: ['Ctrl+M'], run: () => edit(toggleMark('$')), when: writable },
+      { id: 'display', group: 'Format', label: 'Display math', keys: ['Ctrl+Shift+M'], run: () => edit(toggleDisplayMath), when: writable },
+      { id: 'stamp', group: 'Format', label: 'Time and date', keys: ['F5'], run: () => edit(insertStamp), when: writable },
+      { id: 'find', group: 'Edit', label: 'Find', keys: ['Ctrl+F'], run: () => edit(openSearchPanel), when: writable },
+      { id: 'find-next', group: 'Edit', label: 'Find next', keys: ['F3'], run: () => edit(findNext), when: writable },
+      { id: 'find-prev', group: 'Edit', label: 'Find previous', keys: ['Shift+F3'], run: () => edit(findPrevious), when: writable },
+      { id: 'replace', group: 'Edit', label: 'Replace', keys: ['Ctrl+H'], run: () => edit(openReplace), when: writable },
+      { id: 'goto', group: 'Edit', label: 'Go to line', keys: ['Ctrl+G'], run: () => edit(gotoLine), when: writable },
+      { id: 'new', group: 'File', label: 'New tab', keys: ['Ctrl+N', 'Ctrl+T'], run: newTab, when: () => fn.native },
+      { id: 'open', group: 'File', label: 'Open a file', keys: ['Ctrl+O'], run: click('open') },
+      { id: 'save', group: 'File', label: 'Save', keys: ['Ctrl+S'], run: click('save'), when: writable },
+      { id: 'save-as', group: 'File', label: 'Save as', keys: ['Ctrl+Shift+S'], run: () => saveNative(true).catch(showError), when: () => native() && !reading },
+      { id: 'close', group: 'File', label: 'Close tab', keys: ['Ctrl+W'], run: () => closeTab(active), when: () => fn.native },
+      { id: 'print', group: 'File', label: 'Print', keys: ['Ctrl+P'], run: click('print'), when: () => !fn.mobile },
+      { id: 'palette', group: 'View', label: 'Search or run a command', keys: ['Ctrl+K'], run: () => (palette.isOpen ? palette.close() : palette.open()) },
+      { id: 'notepad', group: 'View', label: 'Notepad mode', keys: ['Ctrl+E'], run: click('notepad'), when: writable },
+      { id: 'locate', group: 'View', label: 'Show the cursor in the preview', keys: ['Alt+Enter'], run: () => sync?.toPreview(), when: () => !reading && !writing },
+    ],
+    insert: (text) => {
+      if (reading) fold.split();
+      view.dispatch(view.state.replaceSelection(text), { scrollIntoView: true, userEvent: 'input' });
+      view.focus();
+    },
+  });
+  const k = (id) => shortcuts.label(id);
+  const kbd = () => {
+    for (const [el, id] of [['save', 'save'], ['print', 'print'], ['cmdk', 'palette']]) {
+      const b = $(el)?.querySelector('.kbd');
+      if (b) b.textContent = k(id);
+    }
+  };
+  shortcuts.onChange(kbd);
+  kbd();
+  $('keys').addEventListener('click', () => shortcuts.open());
   const commands = () => [
-    { group: 'File', label: 'New tab', keys: fn.native ? `${mod}N` : '', run: newTab },
-    { group: 'File', label: 'Open a file', keys: fn.native ? `${mod}O` : '', run: click('open') },
-    { group: 'File', label: fn.native ? 'Save' : 'Save .fn', keys: `${mod}S`, run: click('save'), when: () => !reading },
-    { group: 'File', label: 'Save as', run: () => saveNative(true).catch(showError), when: () => fn.native && !fn.mobile && !reading },
-    { group: 'File', label: 'Close tab', keys: fn.native ? `${mod}W` : '', run: () => closeTab(active) },
+    { group: 'File', label: 'New tab', keys: fn.native ? k('new') : '', run: newTab },
+    { group: 'File', label: 'Open a file', keys: k('open'), run: click('open') },
+    { group: 'File', label: fn.native ? 'Save' : 'Save .fn', keys: k('save'), run: click('save'), when: () => !reading },
+    { group: 'File', label: 'Save as', keys: k('save-as'), run: () => saveNative(true).catch(showError), when: () => fn.native && !fn.mobile && !reading },
+    { group: 'File', label: 'Close tab', keys: fn.native ? k('close') : '', run: () => closeTab(active) },
     { group: 'File', label: 'Next tab', run: () => cycle(1), when: () => tabs.length > 1 },
     { group: 'File', label: 'Previous tab', run: () => cycle(-1), when: () => tabs.length > 1 },
-    { group: 'View', label: notepadMode.on ? 'Notepad mode off: show all the marks' : 'Notepad mode: hide the marks, show the math', keys: `${mod}E`, run: click('notepad'), when: () => !reading },
-    { group: 'Edit', label: 'Bold', keys: `${mod}B`, run: () => edit(toggleMark('**')), when: () => !reading },
-    { group: 'Edit', label: 'Italic', keys: `${mod}I`, run: () => edit(toggleMark('*')), when: () => !reading },
-    { group: 'Edit', label: 'Math', keys: `${mod}M`, run: () => edit(toggleMark('$')), when: () => !reading },
-    { group: 'Edit', label: 'Display math', keys: `${mod}Shift+M`, run: () => edit(toggleDisplayMath), when: () => !reading },
-    { group: 'Edit', label: 'Find', keys: `${mod}F`, run: () => edit(openSearchPanel), when: () => !reading },
-    { group: 'Edit', label: 'Replace', keys: `${mod}H`, run: () => edit(openReplace), when: () => !reading },
-    { group: 'Edit', label: 'Go to line', keys: `${mod}G`, run: () => edit(gotoLine), when: () => !reading },
-    { group: 'Edit', label: 'Insert time and date', keys: 'F5', run: () => edit(insertStamp), when: () => !reading },
+    { group: 'View', label: notepadMode.on ? 'Notepad mode off: show all the marks' : 'Notepad mode: hide the marks, show the math', keys: k('notepad'), run: click('notepad'), when: () => !reading },
+    { group: 'Edit', label: 'Bold', keys: k('bold'), run: () => edit(toggleMark('**')), when: () => !reading },
+    { group: 'Edit', label: 'Italic', keys: k('italic'), run: () => edit(toggleMark('*')), when: () => !reading },
+    { group: 'Edit', label: 'Inline math', keys: k('math'), run: () => edit(toggleMark('$')), when: () => !reading },
+    { group: 'Edit', label: 'Display math', keys: k('display'), run: () => edit(toggleDisplayMath), when: () => !reading },
+    { group: 'Edit', label: 'Find', keys: k('find'), run: () => edit(openSearchPanel), when: () => !reading },
+    { group: 'Edit', label: 'Replace', keys: k('replace'), run: () => edit(openReplace), when: () => !reading },
+    { group: 'Edit', label: 'Go to line', keys: k('goto'), run: () => edit(gotoLine), when: () => !reading },
+    { group: 'Edit', label: 'Time and date', keys: k('stamp'), run: () => edit(insertStamp), when: () => !reading },
     { group: 'Export', label: 'Export PDF', run: click('pdf') },
     { group: 'Export', label: 'Export HTML', run: click('html'), when: () => !reading },
-    { group: 'Export', label: 'Print', keys: `${mod}P`, run: click('print'), when: () => !fn.mobile },
+    { group: 'Export', label: 'Print', keys: k('print'), run: click('print'), when: () => !fn.mobile },
     { group: 'View', label: 'Show pages, like the PDF', run: () => { pick.value = 'pages'; pick.dispatchEvent(new Event('change')); }, when: () => pick.value !== 'pages' },
     { group: 'View', label: 'Show one long page (flow)', run: () => { pick.value = 'flow'; pick.dispatchEvent(new Event('change')); }, when: () => pick.value !== 'flow' },
     { group: 'View', label: $('dark').getAttribute('aria-pressed') === 'true' ? 'Light page' : 'Dark page', run: click('dark') },
     { group: 'View', label: 'Hide the source', run: () => fold.set('read'), when: () => fold.mode !== 'read' },
     { group: 'View', label: 'Hide the preview', run: () => fold.set('write'), when: () => fold.mode !== 'write' },
     { group: 'View', label: 'Show source and preview', run: fold.split, when: () => fold.mode !== 'edit' },
-    { group: 'View', label: 'Show the cursor in the preview', keys: `${alt}↵`, run: () => sync?.toPreview(), when: () => !reading && !writing },
+    { group: 'View', label: 'Show the cursor in the preview', keys: k('locate'), run: () => sync?.toPreview(), when: () => !reading && !writing },
     { group: 'Panels', label: 'Show the Symbol panel', run: () => dock.show('symbol') },
     { group: 'Panels', label: 'Show the Problems panel', run: () => dock.show('problems') },
     { group: 'Text', label: speller.on ? 'Turn spelling off' : 'Turn spelling on', run: () => speller.setOn(!speller.on) },
     ...Object.entries(LANGS).filter(([k]) => k !== speller.lang).map(([k, v]) => ({ group: 'Text', label: `Dictionary: ${v.label}`, run: () => speller.setLang(k) })),
+    { group: 'Help', label: 'Keyboard shortcuts', run: () => shortcuts.open() },
     { group: 'Help', label: 'Language reference', run: () => window.open('https://eleadlau-commits.github.io/Functor/reference/', '_blank', 'noopener') },
   ];
   palette = createPalette({
@@ -824,14 +855,6 @@ function setupPalette(info, fold) {
     },
   });
   $('cmdk').addEventListener('click', () => palette.open());
-  document.addEventListener('keydown', (e) => {
-    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') {
-      e.preventDefault();
-      e.stopPropagation();
-      if (palette.isOpen) palette.close();
-      else palette.open();
-    }
-  }, true);
 }
 
 async function main() {
@@ -848,8 +871,7 @@ async function main() {
   const info = await fn.symbols();
   extensions = [
     basicSetup,
-    editorKeys,
-    keymap.of([indentWithTab, { key: 'Alt-Enter', run: () => sync?.toPreview() ?? false }, { key: 'Mod-e', run: () => { $('notepad').click(); return true; } }]),
+    keymap.of([indentWithTab]),
     functorLanguage,
     functorHighlight,
     functorCompletion(fn, info),

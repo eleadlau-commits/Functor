@@ -38,14 +38,37 @@ The editor uses the usual shortcuts of a text editor. On a Mac, use `Cmd` for `C
 | `Ctrl+H` | Find and replace. |
 | `Ctrl+G` | Go to a line. |
 | `Ctrl+S` | Save. `Ctrl+Shift+S` in the desktop app saves as a new file. |
-| `Ctrl+N`, `Ctrl+O` | A new tab, open a file. The desktop app only. `Ctrl+T` also makes a new tab. |
+| `Ctrl+N` | A new tab. The desktop app only. `Ctrl+T` also makes a new tab. |
+| `Ctrl+O` | Open a file. |
 | `Ctrl+W`, `Ctrl+Tab`, `Ctrl+1` to `Ctrl+9` | Close the tab, go to the next tab, go to a tab. The desktop app only. |
 | `Ctrl+P` | Print the pages. |
 | `F5` | Put the time and the date at the cursor. |
 | `Ctrl+E` | Turn Notepad mode on or off. |
+| `Alt+Enter` | Show the cursor in the preview. |
 | `Ctrl+K` | Search or run a command. |
 
 There is no `Ctrl+U`, because Functor has no underline for text. In math, use the operation `.under`: `x.under`.
+
+# Change the shortcuts
+
+Open the menu next to **Export PDF** and click **Keyboard shortcuts**, or find **Keyboard shortcuts** with `Ctrl+K`.
+
+| You do | Result |
+|:--|:--|
+| Click a shortcut, then press the new keys | The command gets the new shortcut. Use `Ctrl`, `Alt` or a function key, such as `Ctrl+Shift+B` or `F6`. |
+| Press `Backspace` while you record | The command has no shortcut. |
+| Press `Esc` while you record | Nothing changes. |
+| Give a shortcut that another command has | The other command loses it. A message tells you which command it was. |
+| Click **Reset** on a row, or **Reset all** | The command gets its default shortcut again. |
+| Click **+ A shortcut that types text** | Write the text, such as `R.bb` or `x.hat`, then click its shortcut and press the keys. The shortcut types the text at the cursor. |
+
+The editor keeps your shortcuts in this browser or in the desktop app. They are not in the file. `Ctrl+Tab`, `Ctrl+1` to `Ctrl+9`, undo, copy and paste do not change.
+
+```text
+ keydown ──► your shortcuts ──► a command (Bold, Find, Save, …)
+                    │
+                    └────────► text, such as R.bb, at the cursor
+```
 
 # Notepad mode
 
