@@ -124,3 +124,20 @@ pub unsafe extern "C" fn pages_compile(ptr: *const u8, len: usize) -> usize {
 pub extern "C" fn pages_reset() {
     PAGES.with(|p| p.borrow_mut().reset());
 }
+
+thread_local! {
+    static EDIT_DOC: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn math_edit_doc(ptr: *const u8, len: usize) {
+    let doc = input(ptr, len);
+    EDIT_DOC.with(|d| *d.borrow_mut() = doc);
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn math_edit(ptr: *const u8, len: usize, display: i32) -> usize {
+    let src = input(ptr, len);
+    let out = EDIT_DOC.with(|d| functor_paper::math_edit(&d.borrow(), &src, display != 0));
+    set_result(out)
+}

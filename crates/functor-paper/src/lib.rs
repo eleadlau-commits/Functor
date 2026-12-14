@@ -169,6 +169,39 @@ impl PageSession {
     }
 }
 
+thread_local! {
+    static EDIT_ENV: std::cell::RefCell<(u64, Option<math::MathEnv>)> = const { std::cell::RefCell::new((0, None)) };
+}
+
+fn env_for(doc_src: &str) -> math::MathEnv {
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    std::hash::Hash::hash(doc_src, &mut h);
+    let key = std::hash::Hasher::finish(&h);
+    EDIT_ENV.with(|c| {
+        let mut c = c.borrow_mut();
+        if c.0 != key || c.1.is_none() {
+            let mut diags = Diagnostics::default();
+            *c = (key, Some(doc::parse(doc_src, &mut diags).env));
+        }
+        c.1.clone().unwrap()
+    })
+}
+
+pub fn math_edit(doc_src: &str, src: &str, display: bool) -> String {
+    let env = env_for(doc_src);
+    let mut diags = Diagnostics::default();
+    let pos = |_: usize| (1, 1);
+    let node = {
+        let mut ctx = math::Ctx { env: &env, diags: &mut diags, pos: &pos, display };
+        math::parse_edit(src, &mut ctx)
+    };
+    let (svg, marks) = math::render_edit(&node, display);
+    let list = json::array(marks.iter().map(|m| {
+        json::Obj::new().num("s", m.s as f64).num("e", m.e as f64).raw("hole", if m.hole { "true" } else { "false" }).num("x", m.x).num("y", m.y).num("w", m.w).num("h", m.h).end()
+    }));
+    json::Obj::new().str("svg", &svg).raw("marks", list).end()
+}
+
 pub fn glyph_svg(recipe: &str) -> Option<String> {
     math::glyph_preview(recipe, &math::MathEnv::new())
 }
@@ -199,6 +232,97 @@ pub fn symbols_json() -> String {
 
 #[cfg(test)]
 mod tests {
+    fn formulas(text: &str) -> Vec<(String, bool)> {
+        let mut out = Vec::new();
+        let mut fence = false;
+        let mut block: Option<String> = None;
+        for line in text.lines() {
+            if line.trim_start().starts_with("```") {
+                fence = !fence;
+                continue;
+            }
+            if fence {
+                continue;
+            }
+            if let Some(b) = block.as_mut() {
+                if let Some(k) = line.find("$$") {
+                    b.push_str(&line[..k]);
+                    out.push((block.take().unwrap(), true));
+                } else {
+                    b.push_str(line);
+                    b.push('\n');
+                }
+                continue;
+            }
+            if line.trim_start().starts_with("$$") {
+                let rest = &line.trim_start()[2..];
+                if let Some(k) = rest.find("$$") {
+                    out.push((rest[..k].to_string(), true));
+                } else {
+                    block = Some(rest.to_string());
+                }
+                continue;
+            }
+            let mut parts = line.split('`').step_by(2).collect::<Vec<_>>().join(" ");
+            parts = parts.replace("\\$", "");
+            let bits: Vec<&str> = parts.split('$').collect();
+            for k in (1..bits.len().saturating_sub(1)).step_by(2) {
+                if !bits[k].trim().is_empty() {
+                    out.push((bits[k].to_string(), false));
+                }
+            }
+        }
+        out
+    }
+
+    fn plain(svg: &str) -> String {
+        let a = svg.find("fill=\"currentColor\"").unwrap();
+        let b = svg[a..].find('>').unwrap() + a;
+        format!("{}{}", &svg[..a], &svg[b..])
+    }
+
+    #[test]
+    fn edit_render_looks_the_same() {
+        let mut files = Vec::new();
+        for dir in ["../../docs/reference", "../../docs/reference/math", "../../docs/reference/structures", "../../docs/reference/symbols", "../../docs/reference/document", "../../docs/reference/help", "../../examples", "../../examples/gallery"] {
+            if let Ok(rd) = std::fs::read_dir(dir) {
+                for e in rd.flatten() {
+                    if e.path().extension().is_some_and(|x| x == "fn") {
+                        files.push(e.path());
+                    }
+                }
+            }
+        }
+        let mut n = 0;
+        for f in files {
+            let text = std::fs::read_to_string(&f).unwrap();
+            let mut diags = Diagnostics::default();
+            let env = doc::parse(&text, &mut diags).env;
+            for (src, display) in formulas(&text) {
+                let pos = |_: usize| (1, 1);
+                let mut d1 = Diagnostics::default();
+                let a = {
+                    let mut ctx = math::Ctx { env: &env, diags: &mut d1, pos: &pos, display };
+                    math::parse(&src, &mut ctx)
+                };
+                let mut d2 = Diagnostics::default();
+                let b = {
+                    let mut ctx = math::Ctx { env: &env, diags: &mut d2, pos: &pos, display };
+                    math::parse_edit(&src, &mut ctx)
+                };
+                let normal = plain(&math::render(&a, display, "x"));
+                let (edit, marks) = math::render_edit(&b, display);
+                assert_eq!(normal, plain(&edit), "{}: {src}", f.display());
+                assert_eq!(d1.finish().len(), d2.finish().len(), "{}: {src}", f.display());
+                if !src.trim().is_empty() {
+                    assert!(!marks.is_empty(), "{src}");
+                }
+                n += 1;
+            }
+        }
+        assert!(n > 300, "only {n} formulas");
+    }
+
     use super::*;
 
     const SAMPLE: &str = "---\nfunctor: 1\ntitle: Test\n---\n\nobject vec: F\nsym csum = sum.circle\nlet n = 3\n\n# Intro {#sec:intro}\n\nWe have $F = m a$ and {n} items, see @eq:main and @sec:intro.\n\n$$\ncsum_(k = 1)^n a_k = 0\n$$ {#eq:main}\n\n::: theorem {#thm:a title=\"Main\"}\nIf $x in.not A$ then @thm:a holds.\n:::\n";

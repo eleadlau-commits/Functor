@@ -10,6 +10,8 @@ const svgs = new Map();
 const seen = new Map();
 let enabled = false;
 let glyph = () => '';
+let render = null;
+let setDoc = () => {};
 let current = null;
 
 export const mathKey = (src) => src.replace(/\s+/g, ' ').trim();
@@ -86,7 +88,7 @@ class MathWidget extends WidgetType {
     const el = document.createElement(this.display ? 'div' : 'span');
     el.className = this.display ? 'cm-np-display' : 'cm-np-math';
     if (this.svg) el.innerHTML = this.svg;
-    else el.appendChild(staticMath(this.src, this.display, glyph));
+    else el.appendChild(staticMath(this.src, this.display, render));
     const tip = document.createElement('span');
     tip.className = 'cm-np-src';
     tip.textContent = this.src;
@@ -349,6 +351,7 @@ const field = StateField.define({
 function begin(view, m, atStart) {
   if (view.state.field(field).session) finish(view, 'after');
   setDocNames(view.state.doc.toString());
+  setDoc(view.state.doc.toString());
   const raw = view.state.sliceDoc(m.cfrom, m.cto);
   const lead = m.display ? (/^[ \t]*\n/.exec(raw)?.[0] ?? (raw.startsWith(' ') ? ' ' : '')) : '';
   const trail = m.display ? (/\n[ \t]*$/.exec(raw)?.[0] ?? (raw.endsWith(' ') ? ' ' : '')) : '';
@@ -356,6 +359,7 @@ function begin(view, m, atStart) {
     src: raw,
     display: m.display,
     glyph,
+    render,
     onChange(src) {
       const s = view.state.field(field).session;
       if (!s || s.field !== fieldObj) return;
@@ -576,6 +580,8 @@ export const notepadMode = {
   },
   init(opts) {
     glyph = opts.glyph;
+    render = opts.render;
+    setDoc = opts.doc;
     setNames(opts.names);
   },
   set(view, on, out) {

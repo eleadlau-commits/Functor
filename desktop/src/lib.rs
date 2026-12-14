@@ -290,6 +290,20 @@ async fn glyph(compiler: State<'_, Compiler>, recipe: String) -> Result<String, 
     on_compiler(compiler, move || functor_paper::glyph_svg(&recipe).unwrap_or_default()).await
 }
 
+#[derive(Default)]
+struct EditDoc(Mutex<String>);
+
+#[tauri::command]
+fn math_edit_doc(state: State<EditDoc>, doc: String) {
+    *state.0.lock().unwrap() = doc;
+}
+
+#[tauri::command]
+async fn math_edit(compiler: State<'_, Compiler>, state: State<'_, EditDoc>, src: String, display: bool) -> Result<String, String> {
+    let doc = state.0.lock().unwrap().clone();
+    on_compiler(compiler, move || functor_paper::math_edit(&doc, &src, display)).await
+}
+
 #[tauri::command]
 fn symbols() -> String {
     functor_paper::symbols_json()
@@ -434,6 +448,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .manage(Files::default())
+        .manage(EditDoc::default())
         .setup(|app| {
             load_std(app.handle());
             let store = glyph_store(app.handle());
@@ -450,6 +465,8 @@ pub fn run() {
             compile_parts,
             compile_pages,
             glyph,
+            math_edit_doc,
+            math_edit,
             symbols,
             initial_file,
             load_file,

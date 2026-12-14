@@ -84,38 +84,41 @@ function single(b) {
   return b.items.length === 1 && ['w', 'n', 'c', 'q'].includes(b.items[0].t) && b.items[0].s !== '\n';
 }
 
-export function serialize(b) {
+export function serialize(b, map, base = 0) {
   let out = '';
   let prev = null;
   for (const it of b.items) {
-    let s;
-    let kind;
-    if (it.t === 'frac') {
-      s = `fr.(${serialize(it.a)}, ${serialize(it.b)})`;
-      kind = 'w';
-    } else if (it.t === 'sqrt') {
-      s = `rt.(${serialize(it.a)})`;
-      kind = 'w';
-    } else if (it.t === 'sup' || it.t === 'sub') {
-      const mark = it.t === 'sup' ? '^' : '_';
-      s = mark + (single(it.a) ? serialize(it.a) : `(${serialize(it.a)})`);
+    if (it.t === 'sup' || it.t === 'sub') {
+      const start = base + out.length;
+      const one = single(it.a);
+      const inner = serialize(it.a, map, start + (one ? 1 : 2));
+      const s = (it.t === 'sup' ? '^' : '_') + (one ? inner : `(${inner})`);
+      map?.set(it, { s: start, e: start + s.length });
       out += s;
       prev = 'script';
       continue;
+    }
+    const kind = it.t === 'frac' || it.t === 'sqrt' ? 'w' : it.t;
+    const c = kind === 'c' ? it.s : '';
+    let gap = out && prev !== 'open' && prev !== 'nl';
+    if (kind === 'c' && [')', ',', ';', "'", '!', '\n'].includes(c)) gap = false;
+    if (kind === 'c' && c === '(' && (prev === 'w' || prev === 'close' || prev === 'script')) gap = false;
+    if (kind === 'n' && prev === 'n') gap = true;
+    const start = base + out.length + (gap ? 1 : 0);
+    let s;
+    if (it.t === 'frac') {
+      const a = serialize(it.a, map, start + 4);
+      s = `fr.(${a}, ${serialize(it.b, map, start + 6 + a.length)})`;
+    } else if (it.t === 'sqrt') {
+      s = `rt.(${serialize(it.a, map, start + 4)})`;
     } else if (it.t === 'w') {
       s = it.src ? it.s : bad.has(it.s) ? `"${it.s}"` : word(it.s);
-      kind = 'w';
-    } else {
-      s = it.s;
-      kind = it.t;
-    }
-    let gap = out && prev !== 'open' && prev !== 'nl';
-    if (kind === 'c' && [')', ',', ';', "'", '!', '\n'].includes(s)) gap = false;
-    if (kind === 'c' && s === '(' && (prev === 'w' || prev === 'close' || prev === 'script')) gap = false;
-    if (kind === 'n' && prev === 'n') gap = true;
+    } else s = it.s;
+    map?.set(it, { s: start, e: start + s.length });
     out += (gap ? ' ' : '') + s;
-    prev = s === '(' ? 'open' : s === ')' ? 'close' : s === '\n' ? 'nl' : kind;
+    prev = c === '(' ? 'open' : c === ')' ? 'close' : c === '\n' ? 'nl' : kind;
   }
+  map?.set(b, { s: base, e: base + out.length });
   return out;
 }
 
@@ -144,128 +147,304 @@ function order(root) {
   return list;
 }
 
-export function createField({ src, display, glyph, onChange, onExit, still }) {
+function boxOf(svg) {
+  const m = /viewBox="([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+)"/.exec(svg || '');
+  return m ? m.slice(1).map(Number) : [0, 0, 1, 1];
+}
+
+export function createField({ src, display, glyph, render, onChange, onExit }) {
   const root = parse(src.trim());
-  let caret = still ? { block: null, i: -1 } : { block: root, i: root.items.length };
+  let caret = { block: root, i: root.items.length };
   let join = false;
   let pick = null;
+  let anchor = null;
+  let drag = false;
   const el = document.createElement(display ? 'div' : 'span');
-  el.className = display ? 'mf mf-display' : 'mf';
+  el.className = display ? 'mf mf-display cm-np-display' : 'mf cm-np-math';
   el.tabIndex = 0;
   el.setAttribute('role', 'math');
+  const art = document.createElement('span');
+  art.className = 'mf-art';
+  const layer = document.createElement('span');
+  layer.className = 'mf-layer';
+  el.append(art, layer);
   const cache = new Map();
+  let map = new Map();
+  let shown = { src: null, svg: '', marks: [], box: [0, 0, 1, 1] };
+  let asked = null;
+  let seq = 0;
 
   function changed() {
     draw();
     onChange(serialize(root));
   }
 
-  function glyphOf(s) {
-    if (!cache.has(s)) {
-      cache.set(s, null);
-      const keep = (svg) => {
-        cache.set(s, svg || '');
-        if (!svg && s.includes('.')) bad.add(s);
+  function check(s) {
+    if (cache.has(s)) return;
+    cache.set(s, null);
+    const keep = (svg) => {
+      cache.set(s, svg || '');
+      if (!svg) {
+        bad.add(s);
         if (el.isConnected) {
           draw();
-          if (!svg && s.includes('.')) onChange(serialize(root));
-        }
-      };
-      const got = glyph(s);
-      if (got && typeof got.then === 'function') got.then(keep, () => cache.set(s, ''));
-      else {
-        cache.set(s, got || '');
-        if (!got && s.includes('.')) bad.add(s);
-      }
-    }
-    return cache.get(s);
-  }
-
-  function drawItem(it, b, i) {
-    let n;
-    if (it.t === 'w') {
-      n = document.createElement('span');
-      n.className = 'mf-w';
-      const plain = it.s.length === 1;
-      const svg = plain || it.s.endsWith('.') || it.s in SPACES ? '' : glyphOf(it.s);
-      if (it.s in SPACES) {
-        n.className = 'mf-space';
-        n.style.width = `${Math.max(SPACES[it.s], 0.25)}em`;
-        n.title = it.s;
-      } else if (svg) {
-        n.classList.add('mf-g');
-        n.innerHTML = svg;
-      } else if (it.s.includes('.')) {
-        n.classList.add('mf-text');
-        n.textContent = it.s;
-      } else {
-        for (const ch of it.s) {
-          const c = document.createElement('i');
-          c.textContent = ch;
-          n.appendChild(c);
+          onChange(serialize(root));
         }
       }
-    } else if (it.t === 'n' || it.t === 'q') {
-      n = document.createElement('span');
-      n.className = it.t === 'n' ? 'mf-n' : 'mf-q';
-      n.textContent = it.t === 'q' ? it.s.replace(/^"|"$/g, '') : it.s;
-    } else if (it.t === 'c') {
-      if (it.s === '\n') {
-        n = document.createElement('br');
-      } else {
-        n = document.createElement('span');
-        n.className = BIN.has(it.s) ? 'mf-c mf-bin' : REL.has(it.s) ? 'mf-c mf-rel' : it.s === ',' ? 'mf-c mf-punct' : 'mf-c';
-        n.textContent = SHOW[it.s] || it.s;
-      }
-    } else if (it.t === 'frac') {
-      n = document.createElement('span');
-      n.className = 'mf-frac';
-      const top = drawBlock(it.a);
-      top.classList.add('mf-num');
-      const bot = drawBlock(it.b);
-      bot.classList.add('mf-den');
-      n.append(top, bot);
-    } else if (it.t === 'sqrt') {
-      n = document.createElement('span');
-      n.className = 'mf-sqrt';
-      const sign = document.createElement('span');
-      sign.className = 'mf-radical';
-      sign.textContent = '√';
-      const body = drawBlock(it.a);
-      body.classList.add('mf-radicand');
-      n.append(sign, body);
-    } else {
-      n = drawBlock(it.a);
-      n.classList.add(it.t === 'sup' ? 'mf-sup' : 'mf-sub');
+    };
+    const got = glyph(s);
+    if (got && typeof got.then === 'function') got.then(keep, () => cache.set(s, ''));
+    else {
+      cache.set(s, got || '');
+      if (!got) bad.add(s);
     }
-    n.mfAt = { block: b, i };
-    if (pick && pick.block === b && i >= Math.min(pick.a, pick.b) && i < Math.max(pick.a, pick.b)) n.classList.add('mf-picked');
-    return n;
   }
 
-  function drawBlock(b) {
-    const n = document.createElement('span');
-    n.className = 'mf-block' + (b.items.length ? '' : ' mf-empty');
-    n.mfBlock = b;
-    b.items.forEach((it, i) => {
-      if (caret.block === b && caret.i === i) n.appendChild(caretEl());
-      n.appendChild(drawItem(it, b, i));
+  function names(b) {
+    for (const it of b.items) {
+      if (it.t === 'w' && it.s.includes('.') && !it.s.endsWith('.') && !it.src) check(it.s);
+      blocksOf(it).forEach(names);
+    }
+  }
+
+  function path(slot) {
+    const list = [{ block: slot.block, lo: slot.i, hi: slot.i }];
+    let b = slot.block;
+    for (let p = parentOf(root, b); p; p = parentOf(root, p.block)) {
+      list.push({ block: p.block, lo: p.index, hi: p.index + 1 });
+      b = p.block;
+    }
+    return list;
+  }
+
+  function lift(a, z) {
+    const pa = path(a);
+    const pz = path(z);
+    for (const x of pa) {
+      const y = pz.find((q) => q.block === x.block);
+      if (y) {
+        const lo = Math.min(x.lo, y.lo);
+        const hi = Math.max(x.hi, y.hi);
+        return lo === hi ? null : { block: x.block, a: lo, b: hi };
+      }
+    }
+    return null;
+  }
+
+  function extend(move) {
+    if (!anchor || !pick) anchor = { ...caret };
+    join = false;
+    move();
+    pick = lift(anchor, caret);
+    if (!pick) anchor = null;
+    paint();
+  }
+
+  function picked() {
+    if (!pick) return '';
+    return serialize(block(pick.block.items.slice(Math.min(pick.a, pick.b), Math.max(pick.a, pick.b))));
+  }
+
+  function cut() {
+    const lo = Math.min(pick.a, pick.b);
+    pick.block.items.splice(lo, Math.abs(pick.a - pick.b));
+    caret = { block: pick.block, i: lo };
+    pick = null;
+    anchor = null;
+  }
+
+  function split() {
+    walk(root, (b) => {
+      for (let i = b.items.length - 1; i >= 0; i--) {
+        const it = b.items[i];
+        if (it.t !== 'w' || it.src || it.s.length < 2 || it.s.includes('.') || word(it.s) === it.s) continue;
+        if (join && caret.block === b && caret.i === i + 1) continue;
+        const parts = [...it.s].map((c) => ({ t: 'w', s: c }));
+        b.items.splice(i, 1, ...parts);
+        if (caret.block === b && caret.i > i) caret.i += parts.length - 1;
+        if (anchor && anchor.block === b && anchor.i > i) anchor.i += parts.length - 1;
+      }
     });
-    if (caret.block === b && caret.i === b.items.length) n.appendChild(caretEl());
-    return n;
-  }
-
-  function caretEl() {
-    const c = document.createElement('span');
-    c.className = 'mf-caret';
-    return c;
   }
 
   function draw() {
-    el.textContent = '';
-    const top = drawBlock(root);
-    top.classList.add('mf-root');
-    el.appendChild(top);
+    split();
+    names(root);
+    map = new Map();
+    const text = serialize(root, map);
+    if (text === shown.src) return paint();
+    if (text === asked) return;
+    asked = text;
+    const n = ++seq;
+    const take = (out) => {
+      if (n !== seq) return;
+      asked = null;
+      shown = { src: text, svg: out.svg, marks: out.marks, box: boxOf(out.svg) };
+      art.innerHTML = out.svg;
+      paint();
+    };
+    const got = render(text, display);
+    if (got && typeof got.then === 'function') got.then(take, () => {});
+    else take(got);
+  }
+
+  function inside(r) {
+    return shown.marks.filter((m) => m.s >= r.s && m.e <= r.e && !(m.s === m.e && (m.s === r.e && r.s !== r.e)));
+  }
+
+  function around(r) {
+    let best = null;
+    for (const m of shown.marks) if (m.s <= r.s && m.e >= r.e && (m.s < r.s || m.e > r.e) && (!best || m.e - m.s < best.e - best.s)) best = m;
+    return best;
+  }
+
+  function leftOf(it) {
+    const r = map.get(it);
+    if (!r) return null;
+    const list = inside(r);
+    if (list.length) {
+      const m = list.reduce((a, b) => (b.x < a.x ? b : a));
+      return { x: m.x, y: m.y, h: m.h };
+    }
+    const m = around(r);
+    return m && m.s === r.s ? { x: m.x, y: m.y, h: m.h } : null;
+  }
+
+  function rightOf(it, b, i) {
+    const r = map.get(it);
+    if (!r) return null;
+    const script = it.t === 'sup' || it.t === 'sub';
+    const next = b.items[i + 1];
+    if (script && !(next && (next.t === 'sup' || next.t === 'sub'))) {
+      const m = around(r);
+      if (m && m.e === r.e) return { x: m.x + m.w, y: m.y, h: m.h };
+    }
+    const list = inside(r);
+    if (list.length) {
+      const m = list.reduce((a, c) => (c.x + c.w > a.x + a.w ? c : a));
+      return { x: m.x + m.w, y: m.y, h: m.h };
+    }
+    const m = around(r);
+    return m && m.e === r.e ? { x: m.x + m.w, y: m.y, h: m.h } : null;
+  }
+
+  function hole(b) {
+    const r = map.get(b);
+    if (!r) return null;
+    let best = null;
+    for (const m of shown.marks) if (m.hole && m.s <= r.s && m.e >= r.s && (!best || m.e - m.s < best.e - best.s)) best = m;
+    return best;
+  }
+
+  function spot(b, i) {
+    if (!b.items.length) {
+      const m = hole(b);
+      if (m) return { x: m.x + m.w / 2, y: m.y, h: m.h };
+    }
+    if (i > 0) {
+      const p = rightOf(b.items[i - 1], b, i - 1);
+      if (p) return p;
+    }
+    if (i < b.items.length) {
+      const p = leftOf(b.items[i]);
+      if (p) return p;
+    }
+    if (i > 0 && i === b.items.length) {
+      for (let k = i - 1; k >= 0; k--) {
+        const p = rightOf(b.items[k], b, k);
+        if (p) return p;
+      }
+    }
+    for (let k = i; k < b.items.length; k++) {
+      const p = leftOf(b.items[k]);
+      if (p) return p;
+    }
+    const [x, y, , h] = shown.box;
+    return { x: b === root && i === 0 ? x : shown.box[0] + shown.box[2], y, h };
+  }
+
+  function scale() {
+    const svg = art.querySelector('svg');
+    if (!svg) return null;
+    const r = svg.getBoundingClientRect();
+    const o = el.getBoundingClientRect();
+    const [bx, by, bw, bh] = shown.box;
+    const k = r.width / bw;
+    return { k, at: (x, y) => [r.left - o.left + (x - bx) * k, r.top - o.top + (y - by) * k], r, o };
+  }
+
+  function put(cls, x, y, w, h) {
+    const d = document.createElement('span');
+    d.className = cls;
+    d.style.left = `${x}px`;
+    d.style.top = `${y}px`;
+    d.style.width = `${w}px`;
+    d.style.height = `${h}px`;
+    layer.appendChild(d);
+  }
+
+  function paint() {
+    layer.textContent = '';
+    if (!el.isConnected) return;
+    const f = scale();
+    if (!f) return;
+    walk(root, (b) => b.items.forEach((it) => {
+      if (it.t === 'w' && it.s in SPACES && SPACES[it.s] > 0.5) {
+        const r = map.get(it);
+        const m = r && shown.marks.find((x) => x.s === r.s && x.e === r.e);
+        if (m) {
+          const [x, y] = f.at(m.x, m.y + m.h * 0.7);
+          put('mf-quad', x, y, m.w * f.k, m.h * 0.15 * f.k);
+        }
+      }
+    }));
+    if (pick) {
+      const lo = Math.min(pick.a, pick.b);
+      const hi = Math.max(pick.a, pick.b);
+      const a = spot(pick.block, lo);
+      const z = spot(pick.block, hi);
+      let top = Math.min(a.y, z.y);
+      let bot = Math.max(a.y + a.h, z.y + z.h);
+      for (let k = lo; k < hi; k++) {
+        const r = map.get(pick.block.items[k]);
+        if (r) for (const m of shown.marks) if (m.s >= r.s && m.e <= r.e) {
+          top = Math.min(top, m.y);
+          bot = Math.max(bot, m.y + m.h);
+        }
+      }
+      const [x0, y0] = f.at(a.x, top);
+      const [x1, y1] = f.at(z.x, bot);
+      put('mf-pick', Math.min(x0, x1), y0, Math.abs(x1 - x0), y1 - y0);
+    }
+    const c = spot(caret.block, caret.i);
+    const [x, y] = f.at(c.x, c.y);
+    put('mf-caret', x - 0.75, y, 1.5, Math.max(c.h * f.k, 8));
+  }
+
+  function slots() {
+    const list = [];
+    walk(root, (b) => {
+      for (let i = 0; i <= b.items.length; i++) list.push({ block: b, i, p: spot(b, i) });
+    });
+    return list;
+  }
+
+  function nearest(e) {
+    const f = scale();
+    if (!f) return null;
+    const x = (e.clientX - f.r.left) / f.k + shown.box[0];
+    const y = (e.clientY - f.r.top) / f.k + shown.box[1];
+    let best = null;
+    let cost = Infinity;
+    for (const s of slots()) {
+      const dy = y < s.p.y ? s.p.y - y : y > s.p.y + s.p.h ? y - s.p.y - s.p.h : 0;
+      const d = Math.abs(x - s.p.x) + dy * 3 + (s.block.items.length ? 0 : -60);
+      if (d < cost) {
+        cost = d;
+        best = s;
+      }
+    }
+    return best;
   }
 
   function insert(it) {
@@ -459,9 +638,12 @@ export function createField({ src, display, glyph, onChange, onExit, still }) {
   }
 
   el.addEventListener('keydown', (e) => {
-    if (still) return;
     const k = e.key;
     if (['Shift', 'Control', 'Alt', 'Meta', 'CapsLock'].includes(k)) return;
+    if (k.length !== 1 && k !== 'Backspace' && join) {
+      join = false;
+      draw();
+    }
     const mod = e.ctrlKey || e.metaKey;
     let edit = false;
     if (mod && /^[zy]$/i.test(k)) {
@@ -472,26 +654,33 @@ export function createField({ src, display, glyph, onChange, onExit, still }) {
     if (mod && k.toLowerCase() === 'a') {
       e.preventDefault();
       pick = { block: root, a: 0, b: root.items.length };
+      anchor = { block: root, i: 0 };
       caret = { block: root, i: root.items.length };
       draw();
       return;
     }
-    if (mod || e.altKey) return;
-    if (e.shiftKey && (k === 'ArrowRight' || k === 'ArrowLeft')) {
+    if (mod && e.shiftKey && (k === 'ArrowRight' || k === 'ArrowLeft')) {
       e.preventDefault();
-      const b = caret.block;
-      if (!pick || pick.block !== b) pick = { block: b, a: caret.i, b: caret.i };
-      pick.b = Math.max(0, Math.min(b.items.length, pick.b + (k === 'ArrowRight' ? 1 : -1)));
-      caret = { block: b, i: pick.b };
-      if (pick.a === pick.b) pick = null;
-      draw();
+      e.stopPropagation();
+      extend(() => {
+        const end = k === 'ArrowRight' ? caret.block.items.length : 0;
+        if (caret.i === end) k === 'ArrowRight' ? right() : left();
+        else caret = { block: caret.block, i: end };
+      });
+      return;
+    }
+    if (mod || e.altKey) return;
+    if (e.shiftKey && ['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(k)) {
+      e.preventDefault();
+      extend(() => {
+        if (k === 'ArrowRight') right();
+        else if (k === 'ArrowLeft') left();
+        else caret = { block: root, i: k === 'Home' ? 0 : root.items.length };
+      });
       return;
     }
     if (pick && (k === 'Backspace' || k === 'Delete' || (k.length === 1 && k !== '$'))) {
-      const lo = Math.min(pick.a, pick.b);
-      pick.block.items.splice(lo, Math.abs(pick.a - pick.b));
-      caret = { block: pick.block, i: lo };
-      pick = null;
+      cut();
       if (k === 'Backspace' || k === 'Delete') {
         e.preventDefault();
         changed();
@@ -499,6 +688,7 @@ export function createField({ src, display, glyph, onChange, onExit, still }) {
       }
     }
     pick = null;
+    anchor = null;
     if (k === 'ArrowRight') {
       join = false;
       if (!right()) return onExit('after') || e.preventDefault();
@@ -539,38 +729,94 @@ export function createField({ src, display, glyph, onChange, onExit, still }) {
   });
 
   el.addEventListener('mousedown', (e) => {
-    if (still) return;
     e.stopPropagation();
     e.preventDefault();
     el.focus();
-    let n = e.target;
-    while (n && n !== el && !n.mfAt && !n.mfBlock) n = n.parentNode;
-    if (n && n.mfAt) {
-      const r = n.getBoundingClientRect();
-      const after = e.clientX > r.left + r.width / 2;
-      const it = n.mfAt.block.items[n.mfAt.i];
-      if (blocksOf(it).length && !after) enter(it, false);
-      else caret = { block: n.mfAt.block, i: n.mfAt.i + (after ? 1 : 0) };
-    } else if (n && n.mfBlock) {
-      caret = { block: n.mfBlock, i: n.mfBlock.items.length };
-    }
-    join = false;
-    pick = null;
-    draw();
-  });
-
-  el.addEventListener('dblclick', (e) => {
-    if (still) return;
-    let n = e.target;
-    while (n && n !== el && !n.mfAt) n = n.parentNode;
-    if (n && n.mfAt) {
-      pick = { block: n.mfAt.block, a: n.mfAt.i, b: n.mfAt.i + 1 };
-      caret = { block: n.mfAt.block, i: n.mfAt.i + 1 };
+    if (join) {
+      join = false;
       draw();
     }
+    const s = nearest(e);
+    if (e.shiftKey && s) {
+      extend(() => {
+        caret = { block: s.block, i: s.i };
+      });
+      return;
+    }
+    if (s) caret = { block: s.block, i: s.i };
+    join = false;
+    pick = null;
+    anchor = { ...caret };
+    drag = true;
+    window.addEventListener('mousemove', follow);
+    window.addEventListener('mouseup', stop);
+    paint();
   });
 
-  el.addEventListener('blur', () => !still && setTimeout(() => {
+  function follow(e) {
+    if (!drag || !(e.buttons & 1)) return stop();
+    const s = nearest(e);
+    if (!s) return;
+    caret = { block: s.block, i: s.i };
+    pick = lift(anchor, caret);
+    paint();
+  }
+
+  function stop() {
+    drag = false;
+    window.removeEventListener('mousemove', follow);
+    window.removeEventListener('mouseup', stop);
+  }
+
+  el.addEventListener('dblclick', (e) => {
+    const s = nearest(e);
+    if (!s || !s.block.items.length) return;
+    const items = s.block.items;
+    let i = Math.min(s.i, items.length - 1);
+    const letter = (x) => x && x.t === 'w' && x.s.length === 1 && /[A-Za-z]/.test(x.s);
+    let lo = i;
+    let hi = i + 1;
+    if (letter(items[i])) {
+      while (letter(items[lo - 1])) lo--;
+      while (letter(items[hi])) hi++;
+    }
+    pick = { block: s.block, a: lo, b: hi };
+    anchor = { block: s.block, i: lo };
+    caret = { block: s.block, i: hi };
+    paint();
+  });
+
+  el.addEventListener('copy', (e) => {
+    e.stopPropagation();
+    if (!pick) return;
+    e.preventDefault();
+    e.clipboardData.setData('text/plain', picked());
+  });
+
+  el.addEventListener('cut', (e) => {
+    e.stopPropagation();
+    if (!pick) return;
+    e.preventDefault();
+    e.clipboardData.setData('text/plain', picked());
+    cut();
+    changed();
+  });
+
+  el.addEventListener('paste', (e) => {
+    e.stopPropagation();
+    e.preventDefault();
+    const text = e.clipboardData.getData('text/plain').replace(/^\s*\$+|\$+\s*$/g, '').trim();
+    if (!text) return;
+    if (pick) cut();
+    const items = parse(text).items;
+    caret.block.items.splice(caret.i, 0, ...items);
+    caret.i += items.length;
+    join = false;
+    changed();
+  });
+
+  el.addEventListener('focus', () => paint());
+  el.addEventListener('blur', () => setTimeout(() => {
     if (!el.contains(document.activeElement)) onExit('blur');
   }, 0));
 
@@ -606,9 +852,14 @@ export function createField({ src, display, glyph, onChange, onExit, still }) {
   };
 }
 
-export function staticMath(src, display, glyph) {
-  const f = createField({ src, display, glyph, onChange() {}, onExit() {}, still: true });
-  f.el.removeAttribute('tabindex');
-  f.el.classList.add('mf-still');
-  return f.el;
+export function staticMath(src, display, render) {
+  const el = document.createElement('span');
+  el.className = 'mf-art';
+  const put = (out) => {
+    el.innerHTML = out?.svg || '';
+  };
+  const got = render ? render(src.trim(), display) : null;
+  if (got && typeof got.then === 'function') got.then(put, () => {});
+  else put(got);
+  return el;
 }

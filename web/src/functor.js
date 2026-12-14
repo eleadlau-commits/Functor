@@ -97,6 +97,12 @@ export async function loadFunctor(url) {
       if (!glyphCache.has(recipe)) glyphCache.set(recipe, call(w.glyph, recipe));
       return glyphCache.get(recipe);
     },
+    mathDoc(doc) {
+      callRaw(w.math_edit_doc, doc);
+    },
+    mathEdit(src, display) {
+      return JSON.parse(call(w.math_edit, src, display ? 1 : 0));
+    },
     symbols() {
       return JSON.parse(read(w.symbols()));
     },
@@ -137,6 +143,12 @@ export async function loadNative() {
     async glyph(recipe) {
       if (!glyphCache.has(recipe)) glyphCache.set(recipe, await invoke('glyph', { recipe }));
       return glyphCache.get(recipe);
+    },
+    mathDoc(doc) {
+      return invoke('math_edit_doc', { doc });
+    },
+    async mathEdit(src, display) {
+      return JSON.parse(await invoke('math_edit', { src, display }));
     },
     async symbols() {
       return JSON.parse(await invoke('symbols'));

@@ -899,7 +899,7 @@ async function main() {
   });
   inspect = createInspector(fn, (t, svg) => dock.update('symbol', { t, svg: svg || previewGlyph(t), fix: fixFor(t) }));
   const info = await fn.symbols();
-  notepadMode.init({ glyph: (r) => fn.glyph(r), names: info.names.map((n) => n.name) });
+  notepadMode.init({ glyph: (r) => fn.glyph(r), render: (src, display) => fn.mathEdit(src, display), doc: (text) => fn.mathDoc(text), names: info.names.map((n) => n.name) });
   extensions = [
     basicSetup,
     keymap.of([indentWithTab]),
