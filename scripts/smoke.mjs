@@ -260,7 +260,7 @@ try {
   await page.click('.cm-content');
 
   await page.keyboard.press('Control+a');
-  await page.keyboard.insertText('---\nfunctor: 1\n---\n\n# Top\n\nSome **bold** and $frac(a, )$.\n\n$$\nx^2\n$$\n\nEnd');
+  await page.keyboard.insertText('---\nfunctor: 1\n---\n\n# Top\n\nSome **bold** and $fr.(a, )$.\n\n$$\nx^2\n$$\n\nEnd');
   await page.waitForTimeout(400);
   await page.keyboard.press('Control+e');
   await page.waitForSelector('.cm-np-display svg', { timeout: 5000 });
@@ -285,16 +285,16 @@ try {
   if (await page.locator('.cm-np-math').count()) fail('Notepad mode does not turn off');
   const mathTyped = await page.textContent('.cm-content');
   console.log('math field:', /\$[^$]*\$/.exec(mathTyped)?.[0]);
-  if (!mathTyped.includes('$frac(a, ) + frac(b, 2)$')) fail('the math field did not write frac(a, ) + frac(b, 2)');
+  if (!mathTyped.includes('$fr.(a, ) + fr.(b, 2)$')) fail('the math field did not write fr.(a, ) + fr.(b, 2)');
   await page.keyboard.press('Control+a');
-  await page.keyboard.type('---\nfunctor: 1\n---\n\nobject vec: v\n\n$$\nnorm(v) = (v).vbar.x2\n$$\n\nVector $v$');
+  await page.keyboard.type('---\nfunctor: 1\n---\n\nobject vec: v\n\n$$\nnorm.(v) = (v).vbar.x2\n$$\n\nVector $v$');
   await page.keyboard.press('ArrowLeft');
   await page.waitForSelector('#panel-symbol .insp-layers', { timeout: 5000 });
   const layers = await page.locator('#panel-symbol .insp-layers li').allTextContents();
   console.log('inspector:', layers);
   if (layers.length !== 4 || !layers[0].includes('object vec: v') || !layers[2].includes('v.arrow')) fail('inspector does not show the four layers of v');
   const notes = await page.locator('#panel-problems li').allTextContents();
-  if (!notes.some((t) => t.includes('Write norm(v).'))) fail('no notation warning for (v).vbar.x2');
+  if (!notes.some((t) => t.includes('Write norm.(v).'))) fail('no notation warning for (v).vbar.x2');
   if (shots) await page.screenshot({ path: `${shots}/site-inspector.png` });
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('ArrowUp');
@@ -318,7 +318,7 @@ try {
   await popup.waitForSelector('#panel li.warning', { timeout: 5000 });
   const popped = await popup.locator('#panel li').allTextContents();
   console.log('popped problems:', popped);
-  if (!popped.some((t) => t.includes('Write norm(v).'))) fail('the popped problems window does not show the warning');
+  if (!popped.some((t) => t.includes('Write norm.(v).'))) fail('the popped problems window does not show the warning');
   if (await page.locator('#panel-problems:not([hidden])').count()) fail('the problems panel stays in the editor after pop-out');
   if ((await page.getAttribute('#show-problems', 'aria-pressed')) !== 'true') fail('the Problems button does not show the panel as open');
   await page.keyboard.press('Control+End');
@@ -342,7 +342,7 @@ try {
   if (!(await page.locator('#dock-bottom[hidden]').count())) fail('the bottom dock stays open with no panel');
 
   await page.click('#panel-symbol .insp-fix');
-  await page.waitForFunction(() => document.querySelector('.cm-content').textContent.includes('norm(v) = norm(v)'), null, { timeout: 5000 }).catch(() => fail('the inspector fix did not change the source'));
+  await page.waitForFunction(() => document.querySelector('.cm-content').textContent.includes('norm.(v) = norm.(v)'), null, { timeout: 5000 }).catch(() => fail('the inspector fix did not change the source'));
 
   await page.click('.cm-content');
   await page.keyboard.press('Control+k');
@@ -425,7 +425,7 @@ try {
 
   const long = ['---\nfunctor: 1\ntitle: Long notes\n---\n\nobject vec: v\n\n'];
   for (let i = 0; i < 40; i++) {
-    long.push(`# Part ${i} {#sec:p${i}}\n\nWe use $f_${i}(x) = sum_(k = 0)^n a_k x^k$ and $theta.hat$ with plain words to fill the line.^[Note ${i}.]\n\n$$\nintegral_0^1 g(t) dd t = ${i}\n$$ {#eq:e${i}}\n\n::: theorem {#thm:t${i}}\nBy @eq:e${i} and @sec:p${i}, $v + norm(v)$ holds.\n:::\n\n`);
+    long.push(`# Part ${i} {#sec:p${i}}\n\nWe use $f_${i}(x) = sum_(k = 0)^n a_k x^k$ and $theta.hat$ with plain words to fill the line.^[Note ${i}.]\n\n$$\nintegral_0^1 g(t) dd t = ${i}\n$$ {#eq:e${i}}\n\n::: theorem {#thm:t${i}}\nBy @eq:e${i} and @sec:p${i}, $v + norm.(v)$ holds.\n:::\n\n`);
   }
   const base = long.join('');
   const wide = base.replace('object vec: v', 'object vec: v, w');

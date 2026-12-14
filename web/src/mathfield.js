@@ -22,8 +22,8 @@ export function parse(src) {
       const x = t[k];
       if (depth === 0 && stops.includes(x)) break;
       k++;
-      const call = x.replace(/\.$/, '');
-      if ((call === 'frac' || call === 'sqrt') && peek() === '(') {
+      const call = { 'fr.': 'frac', 'rt.': 'sqrt' }[x];
+      if (call && peek() === '(') {
         k++;
         const a = group([',', ')']);
         let c = block();
@@ -438,8 +438,8 @@ export function createField({ src, display, glyph, onChange, onExit, still }) {
     if (ch === '_') return script('sub');
     if (ch === ' ') return;
     if (ch === '(') {
-      const call = prev && prev.t === 'w' ? prev.s.replace(/\.$/, '') : '';
-      if (call === 'sqrt' || call === 'frac') {
+      const call = prev && prev.t === 'w' ? { 'fr.': 'frac', 'rt.': 'sqrt' }[prev.s] : '';
+      if (call) {
         b.items.splice(caret.i - 1, 1);
         caret.i--;
         const it = call === 'sqrt' ? { t: 'sqrt', a: block() } : { t: 'frac', a: block(), b: block() };

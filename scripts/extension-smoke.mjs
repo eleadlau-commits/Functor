@@ -20,11 +20,11 @@ pre { margin: 0; padding: 12px; overflow-x: auto; }
 </style></head><body>
 <div class="msg">
 <p>The sum of the first n numbers:</p>
-<div class="code-box"><div class="label">fn</div><pre><code class="language-fn">sum_(i=1)^n i = frac(n(n+1), 2)</code></pre></div>
+<div class="code-box"><div class="label">fn</div><pre><code class="language-fn">sum_(i=1)^n i = fr.(n(n+1), 2)</code></pre></div>
 <p>A matrix and a short text with inline math:</p>
 <div class="code-box"><div class="label">functor</div><pre><code class="language-functor">set mat(fence: brack)
 
-Let $A = mat(1, 2; 3, 4)$ and $x in R.bb^2$. Then $A x = b$ has one solution when $det A eq.not 0$.</code></pre></div>
+Let $A = mat.(1, 2; 3, 4)$ and $x in R.bb^2$. Then $A x = b$ has one solution when $det A eq.not 0$.</code></pre></div>
 <p>Inline: the hat is <code>fn: theta.hat</code> and the set is <code>fn: R.bb</code>. Normal code: <code>let x = 1</code>.</p>
 <div class="code-box"><div class="label">python</div><pre><code class="language-python">print("not functor")</code></pre></div>
 <div class="code-box" id="stream"><div class="label">fn</div><pre><code class="language-fn"></code></pre></div>
@@ -46,7 +46,7 @@ const p = await ctx.newPage();
 p.on('console', (m) => m.type() === 'error' && console.error('console:', m.text()));
 await p.goto('https://claude.ai/chat/test');
 
-const stream = 'integral_0^1 x^2 d x = frac(1, 3)';
+const stream = 'integral_0^1 x^2 d x = fr.(1, 3)';
 for (let i = 1; i <= stream.length; i += 4) {
   await p.evaluate((t) => (document.querySelector('#stream code').textContent = t), stream.slice(0, i));
   await p.waitForTimeout(60);

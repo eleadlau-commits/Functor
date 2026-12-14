@@ -8,7 +8,7 @@ const cases = [
   ['---\nfunctor: 1\ntitle: Teh notes\nauthor: Zed Qx\n---\n\nHi there.', ['Teh', 'notes', 'Hi', 'there']],
   ['object vec: v\nsym csum = sum.circle\nset mat(fence: brack)\nlet n = 3\n\nWords.', ['Words']],
   ['```fn\nbad wrods\n```\nGood.', ['Good']],
-  ['$$\nfrac(a, b) "iff"\n$$ {#eq:x}\nAfter.', ['After']],
+  ['$$\nfr.(a, b) "iff"\n$$ {#eq:x}\nAfter.', ['After']],
   ['See @eq:newton and @thm:main [@knuth84] for {n} in `code`.', ['See', 'and', 'for', 'in']],
   ['::: theorem {#thm:a title="Closed sums"}\nBody text.\n:::', ['Closed', 'sums', 'Body', 'text']],
   ['A [link](https://example.com/wrods) and ![alt](plot.svg) at https://x.org/teh.', ['link', 'and', 'alt', 'at']],
