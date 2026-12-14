@@ -1,0 +1,69 @@
+---
+functor: 1
+title: Uniform convergence
+author: Functor examples
+date: Analysis II, lecture 4
+---
+
+set document(style: lecture)
+set greek(epsilon: alt)
+let n = 4
+
+# Two kinds of convergence {#sec:kinds}
+
+Let $D subseteq R.bb$ and let $f_n : D to R.bb$ be functions. There are two ways in which the sequence $(f_n)$ can go to a function $f$.
+
+::: definition {#def:pointwise title="Pointwise convergence"}
+The sequence $(f_n)$ *converges pointwise* to $f$ when, for each $x in D$,
+$$
+lim_(n to infty) f_n(x) = f(x).
+$$
+:::
+
+::: definition {#def:uniform title="Uniform convergence"}
+The sequence $(f_n)$ *converges uniformly* to $f$ when
+$$
+lim_(n to infty) sup_(x in D) abs(f_n(x) - f(x)) = 0.
+$$ {#eq:uniform}
+:::
+
+In words: in @def:pointwise the speed can change from point to point. In @def:uniform one $N$ works for every $x$ at the same time.^[The order of the quantifiers is the whole difference: $forall epsilon thin exists N thin forall x$ against $forall epsilon thin forall x thin exists N$.]
+
+::: example {#ex:power}
+Let $f_n(x) = x^n$ on $D = [0, 1]$. Then
+$$
+f(x) = lim_(n to infty) x^n = cases(0, 0 le x lt 1; 1, x = 1).
+$$
+Each $f_n$ is continuous, but $f$ is not. So the convergence is not uniform, by @thm:limit below.
+:::
+
+# Uniform limits keep continuity {#sec:limit}
+
+::: theorem {#thm:limit}
+If each $f_n$ is continuous at $a in D$ and $f_n to f$ uniformly on $D$, then $f$ is continuous at $a$.
+:::
+
+::: proof
+Let $epsilon gt 0$. By @eq:uniform there is an $N$ with $abs(f_N(x) - f(x)) lt epsilon / 3$ for all $x in D$. As $f_N$ is continuous at $a$, there is a $delta gt 0$ with $abs(f_N(x) - f_N(a)) lt epsilon / 3$ when $abs(x - a) lt delta$. Then
+$$
+abs(f(x) - f(a)) le abs(f(x) - f_N(x)) + abs(f_N(x) - f_N(a)) + abs(f_N(a) - f(a))
+                 lt epsilon / 3 + epsilon / 3 + epsilon / 3 = epsilon.
+$$
+:::
+
+# Integrals and series {#sec:integrals}
+
+::: theorem {#thm:integral}
+If $f_n to f$ uniformly on $[a, b]$ and each $f_n$ is integrable, then
+$$
+lim_(n to infty) integral_a^b f_n(x) dd x = integral_a^b f(x) dd x.
+$$
+:::
+
+::: corollary {#cor:weierstrass title="Weierstrass M-test"}
+If $abs(g_k(x)) le M_k$ for all $x in D$ and $sum_(k = 1)^infty M_k lt infty$, then $sum_k g_k$ converges uniformly on $D$.
+:::
+
+::: remark {numbering=none}
+@ex:power shows that @thm:limit can fail for pointwise limits. For homework, do exercises 1 to {n} on sheet 4.
+:::
