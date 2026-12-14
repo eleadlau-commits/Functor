@@ -1,0 +1,22 @@
+name: Symbol or notation
+description: A symbol, operation or notation that Functor cannot write well.
+labels: [symbols]
+body:
+  - type: textarea
+    id: meaning
+    attributes:
+      label: What it means
+      description: The mathematics, in words. Where is it used?
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: What you write today
+      description: Your best Functor try. LaTeX is fine too.
+      render: text
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Your idea for a recipe
+      description: For example `sum.circle` or `in.not`. Optional.
