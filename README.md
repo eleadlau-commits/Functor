@@ -4,6 +4,7 @@
 
 <p align="center">
 <a href="https://github.com/eleadlau-commits/Functor/releases">Download</a> ·
+<a href="https://eleadlau-commits.github.io/Functor/play/">Try it in the browser</a> ·
 <a href="https://eleadlau-commits.github.io/Functor/reference/">Reference</a> ·
 <a href="docs/reference/cheatsheet.fn">Cheat sheet</a> ·
 <a href="docs/GUIDE.md">Guide</a>
@@ -55,12 +56,13 @@ If $F = nabla phi$, then $W = 0$.
 :::
 ```
 
-More in [`examples/`](examples).
+More in the [gallery](examples): lecture notes, a short paper with diagrams, and a problem sheet, each with its PDF.
 
 ## Get it
 
 | You want | Use |
 |:--|:--|
+| To try it with no install | The [playground](https://eleadlau-commits.github.io/Functor/play/) |
 | An editor with a live preview | The desktop app for Windows, macOS and Linux, from [Releases](https://github.com/eleadlau-commits/Functor/releases) |
 | To read `.fn` files on a phone | The Android app (`.apk`) from the same page |
 | A command line tool | `functor` from the same page: `functor pdf notes.fn` |
