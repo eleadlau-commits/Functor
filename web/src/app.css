@@ -426,3 +426,30 @@ button.link:hover { color: var(--ink); background: var(--hover); }
 .pane-head { height: 44px; }
 .dock-tabs { gap: 0; }
 .dock-tabs .dock-tools { margin-left: 8px; }
+
+.cm-notepad { --hl-heading: var(--ink); --hl-keyword: var(--ink); --hl-math: var(--ink); --hl-op: var(--ink); --hl-number: var(--ink); --hl-string: var(--ink); --hl-label: var(--sub); }
+.cm-notepad .cm-np-h { font-weight: 700; }
+.cm-notepad .cm-np-h1 { font-size: 1.45em; }
+.cm-notepad .cm-np-h2 { font-size: 1.25em; }
+.cm-notepad .cm-np-h3 { font-size: 1.1em; }
+.cm-notepad .cm-np-bold { font-weight: 700; }
+.cm-notepad .cm-np-italic { font-style: italic; }
+.cm-notepad .cm-np-code { background: var(--hover); border-radius: 3px; padding: 0 2px; }
+.cm-notepad .cm-np-raw { color: var(--hl-math); }
+.cm-notepad .cm-np-math { cursor: text; padding: 0 1px; }
+.cm-notepad .cm-np-math svg { font-size: 1.15em; }
+.cm-notepad .cm-np-display { display: flex; align-items: center; justify-content: center; gap: 1.5em; padding: .35em 0; cursor: text; }
+.cm-notepad .cm-np-display svg { font-size: 1.2em; max-width: 100%; }
+.cm-notepad .cm-np-label { font-size: .8em; color: var(--sub); }
+.cm-notepad .cm-np-bullet { color: var(--sub); }
+.cm-notepad .cm-np-live { position: relative; display: inline-block; width: 0; height: 1em; vertical-align: baseline; }
+.cm-notepad .cm-np-live .cm-np-card { position: absolute; z-index: 5; left: 0; top: 1.45em; padding: 6px 10px; border-radius: 8px; background: var(--panel); color: var(--ink); box-shadow: 0 0 0 1px var(--line), 0 6px 18px rgba(0, 0, 0, .12); pointer-events: none; white-space: nowrap; }
+.cm-notepad .cm-np-live .cm-np-card svg { font-size: 1.3em; }
+.cm-notepad .cm-np-live-display { display: flex; justify-content: center; width: auto; height: auto; padding: .3em 0 .5em; }
+.cm-notepad .cm-np-live-display .cm-np-card { position: static; box-shadow: 0 0 0 1px var(--line); background: var(--hover); }
+.cm-notepad .cm-np-math, .cm-notepad .cm-np-display { position: relative; }
+.cm-notepad .cm-np-src { display: none; position: absolute; z-index: 6; left: 0; top: calc(100% + 4px); padding: 4px 8px; border-radius: 6px; background: var(--solid); color: var(--solid-ink); font: 12px/1.5 "JetBrains Mono", Menlo, Consolas, monospace; white-space: pre; pointer-events: none; }
+.cm-notepad .cm-np-display .cm-np-src { left: 50%; transform: translateX(-50%); top: calc(100% - 2px); }
+.cm-notepad .cm-np-math:hover .cm-np-src, .cm-notepad .cm-np-display:hover .cm-np-src { display: block; }
+.cm-tooltip.cm-tooltip-hover:has(.cm-np-picked) { border: 0; background: none; }
+.cm-np-picked { max-width: 520px; max-height: 240px; overflow: auto; padding: 6px 10px; border-radius: 6px; background: var(--solid); color: var(--solid-ink); font: 12px/1.5 "JetBrains Mono", Menlo, Consolas, monospace; white-space: pre-wrap; }

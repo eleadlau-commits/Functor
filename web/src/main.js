@@ -14,6 +14,7 @@ import { speller, LANGS } from './spell/index.js';
 import { createPalette } from './palette.js';
 import { createSync, jumpMark } from './sync.js';
 import { createPages } from './pages.js';
+import { notepad, notepadMode } from './notepad.js';
 import { editorKeys, toggleMark, openReplace, insertStamp } from './keys.js';
 import { openSearchPanel, gotoLine } from '@codemirror/search';
 import sample from '../../examples/sample.fn?raw';
@@ -35,6 +36,7 @@ const KEY_DARK = 'functor.dark';
 const KEY_PAGED = 'functor.paged';
 const KEY_TABS = 'functor.tabs';
 const KEY_MODE = 'functor.mode';
+const KEY_NOTEPAD = 'functor.notepad';
 const EMPTY = '---\nfunctor: 1\n---\n\n';
 const BLANK = '---\nfunctor: 1\ntitle: Untitled\n---\n\n# Start\n\nWrite $x.hat$ here.\n';
 
@@ -132,6 +134,7 @@ function drawFlow() {
 function show(out) {
   last = out;
   if (active) active.out = out;
+  if (view) notepadMode.feed(view, out);
   if (previewEl.hidden) flowStale = true;
   else drawFlow();
   if (!chrome) chrome = requestAnimationFrame(() => {
@@ -288,6 +291,7 @@ function activate(tab) {
   stash();
   active = tab;
   view.setState(tab.state);
+  notepadMode.redraw(view);
   nameEl.value = tab.name;
   last = tab.out;
   if (last) patch(previewEl, last);
@@ -752,6 +756,20 @@ function setupSpellLabel() {
   draw();
 }
 
+function setupNotepad() {
+  const btn = $('notepad');
+  const set = (on) => {
+    notepadMode.set(view, on, last);
+    btn.setAttribute('aria-pressed', String(on));
+    store.set(KEY_NOTEPAD, on ? '1' : '0');
+  };
+  btn.addEventListener('click', () => {
+    set(!notepadMode.on);
+    view.focus();
+  });
+  set(store.get(KEY_NOTEPAD) === '1');
+}
+
 function setupPalette(info, fold) {
   const mac = /Mac|iPhone|iPad/.test(navigator.platform);
   const mod = mac ? '⌘' : 'Ctrl+';
@@ -768,6 +786,7 @@ function setupPalette(info, fold) {
     { group: 'File', label: 'Close tab', keys: fn.native ? `${mod}W` : '', run: () => closeTab(active) },
     { group: 'File', label: 'Next tab', run: () => cycle(1), when: () => tabs.length > 1 },
     { group: 'File', label: 'Previous tab', run: () => cycle(-1), when: () => tabs.length > 1 },
+    { group: 'View', label: notepadMode.on ? 'Notepad mode off: show all the marks' : 'Notepad mode: hide the marks, show the math', keys: `${mod}E`, run: click('notepad'), when: () => !reading },
     { group: 'Edit', label: 'Bold', keys: `${mod}B`, run: () => edit(toggleMark('**')), when: () => !reading },
     { group: 'Edit', label: 'Italic', keys: `${mod}I`, run: () => edit(toggleMark('*')), when: () => !reading },
     { group: 'Edit', label: 'Find', keys: `${mod}F`, run: () => edit(openSearchPanel), when: () => !reading },
@@ -828,13 +847,14 @@ async function main() {
   extensions = [
     basicSetup,
     editorKeys,
-    keymap.of([indentWithTab, { key: 'Alt-Enter', run: () => sync?.toPreview() ?? false }]),
+    keymap.of([indentWithTab, { key: 'Alt-Enter', run: () => sync?.toPreview() ?? false }, { key: 'Mod-e', run: () => { $('notepad').click(); return true; } }]),
     functorLanguage,
     functorHighlight,
     functorCompletion(fn, info),
     functorLinter(() => last),
     spellCheck(),
     jumpMark,
+    notepad,
     EditorView.lineWrapping,
     EditorView.updateListener.of((u) => {
       if (u.docChanged) schedule(u.state.doc.toString());
@@ -870,6 +890,7 @@ async function main() {
   $('print').addEventListener('click', () => window.print());
   spellPanel($('spell'));
   setupSpellLabel();
+  setupNotepad();
   setupExportMenu();
   setupPalette(info, fold);
   window.functorRefs(previewEl);

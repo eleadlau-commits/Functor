@@ -10,7 +10,7 @@ This page holds all of Functor on one page. It is for people and for AI models. 
 # Not LaTeX
 
 - No backslashes. Write `alpha`, `sum`, `infty`, not `\alpha`.
-- Round brackets make a group: `x_(i + 1)`, `frac(a, b)`, `sqrt(x)`. Curly brackets are shown as braces.
+- Round brackets make a group: `x_(i + 1)`, `frac(a, b)`, `sqrt(x)`. Curly brackets are shown as braces. An empty part, such as `frac(a, )` or `x^()`, shows as a box.
 - A space separates two names: `d x` is d times x. `dx` is not a name, so it gives a warning and shows d x. Write `dd x` for the differential.
 - A symbol is a base and short operations: `theta.hat`, `in.not`, `sum.circle`. There is no `\hat{}`.
 - No `&` and no `\\`. In display math, each new line is a row. Rows align at their first relation.
