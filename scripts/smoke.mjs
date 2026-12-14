@@ -274,8 +274,18 @@ try {
   }));
   console.log('notepad:', np);
   if (np.pressed !== 'true' || np.bold !== 'bold' || np.stars || np.math < 1 || !np.hole || !np.head) fail('Notepad mode does not hide marks or show math');
+  await page.click('.cm-np-math');
+  await page.waitForSelector('.mf:focus', { timeout: 3000 });
+  await page.keyboard.press('End');
+  await page.keyboard.type('+b/');
+  await page.keyboard.type('2');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
   await page.keyboard.press('Control+e');
   if (await page.locator('.cm-np-math').count()) fail('Notepad mode does not turn off');
+  const mathTyped = await page.textContent('.cm-content');
+  console.log('math field:', /\$[^$]*\$/.exec(mathTyped)?.[0]);
+  if (!mathTyped.includes('$frac(a, ) + frac(b, 2)$')) fail('the math field did not write frac(a, ) + frac(b, 2)');
   await page.keyboard.press('Control+a');
   await page.keyboard.type('---\nfunctor: 1\n---\n\nobject vec: v\n\n$$\nnorm(v) = (v).vbar.x2\n$$\n\nVector $v$');
   await page.keyboard.press('ArrowLeft');

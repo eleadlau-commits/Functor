@@ -72,19 +72,36 @@ The editor keeps your shortcuts in this browser or in the desktop app. They are 
 
 # Notepad mode
 
-Click **Notepad** above the source, or press `Ctrl+E`. The source stays plain text, but the marks go away:
+Click **Notepad** above the source, or press `Ctrl+E`. The editor then shows the text as it will look, and it never shows the marks:
 
-- `**bold**` shows as **bold**, and `*italic*` shows as *italic*. The marks are hidden.
-- `# Heading` shows as a large heading, without `#`. A label such as `{#sec:intro}` is hidden.
-- `` `code` `` shows without the backticks.
-- A list item `- item` shows a bullet.
-- Math shows as the rendered formula. A `$$` block takes its own full line.
+- `**bold**` shows as **bold**, and `*italic*` shows as *italic*. Use `Ctrl+B` and `Ctrl+I`.
+- `# Heading` shows as a large heading. A label such as `{#sec:intro}` is hidden.
+- `` `code` `` shows without the backticks. A list item `- item` shows a bullet.
+- Math shows as the formula. A `$$` block takes its own full line.
 
-Put the cursor on a line to see its marks. Put the cursor in math to see its source. Under the source, a card shows the formula, and it changes when you type. An empty part, such as `frac(a, )`, shows as a box. When you type `$`, the closing `$` comes too.
+Backspace after a hidden mark deletes the last letter that you see, not the mark. Backspace at the start of a heading or a list item makes it plain text.
 
-Move the pointer onto a formula to see its source. Select some text and move the pointer onto the selection to see the source of the selection only.
+The file does not change. Notepad mode changes only how the editor shows it and how you type.
 
-The file does not change. Notepad mode changes only how the editor shows it.
+## Type math in the formula
+
+Click a formula to edit it in place. Type `$` in text, or press `Ctrl+M`, to start new math. Type `$` again in empty math to make a display block on its own line.
+
+| Type | Result |
+|:--|:--|
+| `/` | A fraction. The part before the cursor goes on top. |
+| `^`, `_` | A box for a superscript or a subscript. |
+| `sqrt(`, `frac(` | A root or a fraction with empty boxes. |
+| A name, such as `alpha`, `le`, `theta.hat`, `F.frak` | The symbol, when the name builds. A name that does not build stays as grey text, and it goes into the file as text in quotes. |
+| `Tab` | A `quad` space. It is one object: select it and delete it. |
+| `Ctrl+Right`, `Ctrl+Left` | Go to the next or the previous empty box. |
+| `Shift+Left`, `Shift+Right` | Select objects. Double-click also selects one object. |
+| `Shift+Enter` | A new line in display math. |
+| `Esc`, `Enter`, or an arrow past the end | Leave the formula. |
+
+You can change `Tab` and `Ctrl+Left`/`Ctrl+Right` in **Keyboard shortcuts**, group **Math in Notepad mode**.
+
+Move the pointer onto a formula to see its source. Select some text and move the pointer onto the selection to see its source.
 
 # Go between the source and the preview
 
