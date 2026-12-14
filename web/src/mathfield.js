@@ -79,6 +79,7 @@ function word(s) {
 }
 
 const bad = new Set();
+let kept = '';
 
 function single(b) {
   return b.items.length === 1 && ['w', 'n', 'c', 'q'].includes(b.items[0].t) && b.items[0].s !== '\n';
@@ -862,14 +863,16 @@ export function createField({ src, display, glyph, render, onChange, onExit }) {
     e.stopPropagation();
     if (!pick) return;
     e.preventDefault();
-    e.clipboardData.setData('text/plain', picked());
+    kept = picked();
+    e.clipboardData.setData('text/plain', kept);
   });
 
   el.addEventListener('cut', (e) => {
     e.stopPropagation();
     if (!pick) return;
     e.preventDefault();
-    e.clipboardData.setData('text/plain', picked());
+    kept = picked();
+    e.clipboardData.setData('text/plain', kept);
     cut();
     changed();
   });
@@ -877,7 +880,7 @@ export function createField({ src, display, glyph, render, onChange, onExit }) {
   el.addEventListener('paste', (e) => {
     e.stopPropagation();
     e.preventDefault();
-    const text = e.clipboardData.getData('text/plain').replace(/^\s*\$+|\$+\s*$/g, '').trim();
+    const text = (e.clipboardData.getData('text/plain') || kept).replace(/^\s*\$+|\$+\s*$/g, '').trim();
     if (!text) return;
     if (pick) cut();
     const items = parse(text).items;
