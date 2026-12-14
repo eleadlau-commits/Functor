@@ -36,19 +36,19 @@ a { color: var(--accent); }
 <pre id="snippet"></pre>
 
 <h2>Inline math</h2>
-<p class="card">For each <fn-math>epsilon gt 0</fn-math> there is <fn-math>delta gt 0</fn-math> so that <fn-math>abs(f(x) - f(y)) lt epsilon</fn-math> when <fn-math>abs(x - y) lt delta</fn-math>. The field <fn-math>R.bb</fn-math>, the hat <fn-math>theta.hat</fn-math> and the operator <fn-math>sum.circle</fn-math> are recipes.</p>
+<p class="card">For each <fn-math>epsilon gt 0</fn-math> there is <fn-math>delta gt 0</fn-math> so that <fn-math>abs.(f(x) - f(y)) lt epsilon</fn-math> when <fn-math>abs.(x - y) lt delta</fn-math>. The field <fn-math>R.bb</fn-math>, the hat <fn-math>theta.hat</fn-math> and the operator <fn-math>sum.circle</fn-math> are recipes.</p>
 
 <h2>Display math</h2>
 <div class="card">
-<fn-math display>integral_0^infty e^(-x^2) dd x = frac(sqrt(pi), 2)</fn-math>
-<fn-math display>diagram(A, B; C, D | f: A to B, g: A to C, h: B to D, k: C to D)</fn-math>
+<fn-math display>integral_0^infty e^(-x^2) dd x = frac.(sqrt.(pi), 2)</fn-math>
+<fn-math display>diagram.(A, B; C, D | f: A to B, g: A to C, h: B to D, k: C to D)</fn-math>
 </div>
 
 <h2>A small document</h2>
 <div class="card">
 <fn-doc>set mat(fence: brack)
 
-Let $A = mat(1, 2; 3, 4)$ and $x in R.bb^2$. Then $A x = b$ has one solution, because $det A = -2 eq.not 0$.
+Let $A = mat.(1, 2; 3, 4)$ and $x in R.bb^2$. Then $A x = b$ has one solution, because $det A = -2 eq.not 0$.
 
 $$
 (a + b)^2 = (a + b)(a + b)
@@ -58,19 +58,19 @@ $$</fn-doc>
 
 <h2>Markdown code blocks</h2>
 <p>A <code>fn</code> code block from Markdown becomes math. So does inline code that starts with <code>fn:</code>, such as <code>fn: x.bar</code>.</p>
-<pre><code class="language-fn">sum_(k = 1)^n k = frac(n(n + 1), 2)</code></pre>
+<pre><code class="language-fn">sum_(k = 1)^n k = frac.(n(n + 1), 2)</code></pre>
 
 <h2>Changes after load</h2>
 <p class="card">Live: <fn-math id="live">x^1</fn-math> <button id="more" type="button">Next power</button></p>
 
 <h2>Errors</h2>
-<p class="card">A wrong formula shows its source in red: <fn-math>frac(a, </fn-math>. Hover it to see the message.</p>
+<p class="card">A wrong formula shows its source in red: <fn-math>frac.(a, </fn-math>. Hover it to see the message.</p>
 
 <h2>JavaScript</h2>
 <p class="card" id="api">…</p>
 </main>
 <script>
-document.getElementById('snippet').textContent = '<script src="https://cdn.jsdelivr.net/npm/functor-js@' + Functor.version + '/functor.js"></' + 'script>\n\n<p>Inline <fn-math>x^2 + y^2</fn-math>.</p>\n<fn-math display>sum_(k = 1)^n k = frac(n(n + 1), 2)</fn-math>';
+document.getElementById('snippet').textContent = '<script src="https://cdn.jsdelivr.net/npm/functor-js@' + Functor.version + '/functor.js"></' + 'script>\n\n<p>Inline <fn-math>x^2 + y^2</fn-math>.</p>\n<fn-math display>sum_(k = 1)^n k = frac.(n(n + 1), 2)</fn-math>';
 const theme = document.getElementById('theme');
 const dark = () => document.documentElement.dataset.theme === 'dark' || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches);
 const paint = () => { theme.textContent = dark() ? 'Light' : 'Dark'; };

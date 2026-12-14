@@ -33,14 +33,14 @@ const PIECES: &[&str] = &[
     "\t",
     "\r",
     "\0",
-    "frac(",
-    "sqrt(",
-    "mat(",
-    "cases(",
-    "vec(",
-    "wrap(",
-    "join(",
-    "stack(",
+    "frac.(",
+    "sqrt.(",
+    "mat.(",
+    "cases.(",
+    "cvec.(",
+    "wrap.(",
+    "join.(",
+    "stack.(",
     ".not",
     ".x2",
     ".bb",
@@ -115,7 +115,7 @@ pub fn mutate(src: &str, r: &mut Rng) -> String {
                 } else {
                     r.range(5, 300)
                 };
-                let open = *r.pick(&["(", "[", "{", "frac(", "sqrt(", "x_(", "x^("]);
+                let open = *r.pick(&["(", "[", "{", "frac.(", "sqrt.(", "x_(", "x^("]);
                 let mut ins = String::new();
                 for _ in 0..depth {
                     ins.push_str(open);
@@ -124,7 +124,7 @@ pub fn mutate(src: &str, r: &mut Rng) -> String {
                 if r.chance(0.5) {
                     for _ in 0..depth {
                         ins.push_str(match open {
-                            "frac(" => ", y)",
+                            "frac.(" => ", y)",
                             "[" => "]",
                             "{" => "}",
                             _ => ")",

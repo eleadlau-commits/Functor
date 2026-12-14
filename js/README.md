@@ -8,8 +8,8 @@ Typeset [Functor](https://github.com/eleadlau-commits/Functor) math on any web p
 <script src="https://cdn.jsdelivr.net/npm/functor-js@0.1.0/functor.js"></script>
 
 <p>Each <fn-math>x in R.bb</fn-math> has <fn-math>x^2 ge 0</fn-math>.</p>
-<fn-math display>sum_(k = 1)^n k = frac(n(n + 1), 2)</fn-math>
-<fn-doc>Let $A = mat(1, 2; 3, 4)$. Then $det A = -2$.</fn-doc>
+<fn-math display>sum_(k = 1)^n k = frac.(n(n + 1), 2)</fn-math>
+<fn-doc>Let $A = mat.(1, 2; 3, 4)$. Then $det A = -2$.</fn-doc>
 ```
 
 | You write | You see |

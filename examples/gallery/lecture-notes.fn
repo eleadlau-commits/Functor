@@ -23,7 +23,7 @@ $$
 ::: definition {#def:uniform title="Uniform convergence"}
 The sequence $(f_n)$ *converges uniformly* to $f$ when
 $$
-lim_(n to infty) sup_(x in D) abs(f_n(x) - f(x)) = 0.
+lim_(n to infty) sup_(x in D) abs.(f_n(x) - f(x)) = 0.
 $$ {#eq:uniform}
 :::
 
@@ -32,7 +32,7 @@ In words: in @def:pointwise the speed can change from point to point. In @def:un
 ::: example {#ex:power}
 Let $f_n(x) = x^n$ on $D = [0, 1]$. Then
 $$
-f(x) = lim_(n to infty) x^n = cases(0, 0 le x lt 1; 1, x = 1).
+f(x) = lim_(n to infty) x^n = cases.(0, 0 le x lt 1; 1, x = 1).
 $$
 Each $f_n$ is continuous, but $f$ is not. So the convergence is not uniform, by @thm:limit below.
 :::
@@ -44,9 +44,9 @@ If each $f_n$ is continuous at $a in D$ and $f_n to f$ uniformly on $D$, then $f
 :::
 
 ::: proof
-Let $epsilon gt 0$. By @eq:uniform there is an $N$ with $abs(f_N(x) - f(x)) lt epsilon / 3$ for all $x in D$. As $f_N$ is continuous at $a$, there is a $delta gt 0$ with $abs(f_N(x) - f_N(a)) lt epsilon / 3$ when $abs(x - a) lt delta$. Then
+Let $epsilon gt 0$. By @eq:uniform there is an $N$ with $abs.(f_N(x) - f(x)) lt epsilon / 3$ for all $x in D$. As $f_N$ is continuous at $a$, there is a $delta gt 0$ with $abs.(f_N(x) - f_N(a)) lt epsilon / 3$ when $abs.(x - a) lt delta$. Then
 $$
-abs(f(x) - f(a)) le abs(f(x) - f_N(x)) + abs(f_N(x) - f_N(a)) + abs(f_N(a) - f(a))
+abs.(f(x) - f(a)) le abs.(f(x) - f_N(x)) + abs.(f_N(x) - f_N(a)) + abs.(f_N(a) - f(a))
                  lt epsilon / 3 + epsilon / 3 + epsilon / 3 = epsilon.
 $$
 :::
@@ -61,7 +61,7 @@ $$
 :::
 
 ::: corollary {#cor:weierstrass title="Weierstrass M-test"}
-If $abs(g_k(x)) le M_k$ for all $x in D$ and $sum_(k = 1)^infty M_k lt infty$, then $sum_k g_k$ converges uniformly on $D$.
+If $abs.(g_k(x)) le M_k$ for all $x in D$ and $sum_(k = 1)^infty M_k lt infty$, then $sum_k g_k$ converges uniformly on $D$.
 :::
 
 ::: remark {numbering=none}

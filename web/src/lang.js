@@ -141,6 +141,7 @@ export function functorCompletion(fn, info) {
           from: word.from,
           options: names.map((n) => ({
             label: n.name,
+            apply: n.kind === 'call' ? `${n.name}.(` : n.name,
             type: n.kind === 'call' ? 'function' : n.kind === 'function' ? 'function' : n.kind === 'space' ? 'text' : 'variable',
             detail: n.kind,
             info: n.kind === 'call' || n.kind === 'space' ? undefined : preview(fn, n.name),

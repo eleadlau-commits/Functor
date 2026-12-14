@@ -94,4 +94,4 @@ For another upright name, write text in quotes: `"tr" A`.
 |:--|:--|:-:|
 | `dd` | `f(x) dd x` | $f(x) dd x$ |
 
-`dd` is the letter d with a thin space before it. There is no space at the start of a group, so `frac(dd y, dd x)` is correct. `set dd(style: up)` makes it upright.
+`dd` is the letter d with a thin space before it. There is no space at the start of a group, so `frac.(dd y, dd x)` is correct. `set dd(style: up)` makes it upright.

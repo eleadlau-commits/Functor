@@ -387,6 +387,9 @@ pub fn type_style_error(value: &str) -> Option<(String, String)> {
     if ops.len() > 3 {
         return Some((format!("`{value}` has {} operations. A style rule takes at most 3.", ops.len()), "Use fewer operations.".into()));
     }
+    if ops.iter().skip(1).any(|o| *o == "up") {
+        return Some(("`up` must be the first operation.".into(), format!("Write `up.{}`.", ops.iter().filter(|o| **o != "up").copied().collect::<Vec<_>>().join("."))));
+    }
     for o in &ops {
         match op_def(o) {
             Some(d) if d.kind == OpKind::Style || *o == "arrow" => {}
@@ -498,7 +501,7 @@ pub const LATER_OPS: &[(&str, &str)] = &[
     ("stretch", "Write `tall` or `wide`. They stretch the straight parts and keep the ends."),
     ("curve", "Write `bend`, for example `to.bend`."),
     ("italic", "Write `slant`, for example `x.slant`."),
-    ("fuse", "`fuse` comes in a later phase. Use `join(a, b)` for now."),
+    ("fuse", "`fuse` comes in a later phase. Use `join.(a, b)` for now."),
 ];
 
 pub const COMPOSITES: &[(&str, &str, u32)] = &[
@@ -812,7 +815,7 @@ mod tests {
         let missing: Vec<String> = COMPOSITES
             .iter()
             .map(|(b, o, cp)| (format!("{b}.{o}"), *cp))
-            .chain(STACKS.iter().map(|(a, b, cp)| (format!("stack({a}, {b})"), *cp)))
+            .chain(STACKS.iter().map(|(a, b, cp)| (format!("stack.({a}, {b})"), *cp)))
             .filter(|(_, cp)| Glyph::from_font(*cp, false).is_none())
             .map(|(r, _)| r)
             .collect();
@@ -853,7 +856,7 @@ mod tests {
     #[test]
     fn no_two_recipes_share_a_glyph() {
         let mut seen: std::collections::HashMap<u32, String> = std::collections::HashMap::new();
-        let recipes = COMPOSITES.iter().map(|(b, o, cp)| (format!("{b}.{o}"), *cp)).chain(STACKS.iter().map(|(a, b, cp)| (format!("stack({a}, {b})"), *cp)));
+        let recipes = COMPOSITES.iter().map(|(b, o, cp)| (format!("{b}.{o}"), *cp)).chain(STACKS.iter().map(|(a, b, cp)| (format!("stack.({a}, {b})"), *cp)));
         for (r, cp) in recipes {
             if let Some(other) = seen.insert(cp, r.clone()) {
                 panic!("`{other}` and `{r}` make the same glyph");

@@ -46,7 +46,7 @@ xychart-beta
 |:--|:-:|:--|:--|
 | Meaning layer | 4 | `object vec:` declares meaning. Each operation has one written meaning, and the editor shows it. | `vec` is the only kind. Own kinds come in phase 1. |
 | Style layer | 3 | `set vec(style: arrow\|bold)` changes all vectors from one rule. | `bold`, `bb`, `frak`, `script` and `up` are still operations in the recipe, so style and construction mix there. |
-| Construction layer | 3 | 33 operations in 8 families: decorate, enclose, strike, repeat, reflect, style, magnify, fence. Operations work on a single symbol or on a group. `join(a, b)` makes one glyph from two symbols. | `deform`, `fuse` and `stretch` are not there yet. The compiler refuses them with a clear message. |
+| Construction layer | 3 | 33 operations in 8 families: decorate, enclose, strike, repeat, reflect, style, magnify, fence. Operations work on a single symbol or on a group. `join.(a, b)` makes one glyph from two symbols. | `deform`, `fuse` and `stretch` are not there yet. The compiler refuses them with a clear message. |
 | Glyph layer | 3 | Font glyph first (∮, ∉, ∃, ∀, ħ). Other recipes are built and cached. | Built strokes have one fixed weight. They do not follow the weight of the font, and enclosures are tight on large operators. |
 | Guidelines, not rules | 5 | More than three operations gives a warning. Unknown words give a warning with a hint. | None. |
 | Speed | 5 | Worst new glyph 0.42 ms (gate 5 ms). Sample document 0.63 ms (gate 100 ms). | None. |
@@ -153,7 +153,7 @@ flowchart LR
   F["Font package<br/>3,021 glyphs"] --> N["61 new names"]
   F --> R["81 new composites<br/>18 stacks"]
   O["6 new operations<br/>big, rot, ring, harpoon, alt, cal"] --> R
-  S["stack(a, b)"] --> R
+  S["stack.(a, b)"] --> R
   D["Duplicate codes<br/>Ω ohm, Å, µ, ∆, K"] --> W["warning, then one form"]
 ```
 
@@ -169,7 +169,7 @@ Twenty operations were proposed. Six stay. Each one closes at least 3 gaps that 
 | `harpoon` | decorate | 3 | A half arrow head, on letters and on arrows |
 | `alt` | style | 8 | The other common form of a symbol is a style choice |
 | `cal` | style | 26 | TeX calligraphic and script are both used in one text |
-| `stack(a, b)` | call | 18 | The vertical partner of `join` |
+| `stack.(a, b)` | call | 18 | The vertical partner of `join` |
 
 Left out: `long` (phase 1 `wide` does it), `ccw` and `cw` (one `rot` is enough), `inside` and `slash` (fewer than 3 gaps), `squig`, `dash`, `sans`, `mono`, `acute`, `grave`, four rare fences and `eval`.
 
@@ -209,7 +209,7 @@ flowchart LR
   G --> E["+ arrows<br/>diagram"]
 ```
 
-- `diagram(A, B; C, D | f: A to B, g: A to C)`: the cells, a bar, then each arrow as a map. An arrow names its cells by content, or by position (`2.1`) when two cells have the same content.
+- `diagram.(A, B; C, D | f: A to B, g: A to C)`: the cells, a bar, then each arrow as a map. An arrow names its cells by content, or by position (`2.1`) when two cells have the same content.
 - The arrow is any relation glyph. It grows with `wide` (deform) when it has a long straight part (`to`, `=`, `implies`, `mapsto`), and it turns to the angle of the edge. A glyph with no straight part (`sim`) keeps its size, with a line on each side.
 - A script on a relation is a label: `A to^f B`. The arrow grows to fit the label. This also covers `=^"def"`.
 - Inline is a style rule, not syntax: `set mat(inline: small|full)`, the same for `vec` and `diagram`. Default `small`.
@@ -472,7 +472,7 @@ Total: 19 of 20.
 ### Key hiccups
 
 - The arc bounds in `path_points` added the radius to the end point, not the center. The ink box of each circle was too wide by one radius.
-- A fraction had only 0.04 em of space at each side, so `frac(y z, L^2) 2 Omega` put the 2 against the superscript. Each side now has 0.1 em more, near the space TeX uses.
+- A fraction had only 0.04 em of space at each side, so `frac.(y z, L^2) 2 Omega` put the 2 against the superscript. Each side now has 0.1 em more, near the space TeX uses.
 
 ## Context rules and the standard package, step 0
 

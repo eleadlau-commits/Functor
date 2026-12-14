@@ -84,12 +84,12 @@ const OP_EXAMPLES: &[(&str, &[&str])] = &[
     ("bend", &["to.wide.bend", "to.wide.bend.flipv"]),
     ("slant", &["A.slant", "x.slant"]),
     ("taper", &["to.wide.taper", "mid.taper"]),
-    ("paren", &["(a + b).paren", "(frac(1, 2)).paren"]),
+    ("paren", &["(a + b).paren", "(frac.(1, 2)).paren"]),
     ("brack", &["(a, b).brack", "(M).brack.x2"]),
     ("brace", &["(x).brace", "(x).brace.left"]),
     ("angle", &["(a + b).angle", "(u, v).angle"]),
     ("vbar", &["(x).vbar", "(v).vbar.x2"]),
-    ("floor", &["(x).floor", "(frac(n, 2)).floor"]),
+    ("floor", &["(x).floor", "(frac.(n, 2)).floor"]),
     ("ceil", &["(x).ceil"]),
 ];
 
@@ -127,10 +127,10 @@ const OP_LATEX: &[(&str, &str)] = &[
     ("paren", "`\\left( x \\right)` becomes `(x).paren`, or just `(x)`"),
     ("brack", "`\\left[ x \\right]` becomes `(x).brack`, `\\llbracket x \\rrbracket` becomes `(x).brack.x2`"),
     ("brace", "`\\left\\{ x \\right\\}` becomes `(x).brace`, `\\left\\{ x \\right.` becomes `(x).brace.left`"),
-    ("angle", "`\\langle u, v \\rangle` becomes `(u, v).angle` or `inner(u, v)`"),
-    ("vbar", "`\\lvert x \\rvert` becomes `(x).vbar` or `abs(x)`, `\\lVert v \\rVert` becomes `(v).vbar.x2` or `norm(v)`"),
-    ("floor", "`\\lfloor x \\rfloor` becomes `(x).floor` or `floor(x)`"),
-    ("ceil", "`\\lceil x \\rceil` becomes `(x).ceil` or `ceil(x)`"),
+    ("angle", "`\\langle u, v \\rangle` becomes `(u, v).angle` or `inner.(u, v)`"),
+    ("vbar", "`\\lvert x \\rvert` becomes `(x).vbar` or `abs.(x)`, `\\lVert v \\rVert` becomes `(v).vbar.x2` or `norm.(v)`"),
+    ("floor", "`\\lfloor x \\rfloor` becomes `(x).floor` or `floor.(x)`"),
+    ("ceil", "`\\lceil x \\rceil` becomes `(x).ceil` or `ceil.(x)`"),
 ];
 
 const OP_RULES: &[(&str, &str)] = &[
@@ -300,7 +300,7 @@ fn functions_page() -> String {
     for d in symbols::DIFFERENTIALS {
         s.push_str(&format!("| `{d}` | `f(x) {d} x` | $f(x) {d} x$ |\n"));
     }
-    s.push_str("\n`dd` is the letter d with a thin space before it. There is no space at the start of a group, so `frac(dd y, dd x)` is correct. `set dd(style: up)` makes it upright.\n");
+    s.push_str("\n`dd` is the letter d with a thin space before it. There is no space at the start of a group, so `frac.(dd y, dd x)` is correct. `set dd(style: up)` makes it upright.\n");
     s
 }
 
@@ -474,7 +474,7 @@ mod tests {
     fn every_construct_has_a_place() {
         let all: String = pages().iter().map(|p| p.src.as_str()).collect::<Vec<_>>().join("\n");
         for c in symbols::CALLS {
-            assert!(all.contains(&format!("{c}(")), "call `{c}` is not in the reference");
+            assert!(all.contains(&format!("{c}.(")), "call `{c}` is not in the reference");
         }
         for k in ENV_KINDS {
             assert!(all.contains(&format!("::: {k}")), "block `{k}` has no example");
@@ -497,7 +497,7 @@ mod tests {
             assert!(cs.contains(&format!("`{}`", op.name)) || cs.contains(&format!(".{}", op.name)), "cheat sheet misses `{}`", op.name);
         }
         for c in symbols::CALLS {
-            assert!(cs.contains(&format!("{c}(")), "cheat sheet misses `{c}(`");
+            assert!(cs.contains(&format!("{c}.(")), "cheat sheet misses `{c}.(`");
         }
         for k in ENV_KINDS {
             assert!(cs.contains(k), "cheat sheet misses block `{k}`");

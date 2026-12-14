@@ -28,7 +28,7 @@ is a bijection, natural in $A$ and in $F$.
 ::: proof
 Let $u in F(A)$. Define $alpha^u_X : Hom(X, A) to F(X)$ by $alpha^u_X(f) = F(f)(u)$. For an arrow $g : Y to X$ the square
 $$
-diagram(Hom(X, A), F(X); Hom(Y, A), F(Y) | alpha^u_X: 1.1 to 1.2, - circ g: 1.1 to 2.1, F(g): 1.2 to 2.2, alpha^u_Y: 2.1 to 2.2)
+diagram.(Hom(X, A), F(X); Hom(Y, A), F(Y) | alpha^u_X: 1.1 to 1.2, - circ g: 1.1 to 2.1, F(g): 1.2 to 2.2, alpha^u_Y: 2.1 to 2.2)
 $$ {#eq:square}
 commutes, because $F(f circ g)(u) = F(g)(F(f)(u))$. So $alpha^u$ is natural, and $alpha^u_A(id_A) = u$.
 
@@ -51,10 +51,10 @@ Put $F = yo B$ in @thm:yoneda. Then $Nat(yo A, yo B) cong Hom(A, B)$.
 
 Two parallel natural maps between functors give a 2-cell:
 $$
-diagram(C.script, Set | F: C.script to.bend Set, G: C.script to.bend.flipv Set, theta: F implies G)
+diagram.(C.script, Set | F: C.script to.bend Set, G: C.script to.bend.flipv Set, theta: F implies G)
 $$
 
 A monad $T$ on $C.script$ has a unit and a multiplication, drawn as loops:
 $$
-diagram(T | mu: T to T, eta: T to T)
+diagram.(T | mu: T to T, eta: T to T)
 $$

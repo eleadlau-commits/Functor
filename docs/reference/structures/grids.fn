@@ -9,24 +9,24 @@ A matrix, a column vector and cases are grids in a fence. In a grid, a comma end
 
 | Write | Result |
 |:--|:-:|
-| `mat(1, 0; 0, 1)` | $mat(1, 0; 0, 1)$ |
-| `cvec(1, 2, 3)` | $cvec(1, 2, 3)$ |
-| `cases(x, x ge 0; -x, x lt 0)` | $cases(x, x ge 0; -x, x lt 0)$ |
-| `binom(n, k)` | $binom(n, k)$ |
-| `grid(a, b; c, d)` | $grid(a, b; c, d)$ |
+| `mat.(1, 0; 0, 1)` | $mat.(1, 0; 0, 1)$ |
+| `cvec.(1, 2, 3)` | $cvec.(1, 2, 3)$ |
+| `cases.(x, x ge 0; -x, x lt 0)` | $cases.(x, x ge 0; -x, x lt 0)$ |
+| `binom.(n, k)` | $binom.(n, k)$ |
+| `grid.(a, b; c, d)` | $grid.(a, b; c, d)$ |
 
 The four layers:
 
 | Layer | For a matrix |
 |:--|:--|
-| Meaning | `mat(1, 0; 0, 1)` says "this is a matrix" |
+| Meaning | `mat.(1, 0; 0, 1)` says "this is a matrix" |
 | Style | `set mat(fence: brack)` sets the look of all matrices |
 | Construction | a `grid` in a fence |
 | Layout | cells in columns, a fence that grows with the content |
 
 # grid
 
-`grid(a, b; c, d)` is the layout with no meaning and no fence. Prefer `mat`, `cvec` or `cases`, because a rule can change them. A cell can be empty: `grid(a, , c; d, e, f)`. Rows with different numbers of cells give a warning.
+`grid.(a, b; c, d)` is the layout with no meaning and no fence. Prefer `mat`, `cvec` or `cases`, because a rule can change them. A cell can be empty: `grid.(a, , c; d, e, f)`. Rows with different numbers of cells give a warning.
 
 # mat
 
@@ -34,7 +34,7 @@ The four layers:
 set mat(fence: brack)
 
 $$
-A = mat(
+A = mat.(
   a_11, a_12;
   a_21, a_22
 )
@@ -47,18 +47,18 @@ $$
 | `set mat(grow: ...)` | `stretch`, `magnify` | `stretch` |
 | `set mat(inline: ...)` | `small`, `full` | `small` |
 
-In running text a matrix is small by default, as $mat(a, b; c, d)$ here. See [Diagrams](diagrams.html) for diagrams, which are grids with arrows.
+In running text a matrix is small by default, as $mat.(a, b; c, d)$ here. See [Diagrams](diagrams.html) for diagrams, which are grids with arrows.
 
-A determinant is a matrix with bars: `set mat(fence: vbar)` for all matrices, or `(grid(a, b; c, d)).vbar` for one.
+A determinant is a matrix with bars: `set mat(fence: vbar)` for all matrices, or `(grid.(a, b; c, d)).vbar` for one.
 
 # cvec
 
-`cvec(1, 2, 3)` is a column vector: its entries in one column, in a fence. A named vector such as v is a type: `object vec: v` or `vec.(v)`. See [Meaning and style](symbols/kinds.html).
+`cvec.(1, 2, 3)` is a column vector: its entries in one column, in a fence. A named vector such as v is a type: `object vec: v` or `vec.(v)`. See [Meaning and style](symbols/kinds.html).
 
 ```fn
 set cvec(fence: brack)
 
-$vec.(v) = cvec(1, 2, 3)$
+$vec.(v) = cvec.(1, 2, 3)$
 ```
 
 | Rule | Values | Default |
@@ -67,7 +67,7 @@ $vec.(v) = cvec(1, 2, 3)$
 | `set cvec(grow: ...)` | `stretch`, `magnify` | `stretch` |
 | `set cvec(inline: ...)` | `small`, `full` | `small` |
 
-Without `cvec`, the same column is `grid(1; 2; 3).paren`.
+Without `cvec`, the same column is `grid.(1; 2; 3).paren`.
 
 # cases
 
@@ -77,7 +77,7 @@ Each row is a value and a condition.
 set cases(word: "if")
 
 $$
-abs(x) = cases(x, x ge 0; -x, x lt 0)
+abs.(x) = cases.(x, x ge 0; -x, x lt 0)
 $$
 ```
 
@@ -89,4 +89,4 @@ $$
 
 # binom
 
-`binom(n, k)`. Rules: `set binom(fence: ...)`, `set binom(grow: ...)`.
+`binom.(n, k)`. Rules: `set binom(fence: ...)`, `set binom(grow: ...)`.

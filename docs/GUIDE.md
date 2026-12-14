@@ -179,6 +179,7 @@ Use @eq:work.
 | Display math | `$$ ... $$ {#eq:name}` | Numbered equation |
 | Reference | `@eq:name` | "(1)", "Theorem 2", "Section 3" |
 | Block | `::: theorem {#thm:a title="..."}` ... `:::` | theorem, lemma, corollary, proposition, definition, example, remark, proof, note, figure, quote |
+| Type | `type frame "a frame"` | Makes a type. `vec` is a type of the standard package. |
 | Object | `object vec: F, v` | `F` and `v` are vectors. Their look comes from `set vec(...)` |
 | Symbol | `sym csum = sum.circle` | A short name for a recipe |
 | Value | `let n = 3`, then `{n}` in text | Text replacement |
@@ -191,33 +192,34 @@ Functor sets each paragraph itself, as TeX does. It shapes words with the font (
 
 `functor pdf` and the PDF button set whole pages, as TeX does. A page builder puts lines, headings, display math, tables and lists on pages. It avoids a single line of a paragraph at the top or bottom of a page, and it never leaves a heading at the bottom of a page. The PDF embeds the Latin Modern fonts, so text can be selected and searched. Math is drawn with the same glyph recipes as the preview.
 
-Math uses names, not backslashes: `alpha`, `sum`, `integral`, `in`, `to`, `infty`. Groups use round brackets: `x_(i + 1)`, `frac(a, b)`, `sqrt(x)`. Spaces separate symbols: `d x` is two symbols. `thin`, `med`, `thick` and `quad` add space, and `neg` takes back one twelfth of an em. `join(a, b)` sets two symbols so that they touch and become one glyph, for example `join(o.up, r.up)`.
+Math uses names, not backslashes: `alpha`, `sum`, `integral`, `in`, `to`, `infty`. Groups use round brackets: `x_(i + 1)`, `frac.(a, b)`, `sqrt.(x)`. Spaces separate symbols: `d x` is two symbols. `thin`, `med`, `thick` and `quad` add space, and `neg` takes back one twelfth of an em. `join.(a, b)` sets two symbols so that they touch and become one glyph, for example `join.(o.up, r.up)`.
 
 ## Structures
 
 A matrix, a vector and cases are grids in a fence. In a grid, a comma ends a cell and a semicolon ends a row. New lines are free space.
 
 ```text
-mat(1, 0; 0, 1)            matrix
-vec(1, 2, 3)               vector with components (vec(x) is still a named vector)
-cases(x, x ge 0; -x, x lt 0)
-binom(n, k)   abs(x)   norm(v)   inner(u, v)   floor(x)   ceil(x)
-grid(a, b; c, d)           a grid with no fence
+mat.(1, 0; 0, 1)            matrix
+cvec.(1, 2, 3)              column vector (vec.(x) is a named vector)
+cases.(x, x ge 0; -x, x lt 0)
+binom.(n, k)   abs.(x)   norm.(v)   inner.(u, v)   floor.(x)   ceil.(x)
+grid.(a, b; c, d)           a grid with no fence
 ```
 
 ```mermaid
 flowchart LR
-  K["Meaning<br/><code>mat(1, 0; 0, 1)</code>"] --> S["Style<br/><code>set mat(fence: brack)</code>"]
+  K["Meaning<br/><code>mat.(1, 0; 0, 1)</code>"] --> S["Style<br/><code>set mat(fence: brack)</code>"]
   S --> C["Construction<br/><code>grid</code> + fence"]
   C --> L["Layout<br/>cells in columns, fence grows"]
 ```
 
-The look comes from one rule for each kind, not from the source:
+The look comes from one rule for each structure or type, not from the source:
 
 | Rule | Options |
 |:--|:--|
 | `set mat(...)`, `set binom(...)`, `set abs(...)`, `set norm(...)`, `set inner(...)`, `set floor(...)`, `set ceil(...)` | `fence`, `grow` |
-| `set vec(...)` | `style` (named vectors: `arrow`, `bold`), `fence`, `body` (`column`, `row`), `grow` |
+| `set vec(...)`, `set TYPE(...)` | `style` (one to three style operations, such as `arrow`, `bold` or `frak`) |
+| `set cvec(...)` | `fence`, `grow`, `inline` |
 | `set cases(...)` | `fence`, `word` (for example `"if"`), `grow` |
 | `set wrap(...)` | `grow` (`stretch` or `magnify`) |
 
@@ -225,7 +227,7 @@ A `fence` value is a fence operation (`brack`, `vbar.x2`, `brace.left`), `none`,
 
 **Fences are operations.** `(a + b).angle` gives ⟨a + b⟩. `x2` doubles a fence: `(v).vbar.x2` gives ‖v‖ and `(M).brack.x2` gives ⟦M⟧. `left` and `right` keep one side: `(x).brace.left`.
 
-**Any glyph can be a fence.** `wrap(L.script, x + y)` puts L at the left and L turned left to right at the right. `wrap(T.frak, S.frak, a)` gives two different sides. The fence grows with the content: `stretch` deforms the glyph, so the straight parts grow and the ends and thin strokes keep their shape. `magnify` makes the whole glyph larger.
+**Any glyph can be a fence.** `wrap.(L.script, x + y)` puts L at the left and L turned left to right at the right. `wrap.(T.frak, S.frak, a)` gives two different sides. The fence grows with the content: `stretch` deforms the glyph, so the straight parts grow and the ends and thin strokes keep their shape. `magnify` makes the whole glyph larger.
 
 **Aligned equations.** In display math, a new line starts a new row. The rows align at the first relation. A line that starts with a relation continues the left side. New lines inside brackets do not start a row.
 
@@ -285,7 +287,7 @@ When the font has the result, the compiler uses the font glyph. `integral.circle
 The logo is written in Functor. The mark is the recipe `F.bb.arrow`. The wordmark is one line of math:
 
 ```text
-F.bb.square neg u.up.tilde_(neg u.up.tilde.turn) neg c.frak neg neg T.up neg join(o.up, r.up.arrow)
+F.bb.square neg u.up.tilde_(neg u.up.tilde.turn) neg c.frak neg neg T.up neg join.(o.up, r.up.arrow)
 ```
 
 The n is the u turned half a circle, so n is the dual of u. The colour is `#7091AC`. Run `scripts/build-logo.sh` to build the SVG files in `docs/logo/` again.

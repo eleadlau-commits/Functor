@@ -389,8 +389,8 @@ impl<'a> Gen<'a> {
                     _ => format!("{b}_{}^{}", self.arg(e), self.arg(e)),
                 }
             }
-            11 => format!("frac({}, {})", self.expr(e), self.expr(e)),
-            12 => format!("sqrt({})", self.expr(e)),
+            11 => format!("frac.({}, {})", self.expr(e), self.expr(e)),
+            12 => format!("sqrt.({})", self.expr(e)),
             13 => {
                 let (o, c) = *self.r.pick(&[("(", ")"), ("[", "]"), ("{", "}"), ("[", ")"), ("(", "]")]);
                 format!("{o}{}{c}", self.expr(e))
@@ -431,19 +431,19 @@ impl<'a> Gen<'a> {
             }
             19 => {
                 let k = *self.r.pick(&["abs", "norm", "floor", "ceil"]);
-                format!("{k}({})", self.expr(e))
+                format!("{k}.({})", self.expr(e))
             }
-            20 => format!("inner({}, {})", self.expr(e), self.expr(e)),
-            21 => format!("binom({}, {})", self.expr(e), self.expr(e)),
+            20 => format!("inner.({}, {})", self.expr(e), self.expr(e)),
+            21 => format!("binom.({}, {})", self.expr(e), self.expr(e)),
             22 => {
                 let n = self.r.range(2, 4);
                 let cs: Vec<String> = (0..n).map(|_| self.expr(e.saturating_sub(1))).collect();
-                format!("vec({})", cs.join(", "))
+                format!("cvec.({})", cs.join(", "))
             }
             23 => {
                 let (r, c) = (self.r.range(1, 4), self.r.range(1, 4));
                 let k = *self.r.pick(&["mat", "grid"]);
-                format!("{k}({})", self.cells(e, r, c))
+                format!("{k}.({})", self.cells(e, r, c))
             }
             24 => {
                 let n = self.r.range(1, 3);
@@ -456,17 +456,17 @@ impl<'a> Gen<'a> {
                         )
                     })
                     .collect();
-                format!("cases({})", rs.join("; "))
+                format!("cases.({})", rs.join("; "))
             }
             25 => {
                 let (a, b) = (self.base_symbol(), self.base_symbol());
                 let call = *self.r.pick(&["join", "stack"]);
-                let cand = format!("{call}({a}, {b})");
+                let cand = format!("{call}.({a}, {b})");
                 if self.t.is_valid(&cand) {
                     cand
                 } else if !self.t.stacks.is_empty() {
                     let (a, b) = *self.r.pick(&self.t.stacks);
-                    format!("stack({a}, {b})")
+                    format!("stack.({a}, {b})")
                 } else {
                     self.leaf()
                 }
@@ -474,15 +474,15 @@ impl<'a> Gen<'a> {
             26 => {
                 let g = self.recipe();
                 let cand = if self.r.chance(0.5) {
-                    format!("wrap({g}, {})", self.expr(e))
+                    format!("wrap.({g}, {})", self.expr(e))
                 } else {
-                    format!("wrap({g}, {}, {})", self.recipe(), self.expr(e))
+                    format!("wrap.({g}, {}, {})", self.recipe(), self.expr(e))
                 };
                 if self.t.is_valid(&cand) {
                     cand
                 } else {
                     format!(
-                        "wrap({}, {})",
+                        "wrap.({}, {})",
                         self.r.pick(&self.t.letters).clone() + ".script",
                         self.expr(e)
                     )
@@ -558,9 +558,9 @@ impl<'a> Gen<'a> {
         }
         let body: Vec<String> = cells.iter().map(|r| r.join(", ")).collect();
         if arrows.is_empty() {
-            format!("diagram({})", body.join("; "))
+            format!("diagram.({})", body.join("; "))
         } else {
-            format!("diagram({} | {})", body.join("; "), arrows.join(", "))
+            format!("diagram.({} | {})", body.join("; "), arrows.join(", "))
         }
     }
 
@@ -658,9 +658,9 @@ impl<'a> Gen<'a> {
                 self.r.pick(&["small", "normal", "large", "20", "60"])
             ),
             0 => format!(
-                "set vec(style: {}, fence: {fence}, body: {})",
-                self.r.pick(&["arrow", "bold"]),
-                self.r.pick(&["column", "row"])
+                "set vec(style: {})\nset cvec(fence: {fence}, inline: {})",
+                self.r.pick(&["arrow", "bold", "frak"]),
+                self.r.pick(&["small", "full"])
             ),
             1 => format!("set mat(fence: {fence}, grow: {grow})"),
             2 => format!("set cases(word: \"{}\")", self.r.pick(&["if", "when"])),

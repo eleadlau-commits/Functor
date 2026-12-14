@@ -606,7 +606,7 @@ impl Parser<'_, '_, '_> {
                     break;
                 }
                 _ => {
-                    self.err(start, format!("`{name}(` is not closed."), Some("Add `)` after the last argument.".into()));
+                    self.err(start, format!("`{name}.(` is not closed."), Some("Add `)` after the last argument.".into()));
                     break;
                 }
             }
@@ -622,13 +622,13 @@ impl Parser<'_, '_, '_> {
                 start,
                 format!("`{name}` takes {want} argument{}, but it has {}.", if want == 1 { "" } else { "s" }, args.len()),
                 Some(match name {
-                    "frac" => "Write `frac(top, bottom)`.".into(),
-                    "join" => "Write `join(a, b)`.".into(),
-                    "stack" => "Write `stack(top, bottom)`.".into(),
-                    "binom" => "Write `binom(n, k)`.".into(),
-                    "inner" => "Write `inner(u, v)`.".into(),
-                    "wrap" => "Write `wrap(glyph, body)` or `wrap(left, right, body)`.".into(),
-                    _ => format!("Write `{name}(x)`."),
+                    "frac" => "Write `frac.(top, bottom)`.".into(),
+                    "join" => "Write `join.(a, b)`.".into(),
+                    "stack" => "Write `stack.(top, bottom)`.".into(),
+                    "binom" => "Write `binom.(n, k)`.".into(),
+                    "inner" => "Write `inner.(u, v)`.".into(),
+                    "wrap" => "Write `wrap.(glyph, body)` or `wrap.(left, right, body)`.".into(),
+                    _ => format!("Write `{name}.(x)`."),
                 }),
             );
         }
@@ -693,7 +693,7 @@ impl Parser<'_, '_, '_> {
                     break;
                 }
                 _ => {
-                    self.err(start, format!("`{name}(` is not closed."), Some("Add `)` after the last row.".into()));
+                    self.err(start, format!("`{name}.(` is not closed."), Some("Add `)` after the last row.".into()));
                     break;
                 }
             }
@@ -784,7 +784,7 @@ impl Parser<'_, '_, '_> {
         if let Some(n) = self.named_type(ty) {
             return Some(n);
         }
-        self.err(start, format!("`{ty}.(...)` takes one name."), Some(format!("Write `{ty}.(H)` for one letter. For a column of entries, write `cvec(1, 2, 3)`.")));
+        self.err(start, format!("`{ty}.(...)` takes one name."), Some(format!("Write `{ty}.(H)` for one letter. For a column of entries, write `cvec.(1, 2, 3)`.")));
         let _ = self.cells(ty, start);
         Some(Node::Hole)
     }
@@ -838,7 +838,7 @@ impl Parser<'_, '_, '_> {
                     break;
                 }
                 _ => {
-                    self.err(start, "`diagram(` is not closed.", Some("Add `)` after the last arrow.".into()));
+                    self.err(start, "`diagram.(` is not closed.", Some("Add `)` after the last arrow.".into()));
                     return None;
                 }
             }
@@ -865,7 +865,7 @@ impl Parser<'_, '_, '_> {
                         break;
                     }
                     None => {
-                        self.err(start, "`diagram(` is not closed.", Some("Add `)` after the last arrow.".into()));
+                        self.err(start, "`diagram.(` is not closed.", Some("Add `)` after the last arrow.".into()));
                         break;
                     }
                     _ => {}
@@ -882,7 +882,7 @@ impl Parser<'_, '_, '_> {
                         break;
                     }
                     _ => {
-                        self.err(start, "`diagram(` is not closed.", Some("Add `)` after the last arrow.".into()));
+                        self.err(start, "`diagram.(` is not closed.", Some("Add `)` after the last arrow.".into()));
                         break;
                     }
                 }
@@ -1107,7 +1107,7 @@ impl Parser<'_, '_, '_> {
         let body = args.pop().unwrap_or(Node::Row(vec![]));
         let glyphs: Vec<Rc<Glyph>> = args.iter().filter_map(single_glyph).collect();
         if glyphs.len() != args.len() || glyphs.is_empty() {
-            self.err(start, "`wrap` needs single symbols as its fences.", Some("Write `wrap(L.script, x + y)`. Build the fence first, then wrap.".into()));
+            self.err(start, "`wrap` needs single symbols as its fences.", Some("Write `wrap.(L.script, x + y)`. Build the fence first, then wrap.".into()));
             return body;
         }
         let open = glyphs[0].clone();
@@ -1166,7 +1166,7 @@ impl Parser<'_, '_, '_> {
             match single_glyph(a) {
                 Some(g) => glyphs.push(g),
                 None => {
-                    self.err(start, "`join` takes two single symbols.", Some("Write `join(o, r)`. Build each side first, for example `join(circ, r.up)`.".into()));
+                    self.err(start, "`join` takes two single symbols.", Some("Write `join.(o, r)`. Build each side first, for example `join.(circ, r.up)`.".into()));
                     return Node::Row(args);
                 }
             }
@@ -1177,7 +1177,7 @@ impl Parser<'_, '_, '_> {
         let g = Rc::new(glyphs[0].join(&glyphs[1]));
         trace::meaning(Form::Hand, false, || ("join".into(), "No meaning in the source: two symbols joined by hand with `join`.".into()));
         trace::edit(|t| {
-            t.recipe = "join(a, b)".into();
+            t.recipe = "join.(a, b)".into();
             t.glyph = Source::Joined;
         });
         Node::Glyph { g, class: Class::Ord, limits: Limits::Never, italic: false, large: false }
@@ -1198,7 +1198,7 @@ impl Parser<'_, '_, '_> {
                     glyph::note_font_glyph();
                     trace::meaning(Form::Hand, false, || (format!("stack {a} {b}"), "No meaning in the source: two symbols stacked by hand with `stack`.".into()));
                     trace::edit(|t| {
-                        t.recipe = format!("stack({a}, {b})");
+                        t.recipe = format!("stack.({a}, {b})");
                         t.glyph = Source::Composite(cp);
                     });
                     return glyph_node(cp, class, Limits::Never, false, false);
@@ -1211,7 +1211,7 @@ impl Parser<'_, '_, '_> {
                 Some(g) if t.starts_with('"') => glyphs.push(Rc::new(g.magnified(0.7))),
                 Some(g) => glyphs.push(g),
                 None => {
-                    self.err(start, "`stack` takes two single symbols.", Some("Write `stack(lt, sim)` or `stack(eq, \"def\")`. Build each part first.".into()));
+                    self.err(start, "`stack` takes two single symbols.", Some("Write `stack.(lt, sim)` or `stack.(eq, \"def\")`. Build each part first.".into()));
                     return Node::Row(args);
                 }
             }
@@ -1222,7 +1222,7 @@ impl Parser<'_, '_, '_> {
         let g = Rc::new(glyphs[0].stack(&glyphs[1]));
         trace::meaning(Form::Hand, false, || (format!("stack {}", texts.join(" ")), "No meaning in the source: two symbols stacked by hand with `stack`.".into()));
         trace::edit(|t| {
-            t.recipe = format!("stack({})", texts.join(", "));
+            t.recipe = format!("stack.({})", texts.join(", "));
             t.glyph = Source::Joined;
         });
         Node::Glyph { g, class, limits: Limits::Never, italic: false, large: false }
@@ -2751,7 +2751,7 @@ mod tests {
 
     #[test]
     fn empty_parts_show_a_box() {
-        for src in ["frac(a, )", "sqrt()", "x^()", "frac(, )"] {
+        for src in ["frac.(a, )", "sqrt.()", "x^()", "frac.(, )"] {
             let (n, d) = run(src, false);
             assert!(d.is_empty(), "{src}: {d:?}");
             assert!(format!("{n:?}").contains("Hole"), "{src}");
@@ -2772,9 +2772,9 @@ mod tests {
             "integral.x2_D f d x d y",
             "x in.not A",
             "theta.hat",
-            "frac(a + b, 2) = sqrt(x^2 + 1)",
+            "frac.(a + b, 2) = sqrt.(x^2 + 1)",
             "E.flip x, A.turn y",
-            "lim_(n to infty) (1 + frac(1, n))^n",
+            "lim_(n to infty) (1 + frac.(1, n))^n",
             "vec.(v) + F'",
         ] {
             let (_, d) = run(src, true);
@@ -2810,7 +2810,7 @@ mod tests {
 
     #[test]
     fn new_operations_build_without_errors() {
-        for src in ["to.rot", "to.flip.rot", "x.ring", "v.harpoon", "L.cal", "phi.alt", "mu.up", "alpha.bold", "k.bb", "le.alt", "lt.x2", "bot.flipv", "stack(lt, sim)", "stack(\"def\", eq)", "stack(sum, plus)", "x.rot", "limsup_(n to infty) a_n", "Hom(A, B)"] {
+        for src in ["to.rot", "to.flip.rot", "x.ring", "v.harpoon", "L.cal", "phi.alt", "mu.up", "alpha.bold", "k.bb", "le.alt", "lt.x2", "bot.flipv", "stack.(lt, sim)", "stack.(\"def\", eq)", "stack.(sum, plus)", "x.rot", "limsup_(n to infty) a_n", "Hom(A, B)"] {
             let (_, d) = run(src, false);
             assert!(d.is_empty(), "{src}: {d:?}");
         }
@@ -2819,7 +2819,7 @@ mod tests {
     #[test]
     fn stack_and_rot_use_the_font_when_they_can() {
         glyph::take_stats();
-        let _ = run("stack(lt, sim) + to.rot", false);
+        let _ = run("stack.(lt, sim) + to.rot", false);
         assert_eq!(glyph::take_stats().from_font, 2);
     }
 
@@ -2931,7 +2931,7 @@ mod tests {
 
     #[test]
     fn diagram_is_a_grid_with_edges() {
-        let (n, d) = run("diagram(A, B; C, D | f: A to B, g: A to C, B to_h D, C mapsto D, A = D)", true);
+        let (n, d) = run("diagram.(A, B; C, D | f: A to B, g: A to C, B to_h D, C mapsto D, A = D)", true);
         assert!(d.is_empty(), "{d:?}");
         let (rows, edges) = diagram_of(&n);
         assert_eq!((rows.len(), rows[0].len()), (2, 2));
@@ -2947,17 +2947,17 @@ mod tests {
 
     #[test]
     fn curved_arrows_and_two_cells() {
-        let (n, d) = run("diagram(A, B | f: A to.bend B, g: A to.bend.flipv B, alpha: f implies g)", true);
+        let (n, d) = run("diagram.(A, B | f: A to.bend B, g: A to.bend.flipv B, alpha: f implies g)", true);
         assert!(d.is_empty(), "{d:?}");
         let (_, edges) = diagram_of(&n);
         assert_eq!(edges[0].bend, 30.0);
         assert_eq!(edges[1].bend, -30.0);
         assert_eq!((edges[2].from, edges[2].to), (End::Arrow(0), End::Arrow(1)));
-        let (_, d) = run("diagram(A, B | A to^f B, A to_g B, f implies g)", true);
+        let (_, d) = run("diagram.(A, B | A to^f B, A to_g B, f implies g)", true);
         assert!(d.is_empty(), "{d:?}");
-        let (_, d) = run("diagram(A, B | f: A to B, f implies B)", true);
+        let (_, d) = run("diagram.(A, B | f: A to B, f implies B)", true);
         assert!(d.iter().any(|x| x.message.contains("arrow to an arrow")));
-        let (_, d) = run("diagram(A, B | f: A to B, f implies f)", true);
+        let (_, d) = run("diagram.(A, B | f: A to B, f implies f)", true);
         assert!(d.iter().any(|x| x.message.contains("two different arrows")));
         let svg = render(&n, true, "x");
         assert!(svg.contains("<path"));
@@ -2965,28 +2965,28 @@ mod tests {
 
     #[test]
     fn loops_go_to_a_free_side_and_rot_moves_them() {
-        let (n, d) = run("diagram(A, B | e: A to A, f: A to B)", true);
+        let (n, d) = run("diagram.(A, B | e: A to A, f: A to B)", true);
         assert!(d.is_empty(), "{d:?}");
         let (rows, edges) = diagram_of(&n);
         assert_eq!((edges[0].from, edges[0].to), (End::Cell(0, 0), End::Cell(0, 0)));
         let filled: Vec<Vec<bool>> = rows.iter().map(|r| r.iter().map(|_| true).collect()).collect();
         assert_eq!(loop_sides(&filled, edges), vec![Some(1), None]);
-        let (n, _) = run("diagram(A, B; C, D | A to B, A to C, B to D, C to D, D to D, A to A)", true);
+        let (n, _) = run("diagram.(A, B; C, D | A to B, A to C, B to D, C to D, D to D, A to A)", true);
         let (rows, edges) = diagram_of(&n);
         let filled: Vec<Vec<bool>> = rows.iter().map(|r| r.iter().map(|_| true).collect()).collect();
         let sides = loop_sides(&filled, edges);
         assert!(matches!(sides[4], Some(2) | Some(3)), "{sides:?}");
         assert!(matches!(sides[5], Some(0) | Some(1)), "{sides:?}");
-        let (n, d) = run("diagram(T | mu: T to T, eta: T to T, T to.rot T, T to.turn T)", true);
+        let (n, d) = run("diagram.(T | mu: T to T, eta: T to T, T to.rot T, T to.turn T)", true);
         assert!(d.is_empty(), "{d:?}");
         let (_, edges) = diagram_of(&n);
         let sides = loop_sides(&[vec![true]], edges);
         assert_eq!(&sides[..2], &[Some(0), Some(2)]);
         assert_eq!((edges[2].quarters, edges[3].quarters), (1, 2));
         assert!(render(&n, true, "x").contains("<path"));
-        let (_, d) = run("diagram(A | A to.bend A)", true);
+        let (_, d) = run("diagram.(A | A to.bend A)", true);
         assert!(d.iter().any(|x| x.message.contains("loop does not bend")));
-        let (_, d) = run("diagram(A, B | A to.rot B)", true);
+        let (_, d) = run("diagram.(A, B | A to.rot B)", true);
         assert!(d.iter().any(|x| x.message.contains("not a loop")));
     }
 
@@ -2994,7 +2994,7 @@ mod tests {
     fn a_rule_sets_the_bend_step() {
         let mut env = MathEnv::new();
         let bends = |env: &MathEnv| {
-            let (n, d) = run_env("diagram(A, B | A to.bend B, A to.bend.bend.flipv B, A to.bend.bend.bend.bend B)", env);
+            let (n, d) = run_env("diagram.(A, B | A to.bend B, A to.bend.bend.flipv B, A to.bend.bend.bend.bend B)", env);
             assert!(d.is_empty(), "{d:?}");
             let t = top(n);
             diagram_of(&t).1.iter().map(|e| e.bend).collect::<Vec<_>>()
@@ -3023,45 +3023,45 @@ mod tests {
             let (n, _) = run(src, true);
             render(&n, true, "x").matches('M').count()
         };
-        let gap = count("diagram(A, B; C, D | A to B, A to D, B to C, C to D)");
-        let plain = count("diagram(A, B; C, D | A to B, A to D, C to D, B to C)");
-        assert!(gap > count("diagram(A, B; C, D | A to B, C to D)"));
+        let gap = count("diagram.(A, B; C, D | A to B, A to D, B to C, C to D)");
+        let plain = count("diagram.(A, B; C, D | A to B, A to D, C to D, B to C)");
+        assert!(gap > count("diagram.(A, B; C, D | A to B, C to D)"));
         assert!(gap >= plain);
     }
 
     #[test]
     fn diagram_names_cells_by_content_or_position() {
-        let (n, d) = run("diagram(A, A; B, C | 1.1 to 1.2, f: A_1 to B)", true);
+        let (n, d) = run("diagram.(A, A; B, C | 1.1 to 1.2, f: A_1 to B)", true);
         assert_eq!(d.len(), 1, "{d:?}");
         assert!(d[0].message.contains("not a cell"));
         assert_eq!(diagram_of(&n).1[0].to, End::Cell(0, 1));
-        let (_, d) = run("diagram(A, A | A to A)", true);
+        let (_, d) = run("diagram.(A, A | A to A)", true);
         assert!(d[0].message.contains("more than one cell"));
         assert!(d[0].hint.as_deref().unwrap_or("").contains("2.1"));
-        let (_, d) = run("diagram(A, B | A B)", true);
+        let (_, d) = run("diagram.(A, B | A B)", true);
         assert!(d[0].message.contains("no arrow symbol"));
-        let (_, d) = run("diagram(A, B | 3.1 to B)", true);
+        let (_, d) = run("diagram.(A, B | 3.1 to B)", true);
         assert!(d[0].message.contains("row 3"));
-        let (_, d) = run("diagram(x + y, z | x + y to z)", true);
+        let (_, d) = run("diagram.(x + y, z | x + y to z)", true);
         assert!(d.is_empty(), "{d:?}");
     }
 
     #[test]
     fn inline_grids_are_small_by_rule() {
-        let (n, _) = run("mat(a, b; c, d)", false);
+        let (n, _) = run("mat.(a, b; c, d)", false);
         assert!(matches!(&n, Node::Row(v) if matches!(v[0], Node::Small(_))));
-        let (n, _) = run("mat(a, b; c, d)", true);
+        let (n, _) = run("mat.(a, b; c, d)", true);
         assert!(matches!(&n, Node::Row(v) if !matches!(v[0], Node::Small(_))));
         let mut env = MathEnv::new();
         env.kinds.insert("mat.inline".into(), "full".into());
         let mut diags = Diagnostics::default();
         let pos = |o: usize| (1, o + 1);
         let mut ctx = Ctx { env: &env, diags: &mut diags, pos: &pos, display: false };
-        let n = parse("mat(a, b; c, d)", &mut ctx);
+        let n = parse("mat.(a, b; c, d)", &mut ctx);
         assert!(matches!(&n, Node::Row(v) if !matches!(v[0], Node::Small(_))));
-        let (n, _) = run("cvec(1, 2)", false);
+        let (n, _) = run("cvec.(1, 2)", false);
         assert!(matches!(&n, Node::Row(v) if matches!(v[0], Node::Small(_))));
-        let (n, _) = run("diagram(A, B | A to B)", false);
+        let (n, _) = run("diagram.(A, B | A to B)", false);
         assert!(matches!(&n, Node::Row(v) if matches!(v[0], Node::Small(_))));
     }
 
@@ -3095,7 +3095,7 @@ mod tests {
 
     #[test]
     fn join_makes_one_touching_glyph() {
-        let (n, d) = run("join(o.up, r.up)", false);
+        let (n, d) = run("join.(o.up, r.up)", false);
         assert!(d.is_empty(), "{d:?}");
         let g = single(&n);
         let (o, r) = (Glyph::from_font(0x6F, false).unwrap(), Glyph::from_font(0x72, false).unwrap());
@@ -3108,9 +3108,9 @@ mod tests {
 
     #[test]
     fn join_needs_two_single_symbols() {
-        let (_, d) = run("join(x)", false);
+        let (_, d) = run("join.(x)", false);
         assert!(d[0].message.contains("takes 2 arguments"));
-        let (_, d) = run("join(x + y, z)", false);
+        let (_, d) = run("join.(x + y, z)", false);
         assert!(d[0].message.contains("two single symbols"));
     }
 
@@ -3124,7 +3124,7 @@ mod tests {
     fn logo_wordmark_builds() {
         let env = MathEnv::new();
         assert!(glyph_preview("(F.bb_(neg neg neg T.up.small)).arrow.square", &env).is_some());
-        assert!(glyph_preview("F.bb.square neg u.up.tilde_(neg u.up.tilde.turn) neg c.frak neg neg T.up neg join(o.up, r.up.arrow)", &env).is_some());
+        assert!(glyph_preview("F.bb.square neg u.up.tilde_(neg u.up.tilde.turn) neg c.frak neg neg T.up neg join.(o.up, r.up.arrow)", &env).is_some());
     }
 
     #[test]
@@ -3175,13 +3175,13 @@ mod tests {
     #[test]
     fn structures_parse_without_errors() {
         for src in [
-            "mat(1, 0; 0, 1)",
-            "mat(\n  a, b;\n  c, d\n)",
-            "cvec(1, 2, 3)",
-            "cases(x, x ge 0; -x, \"otherwise\")",
-            "binom(n, k) + abs(x) + norm(v) + inner(u, v) + floor(x) + ceil(x)",
+            "mat.(1, 0; 0, 1)",
+            "mat.(\n  a, b;\n  c, d\n)",
+            "cvec.(1, 2, 3)",
+            "cases.(x, x ge 0; -x, \"otherwise\")",
+            "binom.(n, k) + abs.(x) + norm.(v) + inner.(u, v) + floor.(x) + ceil.(x)",
             "(a + b).angle + (x).vbar.x2 + (M).brack.x2 + x.angle + theta.hat.vbar",
-            "wrap(L.script, x + y) + wrap(T.frak, S.frak, a) + grid(1, 2; 3, 4).brack",
+            "wrap.(L.script, x + y) + wrap.(T.frak, S.frak, a) + grid.(1, 2; 3, 4).brack",
             "(x).brace.left",
         ] {
             let (_, d) = run(src, false);
@@ -3191,18 +3191,18 @@ mod tests {
 
     #[test]
     fn matrix_is_a_fenced_grid() {
-        let (n, _) = run("mat(1, 2, 3; 4, 5, 6)", false);
+        let (n, _) = run("mat.(1, 2, 3; 4, 5, 6)", false);
         assert_eq!(grid_of(&n), (2, 3));
-        let (n, _) = run("mat(\n  a, b;\n  c, d;\n)", false);
+        let (n, _) = run("mat.(\n  a, b;\n  c, d;\n)", false);
         assert_eq!(grid_of(&n), (2, 2));
     }
 
     #[test]
     fn vector_with_components_is_a_column() {
-        let (n, _) = run("cvec(1, 2, 3)", false);
+        let (n, _) = run("cvec.(1, 2, 3)", false);
         assert_eq!(grid_of(&n), (3, 1));
         let (_, d) = run("vec.(1, 2, 3)", false);
-        assert!(d[0].hint.as_deref().unwrap_or("").contains("cvec(1, 2, 3)"), "{d:?}");
+        assert!(d[0].hint.as_deref().unwrap_or("").contains("cvec.(1, 2, 3)"), "{d:?}");
         let (n, d) = run("vec.(F)", false);
         assert!(d.is_empty());
         assert!(single_glyph(&n).is_some(), "a named vector stays one glyph");
@@ -3226,12 +3226,12 @@ mod tests {
 
     #[test]
     fn wrap_mirrors_one_glyph() {
-        let (n, d) = run("wrap(L.script, x)", false);
+        let (n, d) = run("wrap.(L.script, x)", false);
         assert!(d.is_empty(), "{d:?}");
         let n = top(n);
         let Node::Fenced { open: Some(o), close: Some(c), .. } = &n else { panic!("not fenced") };
         assert_eq!(c.items, o.reflect("flip").items);
-        let (_, d) = run("wrap(x + y, z)", false);
+        let (_, d) = run("wrap.(x + y, z)", false);
         assert!(d[0].message.contains("single symbols"));
     }
 
@@ -3244,7 +3244,7 @@ mod tests {
             let pos = |o: usize| (1, o + 1);
             let n = {
                 let mut ctx = Ctx { env: &env, diags: &mut diags, pos: &pos, display: true };
-                parse("wrap(L.script, mat(1; 2; 3; 4))", &mut ctx)
+                parse("wrap.(L.script, mat.(1; 2; 3; 4))", &mut ctx)
             };
             layout(&n, St { scale: 1.0, display: true, level: 0 }).w
         };
@@ -3321,7 +3321,7 @@ mod tests {
             assert_eq!(single(&n).items, Glyph::from_font(cp, false).unwrap().items, "{word}");
             assert_eq!(node_class(&n), Some(Class::Rel));
         }
-        let (n, d) = run_env("diagram(A, B | f: A mono B)", &env);
+        let (n, d) = run_env("diagram.(A, B | f: A mono B)", &env);
         assert!(d.is_empty(), "{d:?}");
         let t = top(n);
         let (_, edges) = diagram_of(&t);
@@ -3363,7 +3363,7 @@ mod tests {
         assert_eq!(rows.len(), 3);
         assert_eq!(aligns, &vec![CellAlign::Right, CellAlign::Left]);
         assert!(matches!(&rows[1][0], Node::Row(v) if v.is_empty()), "a line that starts with a relation continues the left side");
-        let (n, _) = run("mat(\n a, b;\n c, d\n)", true);
+        let (n, _) = run("mat.(\n a, b;\n c, d\n)", true);
         assert!(!matches!(n, Node::Grid { display: true, .. }), "new lines inside brackets do not split");
     }
 
@@ -3387,7 +3387,7 @@ mod tests {
 
     #[test]
     fn ragged_rows_warn() {
-        let (_, d) = run("mat(1, 2; 3)", false);
+        let (_, d) = run("mat.(1, 2; 3)", false);
         assert_eq!(d.len(), 1);
         assert!(d[0].message.contains("different numbers of cells"));
     }
@@ -3439,7 +3439,7 @@ mod tests {
         let full = wide("x = sum_(1 le i lt j le n) a_i b_j") - wide("x =") - wide("a_i b_j");
         let lone = wide("sum_(1 le i lt j le n)");
         assert!(full < lone - 200.0, "{full} {lone}");
-        let deep = wide("sum_(1 le i lt j le n) frac(a_i, b_j)") - wide("frac(a_i, b_j)");
+        let deep = wide("sum_(1 le i lt j le n) frac.(a_i, b_j)") - wide("frac.(a_i, b_j)");
         assert!(deep > lone - 50.0, "{deep} {lone}");
     }
 
@@ -3497,7 +3497,7 @@ mod tests {
 
     #[test]
     fn diagram_arrows_keep_labels_on_any_relation() {
-        let (n, d) = run("diagram(A, B | f: A sim_g B)", true);
+        let (n, d) = run("diagram.(A, B | f: A sim_g B)", true);
         assert!(d.is_empty(), "{d:?}");
         let n = match n {
             Node::Row(mut v) if v.len() == 1 => v.pop().unwrap(),

@@ -33,7 +33,7 @@ set heading(numbering: none)
 
 # From LaTeX
 
-`\langle u, v \rangle` becomes `(u, v).angle` or `inner(u, v)`.
+`\langle u, v \rangle` becomes `(u, v).angle` or `inner.(u, v)`.
 
 # See also
 

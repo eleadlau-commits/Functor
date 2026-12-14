@@ -32,7 +32,7 @@ Write the cells, then `|`, then the arrows. Write each arrow as a map: `f: A to 
 
 ```fn
 $$
-diagram(
+diagram.(
   A, B;
   C, D
 | f: A to B, g: A to C, h: B to D, k: C to D)
@@ -42,24 +42,24 @@ $$
 It gives:
 
 $$
-diagram(A, B; C, D | f: A to B, g: A to C, h: B to D, k: C to D)
+diagram.(A, B; C, D | f: A to B, g: A to C, h: B to D, k: C to D)
 $$
 
 - An arrow names its cells by their content. If two cells have the same content, write the position: `2.1` is row 2, column 1.
 - The arrow is any relation: `to`, `mapsto`, `epi`, `implies`, `=`, `cong`, `sim`, or a `sym` that you build. On a diagonal or a vertical edge, the same glyph turns to the angle.
 - `mono`, `epi` and `incl` are arrows with a meaning. A rule such as `set mono(style: hook)` changes every mono arrow in the file. See [Meaning and style](symbols/kinds.html).
 - `f: A to B` puts the label f on the outer side of the diagram. `A to^f B` puts it on the left of the arrow direction, and `A to_f B` on the right.
-- A cell can be empty: `diagram(A, ; B, C | A to C)`.
-- Do not write a bar `|` in a cell. Use `abs(x)`.
+- A cell can be empty: `diagram.(A, ; B, C | A to C)`.
+- Do not write a bar `|` in a cell. Use `abs.(x)`.
 
 ```fn
 $$
-diagram(X times Y, Y; X, Z | p_2: X times Y to Y, p_1: X times Y to X, g: Y to Z, f: X to Z, X times Y to Z)
+diagram.(X times Y, Y; X, Z | p_2: X times Y to Y, p_1: X times Y to X, g: Y to Z, f: X to Z, X times Y to Z)
 $$
 ```
 
 $$
-diagram(X times Y, Y; X, Z | p_2: X times Y to Y, p_1: X times Y to X, g: Y to Z, f: X to Z, X times Y to Z)
+diagram.(X times Y, Y; X, Z | p_2: X times Y to Y, p_1: X times Y to X, g: Y to Z, f: X to Z, X times Y to Z)
 $$
 
 | Rule | Values | Default |
@@ -79,12 +79,12 @@ Each `bend` adds one step. One step is 30° at each end, so `to.bend.bend` curve
 
 ```fn
 $$
-diagram(A, B; C, D | f: A to B, g: A to C, h: B to D, k: C to D, A to.bend D)
+diagram.(A, B; C, D | f: A to B, g: A to C, h: B to D, k: C to D, A to.bend D)
 $$
 ```
 
 $$
-diagram(A, B; C, D | f: A to B, g: A to C, h: B to D, k: C to D, A to.bend D)
+diagram.(A, B; C, D | f: A to B, g: A to C, h: B to D, k: C to D, A to.bend D)
 $$
 
 # Loops
@@ -93,30 +93,30 @@ A loop is an arrow from a cell to the same cell: `e: A to A`. The loop goes to a
 
 ```fn
 $$
-diagram(A, B | e: A to A, f: A to B)
+diagram.(A, B | e: A to A, f: A to B)
 $$
 ```
 
 $$
-diagram(A, B | e: A to A, f: A to B)
+diagram.(A, B | e: A to A, f: A to B)
 $$
 
 A second loop on the same cell goes to the next free side:
 
 ```fn
 $$
-diagram(T | mu: T to T, eta: T to T)
+diagram.(T | mu: T to T, eta: T to T)
 $$
 ```
 
 $$
-diagram(T | mu: T to T, eta: T to T)
+diagram.(T | mu: T to T, eta: T to T)
 $$
 
 `rot` and `turn` move a loop. They have the same meaning as on a symbol: `rot` turns a quarter circle to the left, and `turn` turns a half circle. `X to.rot X` puts the loop to the left of the free side, and `X to.turn X` puts it on the opposite side.
 
 $$
-diagram(X | X to X) quad diagram(X | X to.rot X) quad diagram(X | X to.turn X)
+diagram.(X | X to X) quad diagram.(X | X to.rot X) quad diagram.(X | X to.turn X)
 $$
 
 A loop does not bend. On an arrow that is not a loop, `rot` and `turn` give a warning, because the cells set the direction of the arrow.
@@ -127,12 +127,12 @@ A 2-cell is an arrow between two arrows. Name the two arrows with a label, then 
 
 ```fn
 $$
-diagram(A, B | f: A to.bend B, g: A to.bend.flipv B, alpha: f implies g)
+diagram.(A, B | f: A to.bend B, g: A to.bend.flipv B, alpha: f implies g)
 $$
 ```
 
 $$
-diagram(A, B | f: A to.bend B, g: A to.bend.flipv B, alpha: f implies g)
+diagram.(A, B | f: A to.bend B, g: A to.bend.flipv B, alpha: f implies g)
 $$
 
 The name of an arrow is its label: `f: A to B`, `A to^f B` or `A to_f B`.
@@ -143,12 +143,12 @@ When two arrows cross, the arrow written first gets a small gap, so the arrow wr
 
 ```fn
 $$
-diagram(A, , B, ; , A', , B'; C, , D, ; , C', , D' | A to B, A to C, B to D, C to D, A' to B', A' to C', B' to D', C' to D', A to A', B to B', C to C', D to D')
+diagram.(A, , B, ; , A', , B'; C, , D, ; , C', , D' | A to B, A to C, B to D, C to D, A' to B', A' to C', B' to D', C' to D', A to A', B to B', C to C', D to D')
 $$
 ```
 
 $$
-diagram(A, , B, ; , A', , B'; C, , D, ; , C', , D' | A to B, A to C, B to D, C to D, A' to B', A' to C', B' to D', C' to D', A to A', B to B', C to C', D to D')
+diagram.(A, , B, ; , A', , B'; C, , D, ; , C', , D' | A to B, A to C, B to D, C to D, A' to B', A' to C', B' to D', C' to D', A to A', B to B', C to C', D to D')
 $$
 
 `set diagram(cross: plain)` draws crossing arrows with no gap.
@@ -157,7 +157,7 @@ $$
 
 Inline is a context, so it is a style rule and not new syntax. In running text, `mat`, `cvec` and `diagram` are small by default, so the lines stay evenly spaced. `set mat(inline: full)` keeps them full size.
 
-The matrix $mat(a, b; c, d)$ is small in text. A one-row sequence such as $0 to A to^f B to 0$ needs no diagram.
+The matrix $mat.(a, b; c, d)$ is small in text. A one-row sequence such as $0 to A to^f B to 0$ needs no diagram.
 
 # Not in Functor 1
 

@@ -33,7 +33,7 @@ set heading(numbering: none)
 
 # From LaTeX
 
-`\lvert x \rvert` becomes `(x).vbar` or `abs(x)`, `\lVert v \rVert` becomes `(v).vbar.x2` or `norm(v)`.
+`\lvert x \rvert` becomes `(x).vbar` or `abs.(x)`, `\lVert v \rVert` becomes `(v).vbar.x2` or `norm.(v)`.
 
 # See also
 
