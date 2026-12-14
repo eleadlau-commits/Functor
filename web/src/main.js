@@ -776,7 +776,7 @@ function setupPalette(info, fold) {
       { id: 'bold', group: 'Format', label: 'Bold', keys: ['Ctrl+B'], run: () => edit(toggleMark('**')), when: writable },
       { id: 'italic', group: 'Format', label: 'Italic', keys: ['Ctrl+I'], run: () => edit(toggleMark('*')), when: writable },
       { id: 'math', group: 'Format', label: 'Inline math', keys: ['Ctrl+M'], run: () => (notepadMode.on ? notepadMode.newMath(view) : edit(toggleMark('$'))), when: writable },
-      { id: 'display', group: 'Format', label: 'Display math', keys: ['Ctrl+Shift+M'], run: () => edit(toggleDisplayMath), when: writable },
+      { id: 'display', group: 'Format', label: 'Display math', keys: ['Ctrl+Shift+M'], run: () => (notepadMode.on ? notepadMode.newDisplay(view) : edit(toggleDisplayMath)), when: writable },
       { id: 'stamp', group: 'Format', label: 'Time and date', keys: ['F5'], run: () => edit(insertStamp), when: writable },
       { id: 'find', group: 'Edit', label: 'Find', keys: ['Ctrl+F'], run: () => edit(openSearchPanel), when: writable },
       { id: 'find-next', group: 'Edit', label: 'Find next', keys: ['F3'], run: () => edit(findNext), when: writable },

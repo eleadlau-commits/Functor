@@ -85,7 +85,7 @@ The file does not change. Notepad mode changes only how the editor shows it and 
 
 ## Type math in the formula
 
-Click a formula to edit it in place. Type `$` in text, or press `Ctrl+M`, to start new math. Type `$` again in empty math to make a display block on its own line.
+Click a formula to edit it in place. Type `$` in text, or press `Ctrl+M`, to start new math. Type `$` again in empty math to make a display block on its own line. Select some text and press `Ctrl+M` to make it inline math, or `Ctrl+Shift+M` to make it a display block. The selected text becomes the Functor source of the formula.
 
 | Type | Result |
 |:--|:--|

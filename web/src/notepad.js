@@ -502,6 +502,17 @@ function newMath(view, from, to) {
   if (m) begin(view, m, false);
 }
 
+function newDisplay(view, from, to) {
+  const doc = view.state.doc;
+  const body = view.state.sliceDoc(from, to).trim() || ' ';
+  const before = view.state.sliceDoc(doc.lineAt(from).from, from).trim() ? '\n' : '';
+  const after = view.state.sliceDoc(to, doc.lineAt(to).to).trim() ? '\n' : '';
+  view.dispatch({ changes: { from, to, insert: `${before}$$\n${body}\n$$${after}` }, userEvent: 'input.type' });
+  const at = from + before.length;
+  const m = mathsOf(view.state).find((x) => x.from === at);
+  if (m) begin(view, m, false);
+}
+
 const dollar = EditorView.inputHandler.of((view, from, to, text) => {
   if (!enabled || text !== '$') return false;
   newMath(view, from, to);
@@ -552,6 +563,10 @@ export const notepadMode = {
   newMath(view) {
     const r = view.state.selection.main;
     newMath(view, r.from, r.to);
+  },
+  newDisplay(view) {
+    const r = view.state.selection.main;
+    newDisplay(view, r.from, r.to);
   },
   act(name) {
     current?.act(name);
