@@ -1,2 +1,2 @@
-type vec = vector "a vector"
-set vec(style: arrow, fence: paren, body: column, inline: small)
+type vec "a vector"
+set vec(style: arrow)

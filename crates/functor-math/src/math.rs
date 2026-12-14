@@ -37,18 +37,6 @@ impl MathEnv {
         self.types.iter().any(|t| t == name)
     }
 
-    pub fn structure(&self, ty: &str) -> String {
-        if self.is_type(ty) {
-            self.opt(ty, "structure")
-        } else {
-            String::new()
-        }
-    }
-
-    pub fn is_vector(&self, ty: &str) -> bool {
-        self.structure(ty) == "vector"
-    }
-
     pub fn opt(&self, kind: &str, key: &str) -> String {
         let k = format!("{kind}.{key}");
         if let Some(v) = self.kinds.get(&k).or_else(|| self.defaults.get(&k)) {
@@ -444,8 +432,28 @@ impl Parser<'_, '_, '_> {
         }
         if c.is_alphabetic() {
             let word = self.ident();
-            if self.peek() == Some('(') && (symbols::CALLS.contains(&word.as_str()) || self.ctx.env.is_type(&word)) {
-                let node = self.structure(&word, start)?;
+            if self.s[self.i..].starts_with(".(") {
+                self.bump();
+                let call = self.ctx.env.syms.get(&word).filter(|r| symbols::CALLS.contains(&r.as_str()) || self.ctx.env.is_type(r)).cloned().unwrap_or_else(|| word.clone());
+                let node = if self.ctx.env.is_type(&call) {
+                    self.type_call(&call, start)?
+                } else if symbols::CALLS.contains(&call.as_str()) {
+                    self.structure(&call, start)?
+                } else {
+                    self.err(start, format!("`{word}` is not a built-in call or a type, so `{word}.(...)` has no meaning."), Some(format!("For a function, write `{word}(...)`. For a type, write `type {word}` first.")));
+                    let _ = self.cells(&word, start);
+                    return Some(Node::Hole);
+                };
+                let ops = self.ops();
+                if ops.is_empty() {
+                    return Some(node);
+                }
+                return self.node_ops(node, &ops, start);
+            }
+            if self.peek() == Some('(') && !self.ctx.env.syms.contains_key(&word) && (symbols::CALLS.contains(&word.as_str()) || (word.chars().count() > 1 && self.ctx.env.is_type(&word))) {
+                let what = if self.ctx.env.is_type(&word) { "a type" } else { "a built-in call" };
+                self.err(start, format!("`{word}` is {what}, so it needs a dot before the bracket."), Some(format!("Write `{word}.(...)`. A plain `name(...)` is always a function.")));
+                let node = if self.ctx.env.is_type(&word) { self.type_call(&word, start)? } else { self.structure(&word, start)? };
                 let ops = self.ops();
                 if ops.is_empty() {
                     return Some(node);
@@ -654,8 +662,7 @@ impl Parser<'_, '_, '_> {
 
     fn structure(&mut self, name: &str, start: usize) -> Option<Node> {
         match name {
-            _ if self.ctx.env.is_vector(name) => self.vec_call(name, start),
-            _ if self.ctx.env.is_type(name) => self.type_call(name, start),
+            "cvec" => self.cvec_call(start),
             "diagram" => self.diagram(start),
             "grid" | "mat" | "cases" => {
                 let rows = self.cells(name, start);
@@ -743,7 +750,7 @@ impl Parser<'_, '_, '_> {
                 if self.peek() == Some(')') {
                     self.bump();
                     let text = type_text(self.ctx.env, ty);
-                    trace::meaning(Form::Kind, false, || (format!("{ty} {word}"), format!("`{word}` is {text}, from `{ty}({word})`.")));
+                    trace::meaning(Form::Kind, false, || (format!("{ty} {word}"), format!("`{word}` is {text}, from `{ty}.({word})`.")));
                     return Some(self.styled_object(ty, &word, &ops, at));
                 }
             }
@@ -777,32 +784,17 @@ impl Parser<'_, '_, '_> {
         if let Some(n) = self.named_type(ty) {
             return Some(n);
         }
-        self.err(start, format!("`{ty}(...)` takes one name."), Some(format!("Write `{ty}(H)`, or `object {ty}: H` for all uses of `H`.")));
+        self.err(start, format!("`{ty}.(...)` takes one name."), Some(format!("Write `{ty}.(H)` for one letter. For a column of entries, write `cvec(1, 2, 3)`.")));
         let _ = self.cells(ty, start);
         Some(Node::Hole)
     }
 
-    fn vec_call(&mut self, ty: &str, start: usize) -> Option<Node> {
-        if let Some(n) = self.named_type(ty) {
-            return Some(n);
-        }
-        let cells: Vec<Node> = self.cells(ty, start).into_iter().flatten().collect();
-        let body = if self.ctx.env.opt(ty, "body") == "row" {
-            let mut row = Vec::new();
-            for (k, c) in cells.into_iter().enumerate() {
-                if k > 0 {
-                    row.push(font_atom(0x2C, Class::Punct));
-                }
-                row.push(c);
-            }
-            Node::Row(row)
-        } else {
-            let rows = cells.into_iter().map(|c| vec![c]).collect();
-            let g = Node::Grid { rows, aligns: vec![CellAlign::Center], col_gap: 0.0, row_gap: 200.0, display: false };
-            let v = self.fenced(ty, g);
-            return Some(self.small(ty, v));
-        };
-        Some(self.fenced(ty, body))
+    fn cvec_call(&mut self, start: usize) -> Option<Node> {
+        let cells: Vec<Node> = self.cells("cvec", start).into_iter().flatten().collect();
+        let rows = cells.into_iter().map(|c| vec![c]).collect();
+        let g = Node::Grid { rows, aligns: vec![CellAlign::Center], col_gap: 0.0, row_gap: 200.0, display: false };
+        let v = self.fenced("cvec", g);
+        Some(self.small("cvec", v))
     }
 
     fn small(&self, kind: &str, node: Node) -> Node {
@@ -2783,7 +2775,7 @@ mod tests {
             "frac(a + b, 2) = sqrt(x^2 + 1)",
             "E.flip x, A.turn y",
             "lim_(n to infty) (1 + frac(1, n))^n",
-            "vec(v) + F'",
+            "vec.(v) + F'",
         ] {
             let (_, d) = run(src, true);
             assert!(d.is_empty(), "{src}: {d:?}");
@@ -3067,7 +3059,7 @@ mod tests {
         let mut ctx = Ctx { env: &env, diags: &mut diags, pos: &pos, display: false };
         let n = parse("mat(a, b; c, d)", &mut ctx);
         assert!(matches!(&n, Node::Row(v) if !matches!(v[0], Node::Small(_))));
-        let (n, _) = run("vec(1, 2)", false);
+        let (n, _) = run("cvec(1, 2)", false);
         assert!(matches!(&n, Node::Row(v) if matches!(v[0], Node::Small(_))));
         let (n, _) = run("diagram(A, B | A to B)", false);
         assert!(matches!(&n, Node::Row(v) if matches!(v[0], Node::Small(_))));
@@ -3185,7 +3177,7 @@ mod tests {
         for src in [
             "mat(1, 0; 0, 1)",
             "mat(\n  a, b;\n  c, d\n)",
-            "vec(1, 2, 3)",
+            "cvec(1, 2, 3)",
             "cases(x, x ge 0; -x, \"otherwise\")",
             "binom(n, k) + abs(x) + norm(v) + inner(u, v) + floor(x) + ceil(x)",
             "(a + b).angle + (x).vbar.x2 + (M).brack.x2 + x.angle + theta.hat.vbar",
@@ -3207,9 +3199,11 @@ mod tests {
 
     #[test]
     fn vector_with_components_is_a_column() {
-        let (n, _) = run("vec(1, 2, 3)", false);
+        let (n, _) = run("cvec(1, 2, 3)", false);
         assert_eq!(grid_of(&n), (3, 1));
-        let (n, d) = run("vec(F)", false);
+        let (_, d) = run("vec.(1, 2, 3)", false);
+        assert!(d[0].hint.as_deref().unwrap_or("").contains("cvec(1, 2, 3)"), "{d:?}");
+        let (n, d) = run("vec.(F)", false);
         assert!(d.is_empty());
         assert!(single_glyph(&n).is_some(), "a named vector stays one glyph");
     }
@@ -3568,7 +3562,7 @@ mod tests {
         assert!(d.is_empty(), "{d:?}");
         let (b, _) = run_env("F.frak", &MathEnv::new());
         assert_eq!(format!("{a:?}"), format!("{b:?}"));
-        let (c, _) = run_env("frame(F)", &env);
+        let (c, _) = run_env("frame.(F)", &env);
         assert_eq!(format!("{a:?}"), format!("{c:?}"));
     }
 }

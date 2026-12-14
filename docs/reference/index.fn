@@ -30,7 +30,7 @@ Functor builds each symbol and each structure in four layers. The reference show
 | Layer | Job | Example |
 |:--|:--|:--|
 | Meaning | What the object is | `object vec: F`, `mat(1, 0; 0, 1)` |
-| Style | How this kind looks in this document | `set vec(style: arrow)`, `set mat(fence: brack)` |
+| Style | How this type or structure looks in this document | `set vec(style: arrow)`, `set mat(fence: brack)` |
 | Construction | Which operations make the glyph | `F.arrow`, `sum.circle`, a grid in a fence |
 | Glyph | The outline that is drawn | a font glyph, or a built glyph from the cache |
 

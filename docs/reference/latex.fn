@@ -28,7 +28,7 @@ Functor is not compatible with LaTeX, and it does not try to be. This page maps 
 | `\bar{x}`, `\overline{x}` | `x.bar` | $x.bar$ |
 | `\dot{x}`, `\ddot{x}` | `x.dot`, `x.ddot` | $x.dot + x.ddot$ |
 | `\check{f}`, `\breve{u}` | `f.check`, `u.breve` | $f.check + u.breve$ |
-| `\vec{v}` | `v.arrow`, or `object vec: v` | $v.arrow$ |
+| `\vec{v}` | `vec.(v)`, or `object vec: v` | $vec.(v)$ |
 | `\underline{x}` | `x.under` | $x.under$ |
 | `\mathbf{A}`, `\boldsymbol{\alpha}` | `A.bold`, `alpha.bold` | $A.bold + alpha.bold$ |
 | `\mathbb{R}` | `R.bb` | $R.bb$ |

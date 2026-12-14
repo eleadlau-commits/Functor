@@ -71,5 +71,5 @@ A backslash before a sign gives the plain sign.
 
 # Things to know
 
-- A line that starts with a declaration word followed by a space is a declaration, for example `let n = 3`. Do not start a line of text with the lowercase words `object`, `sym`, `let`, `set`, `use`, `kind`, `style` or `default`.
+- A line that starts with a declaration word followed by a space is a declaration, for example `let n = 3`. Do not start a line of text with the lowercase words `type`, `object`, `sym`, `let`, `set`, `use`, `kind`, `style` or `default`.
 - Math in text can break after `=`, `<` or `+`.

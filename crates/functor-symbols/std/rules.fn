@@ -1,3 +1,4 @@
+set cvec(fence: paren, inline: small)
 set mat(fence: paren, inline: small)
 set cases(fence: brace.left)
 set binom(fence: paren)

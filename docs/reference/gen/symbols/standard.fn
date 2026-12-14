@@ -16,8 +16,8 @@ Parts of the compiler that are not Functor source, such as the symbol names, Gre
 Built-in types.
 
 ```text
-type vec = vector
-set vec(style: arrow, fence: paren, body: column, inline: small)
+type vec "a vector"
+set vec(style: arrow)
 ```
 
 # rules.fn
@@ -25,6 +25,7 @@ set vec(style: arrow, fence: paren, body: column, inline: small)
 Default style rules.
 
 ```text
+set cvec(fence: paren, inline: small)
 set mat(fence: paren, inline: small)
 set cases(fence: brace.left)
 set binom(fence: paren)

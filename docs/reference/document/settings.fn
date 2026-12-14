@@ -5,7 +5,7 @@ title: Document settings
 
 set heading(numbering: none)
 
-Four rules set the look of the whole page. The rules for math kinds are on [Grids, matrices, vectors, cases](structures/grids.html) and [Fences and wrap](structures/fences.html). The full list is on [All set rules](document/set-rules.html).
+Four rules set the look of the whole page. The rules for math structures are on [Grids, matrices, vectors, cases](structures/grids.html) and [Fences and wrap](structures/fences.html). The full list is on [All set rules](document/set-rules.html).
 
 ```fn
 set document(style: classic, accent: #4a6a85)

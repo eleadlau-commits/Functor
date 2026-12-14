@@ -5,12 +5,12 @@ title: Grids, matrices, vectors, cases
 
 set heading(numbering: none)
 
-A matrix, a vector and cases are grids in a fence. In a grid, a comma ends a cell and a semicolon ends a row. New lines are free space.
+A matrix, a column vector and cases are grids in a fence. In a grid, a comma ends a cell and a semicolon ends a row. New lines are free space.
 
 | Write | Result |
 |:--|:-:|
 | `mat(1, 0; 0, 1)` | $mat(1, 0; 0, 1)$ |
-| `vec(1, 2, 3)` | $vec(1, 2, 3)$ |
+| `cvec(1, 2, 3)` | $cvec(1, 2, 3)$ |
 | `cases(x, x ge 0; -x, x lt 0)` | $cases(x, x ge 0; -x, x lt 0)$ |
 | `binom(n, k)` | $binom(n, k)$ |
 | `grid(a, b; c, d)` | $grid(a, b; c, d)$ |
@@ -26,7 +26,7 @@ The four layers:
 
 # grid
 
-`grid(a, b; c, d)` is the layout with no meaning and no fence. Prefer `mat`, `vec` or `cases`, because a rule can change them. A cell can be empty: `grid(a, , c; d, e, f)`. Rows with different numbers of cells give a warning.
+`grid(a, b; c, d)` is the layout with no meaning and no fence. Prefer `mat`, `cvec` or `cases`, because a rule can change them. A cell can be empty: `grid(a, , c; d, e, f)`. Rows with different numbers of cells give a warning.
 
 # mat
 
@@ -51,23 +51,23 @@ In running text a matrix is small by default, as $mat(a, b; c, d)$ here. See [Di
 
 A determinant is a matrix with bars: `set mat(fence: vbar)` for all matrices, or `(grid(a, b; c, d)).vbar` for one.
 
-# vec
+# cvec
 
-`vec(x)` is a named vector. `vec(1, 2, 3)` is a vector with components. Both are the same kind, so one rule changes both.
+`cvec(1, 2, 3)` is a column vector: its entries in one column, in a fence. A named vector such as v is a type: `object vec: v` or `vec.(v)`. See [Meaning and style](symbols/kinds.html).
 
 ```fn
-set vec(style: bold, fence: angle, body: row)
+set cvec(fence: brack)
 
-$vec(v) = vec(1, 2, 3)$
+$vec.(v) = cvec(1, 2, 3)$
 ```
 
 | Rule | Values | Default |
 |:--|:--|:--|
-| `set vec(style: ...)` | `arrow`, `bold` | `arrow` |
-| `set vec(fence: ...)` | a fence | `paren` |
-| `set vec(body: ...)` | `column`, `row` | `column` |
-| `set vec(grow: ...)` | `stretch`, `magnify` | `stretch` |
-| `set vec(inline: ...)` | `small`, `full` | `small` |
+| `set cvec(fence: ...)` | a fence | `paren` |
+| `set cvec(grow: ...)` | `stretch`, `magnify` | `stretch` |
+| `set cvec(inline: ...)` | `small`, `full` | `small` |
+
+Without `cvec`, the same column is `grid(1; 2; 3).paren`.
 
 # cases
 

@@ -66,9 +66,9 @@ A `sym` can name a fence, and a rule can use it:
 
 ```fn
 sym lsf = L.script
-set vec(fence: lsf)
+set cvec(fence: lsf)
 
-$vec(1, 2)$
+$cvec(1, 2)$
 ```
 
 # Grow: stretch or magnify
@@ -78,7 +78,7 @@ $vec(1, 2)$
 | `stretch` | the straight parts grow, the ends keep their shape | brackets and bars |
 | `magnify` | the whole glyph grows | letters and symbols that must keep their shape |
 
-`set wrap(grow: magnify)` sets it for `wrap`. Each kind also has a `grow` option, for example `set vec(grow: magnify)`. `stretch` uses `deform`: the straight parts grow, and the ends and thin strokes keep their shape. The `tall` operation does the same on one symbol, for example `integral.tall`.
+`set wrap(grow: magnify)` sets it for `wrap`. Each structure also has a `grow` option, for example `set cvec(grow: magnify)`. `stretch` uses `deform`: the straight parts grow, and the ends and thin strokes keep their shape. The `tall` operation does the same on one symbol, for example `integral.tall`.
 
 # Fence values in rules
 

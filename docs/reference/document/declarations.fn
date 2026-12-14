@@ -1,24 +1,42 @@
 ---
 functor: 1
-title: object, sym, let, use
+title: type, object, sym, let, use
 ---
 
 set heading(numbering: none)
 
 A declaration is one line. It works from its line to the end of the file. Write declarations after the front matter.
 
+# type
+
+`type frame "a frame of a Lie algebra"` makes a type. A type says what a thing is. This is the meaning layer. The text in quotes is the meaning in plain words. Hover, the inspector, screen readers and warnings use it, so you can write it in your own language. The quotes are optional.
+
+`set frame(style: frak)` gives every object of the type one look. The style is one to three style operations, such as `frak`, `bold`, `cal`, `bb`, `script`, `up`, `arrow` or `bold.up`. A type with no `set` rule has no look of its own.
+
+```fn
+type frame "a frame of a Lie algebra"
+set frame(style: frak)
+object frame: F, G
+
+$F + G + frame.(H)$
+```
+
+A type name can be any name that is not a built-in call, function, symbol or Greek letter. A type name can also be one letter. `v.(x)` gives x the type v, and `v(x)` stays a normal function.
+
 # object
 
-`object vec: F, v, u` says that F, v and u are vectors. This is the meaning layer. Their look comes from one style rule, so you do not write `F.arrow` in each place.
+`object frame: F, G` gives the type to F and G in the whole file. You then write `F`, and the rule adds the look. `frame.(H)` gives the type to one letter, one time. You can add looks inside the bracket: `vec.(u.hat)`.
+
+`vec` is a type of the standard package: `type vec "a vector"` and `set vec(style: arrow)`.
 
 ```fn
 object vec: F, v
 set vec(style: bold)
 
-$F = m a$ and $v = frac(dd x, dd t)$.
+$F = m a$ and $v = frac(dd x, dd t)$ and $vec.(u)$.
 ```
 
-Today `vec` is the only kind for `object`. Own kinds come with `kind` in phase 1.
+`vec.(1, 2, 3)` is an error, because a type call takes one name. For a column of entries, write `cvec(1, 2, 3)`.
 
 # sym
 
@@ -59,16 +77,8 @@ There are {n} bodies.
 
 # use
 
-`use logic` loads a standard module: a list of function names that comes with the compiler. `use algebra, logic` loads two. The names work only in the file that loads them.
-
-```fn
-use logic
-
-$Th(S) = Gen(G, R) / approx_S$
-```
-
-The modules are `algebra`, `logic`, `cat`, `analysis`, `prob` and `linalg`. See [Standard modules](../symbols/modules.html) for each name. When you write a name from a module that you did not load, the warning names the module.
+The [Standard package](../symbols/standard.html) loads in every file, so you do not write `use`. `use logic` gives a warning that it is not necessary.
 
 # Not yet
 
-`kind`, `style` and `default` are reserved. `use "file.fn"`, a module from your own file, comes in a later step. The compiler refuses them with a clear message.
+`kind`, `style` and `default` are reserved. `kind` gives the hint to write `type`. `use "file.fn"`, a module from your own file, comes in a later step.

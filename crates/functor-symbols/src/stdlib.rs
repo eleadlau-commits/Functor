@@ -23,8 +23,6 @@ pub const STD_FILES: &[StdFile] = &[
     file("linalg", "Linear algebra", include_str!("../std/linalg.fn")),
 ];
 
-pub const STRUCTURES: &[&str] = &["vector"];
-
 pub fn std_file(name: &str) -> Option<&'static StdFile> {
     STD_FILES.iter().find(|f| f.name == name)
 }
@@ -123,17 +121,10 @@ pub fn split_meaning(rest: &str) -> (&str, Option<&str>) {
 pub fn parse_into(src: &str, out: &mut StdDecls) {
     for line in src.lines().map(str::trim) {
         if let Some(rest) = line.strip_prefix("type ") {
-            let (rest, meaning) = split_meaning(rest);
-            let (names, structure) = match rest.split_once('=') {
-                Some((n, s)) => (n, Some(s.trim())),
-                None => (rest, None),
-            };
+            let (names, meaning) = split_meaning(rest);
             for name in names.split(',').map(str::trim).filter(|n| !n.is_empty()) {
                 if !out.types.iter().any(|t| t == name) {
                     out.types.push(name.to_string());
-                }
-                if let Some(s) = structure {
-                    out.options.push((name.to_string(), "structure".into(), s.to_string()));
                 }
                 if let Some(m) = meaning {
                     out.options.push((name.to_string(), "meaning".into(), m.to_string()));
@@ -208,16 +199,16 @@ mod tests {
     fn std_files_parse() {
         let d = decls();
         assert!(d.types.iter().any(|t| t == "vec"));
-        assert!(d.options.iter().any(|(t, k, v)| t == "vec" && k == "structure" && v == "vector"));
+        assert!(d.options.iter().any(|(t, k, v)| t == "vec" && k == "meaning" && v == "a vector"));
         assert!(d.options.iter().any(|(t, k, v)| t == "norm" && k == "fence" && v == "vbar.x2"));
         assert!(d.syms.iter().any(|(w, _)| w == "Ob"));
-        let edit = std_file("types").unwrap().source.replace("type vec", "type v").replace("set vec(", "set v(");
+        let edit = std_file("types").unwrap().source.replace("type vec", "type vv").replace("set vec(", "set vv(");
         assert!(set_override("types", Some(edit)));
         assert_eq!(edited(), vec!["types".to_string()]);
-        assert!(decls().types.iter().any(|t| t == "v") && !decls().types.iter().any(|t| t == "vec"));
-        let out = with_changes("---\nfunctor: 1\n---\n\n$v(x)$\n");
-        assert!(out.starts_with("---\nfunctor: 1\n---\n\ntype v = vector\nset v("), "{out}");
-        assert!(out.ends_with("\n\n$v(x)$\n"), "{out}");
+        assert!(decls().types.iter().any(|t| t == "vv") && !decls().types.iter().any(|t| t == "vec"));
+        let out = with_changes("---\nfunctor: 1\n---\n\n$vv(x)$\n");
+        assert!(out.starts_with("---\nfunctor: 1\n---\n\ntype vv \"a vector\"\nset vv("), "{out}");
+        assert!(out.ends_with("\n\n$vv(x)$\n"), "{out}");
         clear_overrides();
         assert!(edited().is_empty() && decls().types.iter().any(|t| t == "vec"));
     }

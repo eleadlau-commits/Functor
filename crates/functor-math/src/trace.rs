@@ -240,7 +240,7 @@ pub fn kind_text(kind: &str) -> &'static str {
         "ceil" => "rounding up",
         "inner" => "an inner product",
         "binom" => "a binomial coefficient",
-        "vec" => "a vector",
+        "cvec" => "a column vector",
         "mat" => "a matrix",
         "cases" => "a choice between cases",
         _ => "a structure",

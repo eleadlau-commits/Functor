@@ -9,6 +9,9 @@ A `set` line changes the look of the whole document. Write it on its own line, b
 
 | Rule | Option | Default |
 |:--|:--|:--|
+| `set cvec(...)` | `fence` | `paren` |
+| `set cvec(...)` | `grow` | `stretch` |
+| `set cvec(...)` | `inline` | `small` |
 | `set mat(...)` | `fence` | `paren` |
 | `set mat(...)` | `grow` | `stretch` |
 | `set mat(...)` | `inline` | `small` |

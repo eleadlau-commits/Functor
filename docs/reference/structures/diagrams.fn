@@ -9,7 +9,7 @@ A diagram is a grid with arrows. A matrix is a grid with a fence. Both use the s
 
 | Structure | Positions | Relations |
 |:--|:--|:--|
-| `mat`, `vec`, `cases`, `binom` | a grid | a fence |
+| `mat`, `cvec`, `cases`, `binom` | a grid | a fence |
 | a chain in display math | rows | the align point |
 | `diagram` | a grid | arrows between cells |
 
@@ -47,7 +47,7 @@ $$
 
 - An arrow names its cells by their content. If two cells have the same content, write the position: `2.1` is row 2, column 1.
 - The arrow is any relation: `to`, `mapsto`, `epi`, `implies`, `=`, `cong`, `sim`, or a `sym` that you build. On a diagonal or a vertical edge, the same glyph turns to the angle.
-- `mono`, `epi` and `incl` are arrow kinds. A rule such as `set mono(style: hook)` changes every mono arrow in the file. See [Meaning and style](symbols/kinds.html).
+- `mono`, `epi` and `incl` are arrows with a meaning. A rule such as `set mono(style: hook)` changes every mono arrow in the file. See [Meaning and style](symbols/kinds.html).
 - `f: A to B` puts the label f on the outer side of the diagram. `A to^f B` puts it on the left of the arrow direction, and `A to_f B` on the right.
 - A cell can be empty: `diagram(A, ; B, C | A to C)`.
 - Do not write a bar `|` in a cell. Use `abs(x)`.
@@ -155,7 +155,7 @@ $$
 
 # Inline structures
 
-Inline is a context, so it is a style rule and not new syntax. In running text, `mat`, `vec` (with components in a column) and `diagram` are small by default, so the lines stay evenly spaced. `set mat(inline: full)` keeps them full size.
+Inline is a context, so it is a style rule and not new syntax. In running text, `mat`, `cvec` and `diagram` are small by default, so the lines stay evenly spaced. `set mat(inline: full)` keeps them full size.
 
 The matrix $mat(a, b; c, d)$ is small in text. A one-row sequence such as $0 to A to^f B to 0$ needs no diagram.
 

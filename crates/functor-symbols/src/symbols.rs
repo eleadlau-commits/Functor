@@ -278,7 +278,7 @@ pub fn space(name: &str) -> Option<f64> {
 
 pub const DIFFERENTIALS: &[&str] = &["dd"];
 
-pub const CALLS: &[&str] = &["frac", "sqrt", "text", "join", "grid", "mat", "cases", "binom", "abs", "norm", "inner", "floor", "ceil", "wrap", "stack", "diagram"];
+pub const CALLS: &[&str] = &["frac", "sqrt", "cvec", "text", "join", "grid", "mat", "cases", "binom", "abs", "norm", "inner", "floor", "ceil", "wrap", "stack", "diagram"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OpKind {
@@ -461,9 +461,8 @@ pub fn symbol_style_error(name: &str, value: &str) -> Option<(String, String)> {
 
 pub const TYPE_OPTIONS: &[&str] = &["style"];
 
-pub const VECTOR_OPTIONS: &[&str] = &["style", "fence", "body", "grow", "inline"];
-
 pub const SET_OPTIONS: &[(&str, &[&str])] = &[
+    ("cvec", &["fence", "grow", "inline"]),
     ("mat", &["fence", "grow", "inline"]),
     ("cases", &["fence", "word", "grow"]),
     ("binom", &["fence", "grow"]),

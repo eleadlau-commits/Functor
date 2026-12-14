@@ -210,17 +210,11 @@ impl DocParser<'_> {
             self.diags.error(n, col, "The meaning of a type needs text in quotes at the end.", Some("Write `type frame \"a frame\"`.".into()));
             return;
         }
-        let (names, structure) = match rest.split_once('=') {
-            Some((names, s)) => (names, Some(s.trim())),
-            None => (rest, None),
-        };
-        if let Some(s) = structure {
-            if !crate::stdlib::STRUCTURES.contains(&s) {
-                let hint = did_you_mean(s, crate::stdlib::STRUCTURES.iter().copied()).map(|x| format!("Did you mean `{x}`?"));
-                self.diags.error(n, col, format!("`{s}` is not a built-in structure."), hint.or(Some(format!("Structures: {}.", crate::stdlib::STRUCTURES.join(", ")))));
-                return;
-            }
+        if rest.contains('=') {
+            self.diags.error(n, col, "A type line has a name and, at the end, its meaning in quotes.", Some("Write `type frame \"a frame\"`.".into()));
+            return;
         }
+        let names = rest;
         for name in names.split(',').map(str::trim).filter(|s| !s.is_empty()) {
             let at = col + rest.find(name).map_or(0, |i| rest[..i].chars().count());
             if !is_ident(name) || name.contains('-') || name.starts_with(|c: char| c.is_ascii_digit()) {
@@ -228,10 +222,7 @@ impl DocParser<'_> {
                 continue;
             }
             if self.env.is_type(name) {
-                let had = self.env.structure(name);
-                if had != structure.unwrap_or("") {
-                    self.diags.error(n, at, format!("`{name}` is a type already."), Some("Select another name.".into()));
-                } else if let Some(m) = meaning {
+                if let Some(m) = meaning {
                     self.env.kinds.insert(format!("{name}.meaning"), m.to_string());
                 }
                 continue;
@@ -241,13 +232,10 @@ impl DocParser<'_> {
                 continue;
             }
             if self.env.syms.contains_key(name) {
-                self.diags.error(n, at, format!("`{name}` is a `sym` name, so it cannot be a type."), Some("Select another name.".into()));
-                continue;
+                self.diags.warning(n, at, format!("`{name}` is also a `sym` name. From here, `{name}(x)` is the type, not the name."), Some("Select another name if you want both.".into()));
+                self.env.syms.remove(name);
             }
             self.env.types.push(name.to_string());
-            if let Some(s) = structure {
-                self.env.kinds.insert(format!("{name}.structure"), s.to_string());
-            }
             if let Some(m) = meaning {
                 self.env.kinds.insert(format!("{name}.meaning"), m.to_string());
             }
@@ -306,7 +294,7 @@ impl DocParser<'_> {
             self.diags.warning(n, col, format!("`{name}` hides the built-in symbol with the same name."), Some("Select another name.".into()));
         }
         let recipe_col = col + rest.find(recipe).map_or(0, |i| rest[..i].chars().count());
-        if math::quoted_name(recipe).is_some() {
+        if math::quoted_name(recipe).is_some() || crate::symbols::CALLS.contains(&recipe) || self.env.is_type(recipe) {
             self.env.syms.insert(name.to_string(), recipe.to_string());
             return;
         }
@@ -363,8 +351,7 @@ impl DocParser<'_> {
         let args = &rest[open + 1..close];
         let allowed = crate::symbols::SET_OPTIONS;
         let name_keys = crate::symbols::symbol_set_options(target);
-        let type_keys = if self.env.is_vector(target) { crate::symbols::VECTOR_OPTIONS } else { crate::symbols::TYPE_OPTIONS };
-        let found = self.env.is_type(target).then_some(type_keys).or(allowed.iter().find(|(t, _)| *t == target).map(|(_, k)| *k)).or((!name_keys.is_empty()).then_some(name_keys));
+        let found = self.env.is_type(target).then_some(crate::symbols::TYPE_OPTIONS).or(allowed.iter().find(|(t, _)| *t == target).map(|(_, k)| *k)).or((!name_keys.is_empty()).then_some(name_keys));
         let Some(keys) = found else {
             if crate::symbols::function(target).is_some() || crate::symbols::greek_index(target).is_some() {
                 let hint = if crate::symbols::greek_index(target).is_some() { format!("Write `set greek({target}: alt)`.") } else { "Only functions with limits, such as `lim` and `max`, take `set NAME(limits: side)`.".into() };
@@ -384,15 +371,15 @@ impl DocParser<'_> {
             };
             let (k, v) = (k.trim(), unquote(v.trim()));
             if !keys.contains(&k) {
-                let hint = did_you_mean(k, keys.iter().copied()).map(|s| format!("Did you mean `{s}`?"));
+                let moved = self.env.is_type(target) && ["fence", "body", "grow", "inline"].contains(&k);
+                let hint = if moved { Some(format!("A type has only `style`. For a column of entries, write `set cvec({k}: ...)`.")) } else { None };
+                let hint = hint.or_else(|| did_you_mean(k, keys.iter().copied()).map(|s| format!("Did you mean `{s}`?")));
                 self.diags.error(n, arg_col, format!("`{target}` has no option `{k}`."), hint.or(Some(format!("Options: {}.", keys.join(", ")))));
                 continue;
             }
             match (target, k) {
                 (t, "style") if self.env.is_type(t) => {
-                    if self.env.is_vector(t) && v == "column" {
-                        self.diags.error(n, arg_col, "`column` is not a style of a named vector.", Some("For vectors with components, write `set vec(body: column)`.".into()));
-                    } else if let Some((msg, hint)) = crate::symbols::type_style_error(&v) {
+                    if let Some((msg, hint)) = crate::symbols::type_style_error(&v) {
                         self.diags.error(n, arg_col, msg, Some(hint));
                     } else {
                         self.env.kinds.insert(format!("{t}.style"), v);
@@ -411,13 +398,6 @@ impl DocParser<'_> {
                         self.env.kinds.insert(format!("{target}.grow"), v);
                     } else {
                         self.diags.error(n, arg_col, format!("`{v}` is not a way to grow."), Some("Use `stretch` or `magnify`.".into()));
-                    }
-                }
-                (t, "body") if self.env.is_vector(t) => {
-                    if v == "column" || v == "row" {
-                        self.env.kinds.insert(format!("{t}.body"), v);
-                    } else {
-                        self.diags.error(n, arg_col, format!("`{v}` is not a vector body."), Some("Use `column` or `row`.".into()));
                     }
                 }
                 (_, "inline") => {

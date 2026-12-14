@@ -307,17 +307,17 @@ mod tests {
 
     #[test]
     fn own_types() {
-        let src = "---\nfunctor: 1\n---\n\ntype frame\nset frame(style: frak)\nobject frame: F, G\n\n$F + G + frame(H)$ and $F.frak.frak$\n";
+        let src = "---\nfunctor: 1\n---\n\ntype frame\nset frame(style: frak)\nobject frame: F, G\n\n$F + G + frame.(H)$ and $F.frak.frak$\n";
         let out = compile(src);
         let plain = compile("---\nfunctor: 1\n---\n\n$F.frak + G.frak + H.frak$ and $F.frak.frak$\n");
         assert!(out.diagnostics.iter().any(|d| d.message.contains("type `frame`")), "{:?}", out.diagnostics);
         assert_eq!(out.html.matches("<svg").count(), plain.html.matches("<svg").count());
         let bad = compile("---\nfunctor: 1\n---\n\ntype frac\ntype ring = matrix\nobject grp: K\nset frame(style: frak)\ntype frame\nset frame(style: hat)\n");
         let msgs: Vec<&str> = bad.diagnostics.iter().map(|d| d.message.as_str()).collect();
-        for want in ["`frac` is a built-in call, so it cannot be a type.", "`matrix` is not a built-in structure.", "Unknown type `grp`.", "`set frame` is not known.", "`hat` is not a style."] {
+        for want in ["`frac` is a built-in call, so it cannot be a type.", "A type line has a name and, at the end, its meaning in quotes.", "Unknown type `grp`.", "`set frame` is not known.", "`hat` is not a style."] {
             assert!(msgs.contains(&want), "missing {want}: {msgs:?}");
         }
-        let vec = compile("---\nfunctor: 1\n---\n\ntype vec = vector\nset vec(style: bold)\nobject vec: v\n\n$v + vec(1, 2)$\n");
+        let vec = compile("---\nfunctor: 1\n---\n\ntype vec \"вектор\"\nset vec(style: bold)\nobject vec: v\ntype w\nobject w: a\n\n$v + cvec(1, 2) + w.(b) + w(t) + a$\n");
         assert!(vec.diagnostics.is_empty(), "{:?}", vec.diagnostics);
     }
 
@@ -338,11 +338,11 @@ mod tests {
 
     #[test]
     fn set_rules_for_structures() {
-        let ok = compile("---\nfunctor: 1\n---\n\nsym lsf = L.script\nset vec(fence: angle, body: row, grow: magnify)\nset mat(fence: brack)\nset cases(word: \"if\")\nset norm(fence: lsf)\n\n$vec(1, 2) + mat(1; 2) + norm(x) + cases(1, x gt 0)$\n");
+        let ok = compile("---\nfunctor: 1\n---\n\nsym lsf = L.script\nset cvec(fence: angle, grow: magnify)\nset mat(fence: brack)\nset cases(word: \"if\")\nset norm(fence: lsf)\n\n$cvec(1, 2) + mat(1; 2) + norm(x) + cases(1, x gt 0)$\n");
         assert!(ok.diagnostics.is_empty(), "{:?}", ok.diagnostics);
-        let bad = compile("---\nfunctor: 1\n---\n\nset abs(fence: nope.x)\nset vec(body: diagonal)\nset wrap(grow: big)\nset vec(style: column)\n");
+        let bad = compile("---\nfunctor: 1\n---\n\nset abs(fence: nope.x)\nset vec(fence: angle)\nset wrap(grow: big)\nset vec(style: column)\n");
         assert_eq!(bad.errors(), 4, "{:?}", bad.diagnostics);
-        assert!(bad.diagnostics.iter().any(|d| d.hint.as_deref() == Some("For vectors with components, write `set vec(body: column)`.")));
+        assert!(bad.diagnostics.iter().any(|d| d.hint.as_deref() == Some("A type has only `style`. For a column of entries, write `set cvec(fence: ...)`.")));
     }
 
     #[test]

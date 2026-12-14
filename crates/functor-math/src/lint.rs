@@ -80,7 +80,7 @@ fn fence_body(t: &Trace) -> String {
 
 fn suggestion(f: &Trace, t: &Trace) -> String {
     match f.form {
-        Form::Kind if f.key.starts_with("vec ") => format!("Write `vec({})`.", f.subject),
+        Form::Kind if !f.key.starts_with("structure ") => format!("Write `{}.({})`.", f.key.split(' ').next().unwrap_or(""), f.subject),
         Form::Kind if t.key == "fence" => format!("Write `{}({})`.", f.subject, fence_body(t)),
         Form::Kind => format!("Write it as `{}`.", f.source),
         _ => format!("Write `{}`.", f.subject),
