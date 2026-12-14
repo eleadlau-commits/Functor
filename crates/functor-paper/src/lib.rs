@@ -197,7 +197,7 @@ pub fn math_edit(doc_src: &str, src: &str, display: bool) -> String {
     };
     let (svg, marks) = math::render_edit(&node, display);
     let list = json::array(marks.iter().map(|m| {
-        json::Obj::new().num("s", m.s as f64).num("e", m.e as f64).raw("hole", if m.hole { "true" } else { "false" }).num("x", m.x).num("y", m.y).num("w", m.w).num("h", m.h).end()
+        json::Obj::new().num("s", m.s as f64).num("e", m.e as f64).raw("hole", if m.hole { "true" } else { "false" }).num("x", m.x).num("y", m.y).num("w", m.w).num("h", m.h).num("b", m.base).num("k", m.k).end()
     }));
     json::Obj::new().str("svg", &svg).raw("marks", list).end()
 }

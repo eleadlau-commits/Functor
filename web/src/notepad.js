@@ -1,4 +1,4 @@
-import { StateField, StateEffect, RangeSetBuilder, Prec } from '@codemirror/state';
+import { StateField, StateEffect, RangeSetBuilder, Prec, EditorState } from '@codemirror/state';
 import { EditorView, Decoration, WidgetType, hoverTooltip, keymap, ViewPlugin } from '@codemirror/view';
 import { undo, redo } from '@codemirror/commands';
 import { createField, staticMath, setNames, setDocNames } from './mathfield.js';
@@ -6,89 +6,72 @@ import { createField, staticMath, setNames, setDocNames } from './mathfield.js';
 const refresh = StateEffect.define();
 const startEdit = StateEffect.define();
 const stopEdit = StateEffect.define();
-const svgs = new Map();
-const seen = new Map();
+const drawn = new Map();
+let envKey = null;
+let ready = Promise.resolve();
+let wake = null;
 let enabled = false;
 let glyph = () => '';
 let render = null;
 let setDoc = () => {};
 let current = null;
 
-export const mathKey = (src) => src.replace(/\s+/g, ' ').trim();
 
-function harvest(html) {
-  const t = document.createElement('template');
-  t.innerHTML = html;
-  const walk = document.createTreeWalker(t.content, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
-  const out = [];
-  let cur = null;
-  let gap = false;
-  let n = walk.nextNode();
-  while (n) {
-    let skip = false;
-    if (n.nodeType === 1 && n.matches('svg.fn-math')) {
-      skip = true;
-      if (n.hasAttribute('aria-label')) {
-        cur = [n.getAttribute('aria-label'), n.outerHTML];
-        out.push(cur);
-      } else if (cur) cur[1] += (gap ? ' ' : '') + n.outerHTML;
-      gap = false;
-    } else if (n.nodeType === 3) {
-      if (n.textContent.trim()) cur = null;
-      else gap = true;
-    }
-    n = skip ? walk.nextSibling() || nextOut(walk) : walk.nextNode();
-  }
-  return out;
+function envOf(text) {
+  return (text.match(/^[ \t]*(sym|object|type|set|let|use)\b.*$/gm) || []).join('\n');
 }
 
-function nextOut(walk) {
-  while (walk.parentNode()) {
-    const s = walk.nextSibling();
-    if (s) return s;
-  }
-  return null;
+function syncDoc(view) {
+  const text = view.state.doc.toString();
+  const k = envOf(text);
+  if (k === envKey) return false;
+  envKey = k;
+  drawn.clear();
+  ready = Promise.resolve(setDoc(text)).catch(() => {});
+  return true;
 }
 
-export function feedMath(out) {
-  if (!enabled || !out) return false;
-  const parts = out.parts || [{ key: 'all', html: out.html }];
-  let changed = false;
-  for (const p of parts) {
-    if (!p.html) continue;
-    let list = seen.get(p.key);
-    if (!list || list.html !== p.html) {
-      list = { html: p.html, math: harvest(p.html) };
-      seen.set(p.key, list);
-    }
-    for (const [k, svg] of list.math) {
-      const key = mathKey(k);
-      if (svgs.get(key) !== svg) {
-        svgs.set(key, svg);
-        changed = true;
-      }
-    }
-  }
-  if (seen.size > 4000) seen.clear();
-  return changed;
+function drawMath(src, display) {
+  const key = (display ? 'D' : 'I') + src;
+  if (drawn.has(key)) return drawn.get(key);
+  if (!render) return '';
+  drawn.set(key, '');
+  const keep = (out) => {
+    if (drawn.size > 3000) drawn.clear();
+    drawn.set(key, out?.svg || '');
+    return out?.svg || '';
+  };
+  let sync = null;
+  try {
+    sync = render(src, display);
+  } catch {}
+  if (sync && typeof sync.then !== 'function') return keep(sync);
+  ready.then(() => render(src, display)).then((out) => {
+    keep(out);
+    wake?.();
+  }, () => {});
+  return '';
 }
 
 class MathWidget extends WidgetType {
-  constructor(m, svg) {
+  constructor(m, svg, chosen) {
     super();
+    this.chosen = !!chosen;
     this.svg = svg;
     this.display = m.display;
     this.label = m.label;
     this.src = m.src.trim();
   }
   eq(o) {
-    return o.svg === this.svg && o.display === this.display && o.label === this.label && o.src === this.src;
+    return o.svg === this.svg && o.display === this.display && o.label === this.label && o.src === this.src && o.chosen === this.chosen;
   }
   toDOM(view) {
     const el = document.createElement(this.display ? 'div' : 'span');
-    el.className = this.display ? 'cm-np-display' : 'cm-np-math';
-    if (this.svg) el.innerHTML = this.svg;
+    el.className = (this.display ? 'cm-np-display' : 'cm-np-math') + (this.chosen ? ' cm-np-chosen' : '') + (this.src ? '' : ' cm-np-void');
+    if (!this.src) el.appendChild(document.createElement('i'));
+    else if (this.svg) el.innerHTML = this.svg;
     else el.appendChild(staticMath(this.src, this.display, render));
+    if (!this.src) el.firstChild.className = 'cm-np-box';
     const tip = document.createElement('span');
     tip.className = 'cm-np-src';
     tip.textContent = this.src;
@@ -295,9 +278,16 @@ function mathsOf(state) {
   return scan(state.doc).maths;
 }
 
+function chosenOf(state) {
+  const r = state.selection.main;
+  if (r.empty || state.selection.ranges.length > 1) return null;
+  return scan(state.doc).maths.find((m) => m.from === r.from && m.to === r.to) || null;
+}
+
 function build(state, session) {
   if (!enabled) return Decoration.none;
   const { out, maths } = scan(state.doc);
+  const chosen = chosenOf(state);
   const all = out.slice();
   for (const m of maths) {
     const block = m.display;
@@ -305,8 +295,8 @@ function build(state, session) {
       all.push([m.from, m.to, Decoration.replace({ widget: new EditWidget(session), block })]);
       continue;
     }
-    const svg = svgs.get(mathKey(m.src)) || '';
-    all.push([m.from, m.to, Decoration.replace({ widget: new MathWidget(m, svg), block })]);
+    const svg = drawMath(m.src.trim(), m.display);
+    all.push([m.from, m.to, Decoration.replace({ widget: new MathWidget(m, svg, chosen === m), block })]);
   }
   all.sort((x, y) => x[0] - y[0] || (x[2].startSide ?? 0) - (y[2].startSide ?? 0) || x[1] - y[1]);
   const b = new RangeSetBuilder();
@@ -332,7 +322,7 @@ const field = StateField.define({
         cto: tr.changes.mapPos(session.cto, 1),
       };
     }
-    let again = tr.docChanged;
+    let again = tr.docChanged || (tr.selection && chosenOf(tr.startState) !== chosenOf(tr.state));
     for (const e of tr.effects) {
       if (e.is(startEdit)) {
         session = e.value;
@@ -370,6 +360,12 @@ function begin(view, m, atStart) {
       if (view.state.field(field).session?.field === fieldObj) finish(view, dir, cmd);
     },
   });
+  if (m.label) {
+    const tag = document.createElement('span');
+    tag.className = 'cm-np-label';
+    tag.textContent = m.label;
+    fieldObj.el.appendChild(tag);
+  }
   const session = { from: m.from, to: m.to, cfrom: m.cfrom, cto: m.cto, display: m.display, field: fieldObj };
   current = fieldObj;
   view.dispatch({ effects: startEdit.of(session), selection: { anchor: m.from } });
@@ -392,7 +388,7 @@ function finish(view, dir, cmd) {
   }
   const changes = [];
   let at = dir === 'before' || dir === 'up' ? s.from : s.to;
-  if (s.field.empty()) {
+  if (dir === 'remove') {
     let from = s.from;
     let to = s.to;
     if (s.display) {
@@ -462,16 +458,16 @@ const keys = Prec.highest(
     {
       key: 'Backspace',
       run(view) {
+        if (!enabled) return false;
+        const c = chosenOf(view.state);
+        if (c) return unwrap(view, c);
         const p = caretOnly(view);
         if (p === null || p === 0) return false;
-        const m = mathAt(view.state, p, -1);
-        if (m) {
-          begin(view, m, false);
-          return true;
-        }
+        const line = view.state.doc.lineAt(p);
+        const m = mathAt(view.state, p, -1) || (p === line.from ? mathsOf(view.state).find((x) => x.display && x.to === p - 1) : null);
+        if (m) return choose(view, m);
         const h = hidden(view.state, p, true);
         if (!h) return false;
-        const line = view.state.doc.lineAt(p);
         if (/^\s*$/.test(view.state.sliceDoc(line.from, h.from))) {
           view.dispatch({ changes: { from: h.from, to: h.to }, userEvent: 'delete' });
           return true;
@@ -483,13 +479,14 @@ const keys = Prec.highest(
     {
       key: 'Delete',
       run(view) {
+        if (!enabled) return false;
+        const c = chosenOf(view.state);
+        if (c) return unwrap(view, c);
         const p = caretOnly(view);
         if (p === null) return false;
-        const m = mathAt(view.state, p, 1);
-        if (m) {
-          begin(view, m, true);
-          return true;
-        }
+        const line = view.state.doc.lineAt(p);
+        const m = mathAt(view.state, p, 1) || (p === line.to ? mathsOf(view.state).find((x) => x.display && x.from === p + 1) : null);
+        if (m) return choose(view, m);
         const h = hidden(view.state, p, false);
         if (!h || h.to >= view.state.doc.length) return false;
         view.dispatch({ changes: { from: h.to, to: h.to + 1 }, userEvent: 'delete.forward' });
@@ -498,6 +495,37 @@ const keys = Prec.highest(
     },
   ]),
 );
+
+function choose(view, m) {
+  view.dispatch({ selection: { anchor: m.from, head: m.to }, scrollIntoView: true });
+  return true;
+}
+
+function unwrap(view, m) {
+  const text = view.state.sliceDoc(m.cfrom, m.cto).trim();
+  view.dispatch({ changes: { from: m.from, to: m.to, insert: text }, selection: { anchor: m.from, head: m.from + text.length }, userEvent: 'delete.unwrap' });
+  return true;
+}
+
+const whole = EditorState.transactionFilter.of((tr) => {
+  if (!enabled || !tr.docChanged || tr.isUserEvent('input.math') || tr.isUserEvent('delete.unwrap')) return tr;
+  if (tr.effects.some((e) => e.is(startEdit) || e.is(stopEdit))) return tr;
+  const maths = scan(tr.startState.doc).maths;
+  let grow = false;
+  const out = [];
+  tr.changes.iterChanges((a, b, _x, _y, ins) => {
+    for (const m of maths) {
+      if (a < m.to && b > m.from && (a > m.from || b < m.to)) {
+        a = Math.min(a, m.from);
+        b = Math.max(b, m.to);
+        grow = true;
+      }
+    }
+    out.push({ from: a, to: b, insert: ins });
+  });
+  if (!grow) return tr;
+  return { changes: out, selection: { anchor: out[0].from + out[0].insert.length }, userEvent: 'delete' };
+});
 
 function newMath(view, from, to) {
   const body = view.state.sliceDoc(from, to).trim() || ' ';
@@ -555,7 +583,19 @@ const picked = hoverTooltip(
   { hoverTime: 250 },
 );
 
-export const notepad = [field, keys, dollar, inside, picked];
+export const notepad = [field, keys, dollar, inside, picked, whole];
+
+let later = 0;
+
+function hook(view) {
+  wake = () => {
+    if (!later) later = requestAnimationFrame(() => {
+      later = 0;
+      view.dispatch({ effects: refresh.of(null) });
+    });
+  };
+  return syncDoc(view);
+}
 
 export const notepadMode = {
   get on() {
@@ -588,11 +628,11 @@ export const notepadMode = {
     if (!on && view.state.field(field).session) finish(view, 'after');
     enabled = on;
     view.dom.parentElement?.classList.toggle('cm-notepad', on);
-    if (on) feedMath(out);
+    if (on) hook(view);
     view.dispatch({ effects: refresh.of(null) });
   },
-  feed(view, out) {
-    if (feedMath(out)) view.dispatch({ effects: refresh.of(null) });
+  feed(view) {
+    if (enabled && hook(view)) view.dispatch({ effects: refresh.of(null) });
   },
   redraw(view) {
     if (current) current = null;

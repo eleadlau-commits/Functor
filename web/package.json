@@ -1,7 +1,7 @@
 {
   "name": "functor-web",
   "private": true,
-  "version": "0.1.14",
+  "version": "0.1.15",
   "type": "module",
   "scripts": {
     "wasm": "cargo build --release -p functor-wasm --target wasm32-unknown-unknown && node -e \"const fs=require('fs');fs.mkdirSync('public',{recursive:true});fs.copyFileSync('../target/wasm32-unknown-unknown/release/functor_wasm.wasm','public/functor.wasm')\"",
@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "glyphs": "node ../scripts/extract-glyphs.mjs",
     "smoke": "node ../scripts/smoke.mjs",
+    "math-test": "node ../scripts/math-edit-test.mjs",
     "spell-test": "node ../scripts/spell-test.mjs",
     "smoke:desktop": "node ../scripts/desktop-smoke.mjs"
   },

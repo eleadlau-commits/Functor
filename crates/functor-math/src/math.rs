@@ -1826,7 +1826,7 @@ fn hole(n: Node) -> Node {
 enum Draw {
     G(Rc<Glyph>),
     Rule(f64, f64),
-    Mark(usize, usize, bool, f64, f64, f64),
+    Mark(usize, usize, bool, f64, f64, f64, f64),
 }
 
 #[derive(Clone, PartialEq)]
@@ -2035,7 +2035,15 @@ fn layout(node: &Node, st: St) -> LBox {
     match node {
         Node::Span { s: a, e, hole, body } => {
             let mut b = layout(body, st);
-            b.items.push((Affine::ID, Draw::Mark(*a, *e, *hole, b.w, b.h, b.d)));
+            for (_, d) in b.items.iter_mut() {
+                if let Draw::Mark(s0, e0, _, _, _, _, _) = d {
+                    if *s0 == usize::MAX {
+                        *s0 = *a;
+                        *e0 = *a;
+                    }
+                }
+            }
+            b.items.push((Affine::ID, Draw::Mark(*a, *e, *hole, b.w, b.h, b.d, s)));
             b
         }
         Node::Hole => {
@@ -2093,8 +2101,9 @@ fn layout(node: &Node, st: St) -> LBox {
                     let xw = x.w;
                     out.place(x, (w - xw) / 2.0, y);
                 }
-                let bw = b.w;
+                let (bw, bh, bd) = (b.w, b.h, b.d);
                 out.place(b, (w - bw) / 2.0, 0.0);
+                out.items.push((Affine::translate((w - bw) / 2.0, 0.0), Draw::Mark(usize::MAX, 0, false, bw, bh, bd, s)));
                 return out;
             }
             let mut u = (if st.display { 410.0 } else { 360.0 } * s).max(b.h - 250.0 * s);
@@ -2122,7 +2131,9 @@ fn layout(node: &Node, st: St) -> LBox {
             };
             let sup_dx = if large { (ink_right - bw).max(0.0) + 90.0 * s } else if italic { 40.0 * s } else { 20.0 * s };
             let sub_dx = if large && ink_right > bw + 1.0 { -0.28 * (bw - ic) - ic } else if large { 30.0 * s } else { 10.0 * s - ic };
+            let (bh, bd) = (b.h, b.d);
             out.place(b, 0.0, 0.0);
+            out.items.push((Affine::ID, Draw::Mark(usize::MAX, 0, false, bw, bh, bd, s)));
             out.w = bw;
             let mut sup_x = bw + sup_dx;
             if let (Some(p), Some(q)) = (&prime_b, &sub_b) {
@@ -2760,16 +2771,23 @@ pub struct EditMark {
     pub y: f64,
     pub w: f64,
     pub h: f64,
+    pub base: f64,
+    pub k: f64,
 }
 
 pub fn render_edit(node: &Node, display: bool) -> (String, Vec<EditMark>) {
     let b = layout(node, St { scale: 1.0, display, level: 0 });
     let mut marks = Vec::new();
     for (a, d) in &b.items {
-        if let Draw::Mark(s, e, hole, w, h, dd) = d {
+        if let Draw::Mark(s, e, hole, w, h, dd, k) = d {
+            if *s == usize::MAX {
+                continue;
+            }
             let (x0, y0) = a.apply(0.0, -dd);
             let (x1, y1) = a.apply(*w, *h);
-            marks.push(EditMark { s: *s, e: *e, hole: *hole, x: x0.min(x1), y: -y0.max(y1), w: (x1 - x0).abs(), h: (y1 - y0).abs() });
+            let (_, base) = a.apply(0.0, 0.0);
+            let (_, up) = a.apply(0.0, 1.0);
+            marks.push(EditMark { s: *s, e: *e, hole: *hole, x: x0.min(x1), y: -y0.max(y1), w: (x1 - x0).abs(), h: (y1 - y0).abs(), base: -base, k: (up - base).abs() * k });
         }
     }
     (render_box(&b, display, None), marks)
