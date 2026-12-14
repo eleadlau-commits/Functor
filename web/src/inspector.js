@@ -1,11 +1,11 @@
 const LAYERS = [
   { name: 'Meaning', sub: 'what it is', empty: (t) => t.form === 'hand', lines: (t) => [t.meaning] },
-  { name: 'Style', sub: 'how this kind looks', empty: (t) => !t.style.length, lines: (t) => (t.style.length ? t.style : ['No style rule. The recipe sets the look.']) },
+  { name: 'Style', sub: 'how this type looks', empty: (t) => !t.style.length, lines: (t) => (t.style.length ? t.style : ['No style rule. The recipe sets the look.']) },
   { name: 'Construction', sub: 'recipe', empty: () => false, lines: (t) => [t.recipe], ops: (t) => t.ops },
   { name: 'Glyph', sub: 'outline', empty: () => false, lines: (t) => [t.glyph] },
 ];
 
-const FORMS = { hand: 'Written by hand', object: 'Object', sym: 'Named symbol', kind: 'Kind' };
+const FORMS = { hand: 'Written by hand', object: 'Object', sym: 'Named symbol', structure: 'Structure' };
 
 export function code(text) {
   const frag = document.createDocumentFragment();

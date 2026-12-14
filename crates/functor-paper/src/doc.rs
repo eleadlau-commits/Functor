@@ -205,6 +205,11 @@ impl DocParser<'_> {
     }
 
     fn decl_type(&mut self, n: usize, rest: &str, col: usize) {
+        let (rest, meaning) = crate::stdlib::split_meaning(rest);
+        if rest.trim_end().ends_with('"') || (meaning.is_none() && rest.contains('"')) {
+            self.diags.error(n, col, "The meaning of a type needs text in quotes at the end.", Some("Write `type frame \"a frame\"`.".into()));
+            return;
+        }
         let (names, structure) = match rest.split_once('=') {
             Some((names, s)) => (names, Some(s.trim())),
             None => (rest, None),
@@ -226,6 +231,8 @@ impl DocParser<'_> {
                 let had = self.env.structure(name);
                 if had != structure.unwrap_or("") {
                     self.diags.error(n, at, format!("`{name}` is a type already."), Some("Select another name.".into()));
+                } else if let Some(m) = meaning {
+                    self.env.kinds.insert(format!("{name}.meaning"), m.to_string());
                 }
                 continue;
             }
@@ -240,6 +247,9 @@ impl DocParser<'_> {
             self.env.types.push(name.to_string());
             if let Some(s) = structure {
                 self.env.kinds.insert(format!("{name}.structure"), s.to_string());
+            }
+            if let Some(m) = meaning {
+                self.env.kinds.insert(format!("{name}.meaning"), m.to_string());
             }
         }
     }

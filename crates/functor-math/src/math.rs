@@ -1526,10 +1526,9 @@ fn trace_build(recipe: &str, ops: &[(String, usize)], glyph: Source) {
 }
 
 pub fn type_text(env: &MathEnv, ty: &str) -> String {
-    if env.is_vector(ty) {
-        "a vector".into()
-    } else {
-        format!("an object of type `{ty}`")
+    match env.opt(ty, "meaning") {
+        m if m.is_empty() => format!("an object of type `{ty}`"),
+        m => m,
     }
 }
 

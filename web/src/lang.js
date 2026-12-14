@@ -3,7 +3,7 @@ import { tags as t } from '@lezer/highlight';
 import { autocompletion } from '@codemirror/autocomplete';
 import { linter } from '@codemirror/lint';
 
-const DECL = /^(object|sym|let|set|use|kind|style)\b/;
+const DECL = /^(type|object|sym|let|set|use|kind|style)\b/;
 
 const functorStream = {
   name: 'functor',

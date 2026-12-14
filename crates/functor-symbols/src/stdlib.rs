@@ -110,9 +110,20 @@ pub fn split_args(args: &str) -> Vec<&str> {
     out
 }
 
+pub fn split_meaning(rest: &str) -> (&str, Option<&str>) {
+    let t = rest.trim_end();
+    if let Some(body) = t.strip_suffix('"') {
+        if let Some(i) = body.rfind('"') {
+            return (body[..i].trim_end(), Some(&body[i + 1..]));
+        }
+    }
+    (t, None)
+}
+
 pub fn parse_into(src: &str, out: &mut StdDecls) {
     for line in src.lines().map(str::trim) {
         if let Some(rest) = line.strip_prefix("type ") {
+            let (rest, meaning) = split_meaning(rest);
             let (names, structure) = match rest.split_once('=') {
                 Some((n, s)) => (n, Some(s.trim())),
                 None => (rest, None),
@@ -123,6 +134,9 @@ pub fn parse_into(src: &str, out: &mut StdDecls) {
                 }
                 if let Some(s) = structure {
                     out.options.push((name.to_string(), "structure".into(), s.to_string()));
+                }
+                if let Some(m) = meaning {
+                    out.options.push((name.to_string(), "meaning".into(), m.to_string()));
                 }
             }
         } else if let Some(rest) = line.strip_prefix("set ") {
