@@ -1,10 +1,16 @@
-import { StateField, StateEffect, RangeSetBuilder } from '@codemirror/state';
-import { EditorView, Decoration, WidgetType, hoverTooltip } from '@codemirror/view';
+import { StateField, StateEffect, RangeSetBuilder, Prec } from '@codemirror/state';
+import { EditorView, Decoration, WidgetType, hoverTooltip, keymap, ViewPlugin } from '@codemirror/view';
+import { undo, redo } from '@codemirror/commands';
+import { createField, staticMath, setNames, setDocNames } from './mathfield.js';
 
 const refresh = StateEffect.define();
+const startEdit = StateEffect.define();
+const stopEdit = StateEffect.define();
 const svgs = new Map();
 const seen = new Map();
 let enabled = false;
+let glyph = () => '';
+let current = null;
 
 export const mathKey = (src) => src.replace(/\s+/g, ' ').trim();
 
@@ -66,20 +72,21 @@ export function feedMath(out) {
 }
 
 class MathWidget extends WidgetType {
-  constructor(svg, display, label, src) {
+  constructor(m, svg) {
     super();
     this.svg = svg;
-    this.display = display;
-    this.label = label;
-    this.src = src;
+    this.display = m.display;
+    this.label = m.label;
+    this.src = m.src.trim();
   }
   eq(o) {
     return o.svg === this.svg && o.display === this.display && o.label === this.label && o.src === this.src;
   }
-  toDOM() {
+  toDOM(view) {
     const el = document.createElement(this.display ? 'div' : 'span');
     el.className = this.display ? 'cm-np-display' : 'cm-np-math';
-    el.innerHTML = this.svg;
+    if (this.svg) el.innerHTML = this.svg;
+    else el.appendChild(staticMath(this.src, this.display, glyph));
     const tip = document.createElement('span');
     tip.className = 'cm-np-src';
     tip.textContent = this.src;
@@ -90,42 +97,37 @@ class MathWidget extends WidgetType {
       tag.textContent = this.label;
       el.appendChild(tag);
     }
+    el.addEventListener('mousedown', (e) => {
+      if (e.button !== 0 || e.shiftKey) return;
+      const pos = view.posAtDOM(el);
+      const all = mathsOf(view.state);
+      const m = all.find((x) => x.from === pos) || all.find((x) => x.from <= pos && x.to >= pos);
+      if (!m) return;
+      e.preventDefault();
+      e.stopPropagation();
+      begin(view, m, false);
+    });
     return el;
   }
-  ignoreEvent() {
-    return false;
+  ignoreEvent(e) {
+    return e.type === 'mousedown';
   }
 }
 
-class LiveWidget extends WidgetType {
-  constructor(svg, display) {
+class EditWidget extends WidgetType {
+  constructor(session) {
     super();
-    this.svg = svg;
-    this.display = display;
+    this.session = session;
   }
   eq(o) {
-    return o.svg === this.svg && o.display === this.display;
+    return o.session.field === this.session.field;
   }
   toDOM() {
-    const el = document.createElement(this.display ? 'div' : 'span');
-    el.className = this.display ? 'cm-np-live cm-np-live-display' : 'cm-np-live';
-    const card = document.createElement('span');
-    card.className = 'cm-np-card';
-    card.innerHTML = this.svg;
-    el.appendChild(card);
-    return el;
+    return this.session.field.el;
   }
   ignoreEvent() {
     return true;
   }
-}
-
-let live = '';
-
-function liveSvg(src) {
-  const svg = svgs.get(mathKey(src));
-  if (svg) live = svg;
-  return live;
 }
 
 class Bullet extends WidgetType {
@@ -135,7 +137,7 @@ class Bullet extends WidgetType {
   toDOM() {
     const el = document.createElement('span');
     el.className = 'cm-np-bullet';
-    el.textContent = '•';
+    el.textContent = '• ';
     return el;
   }
 }
@@ -144,13 +146,8 @@ const hide = Decoration.replace({});
 const bold = Decoration.mark({ class: 'cm-np-bold' });
 const italic = Decoration.mark({ class: 'cm-np-italic' });
 const code = Decoration.mark({ class: 'cm-np-code' });
-const raw = Decoration.mark({ class: 'cm-np-raw' });
 const heads = [1, 2, 3, 4, 5, 6].map((n) => Decoration.line({ class: `cm-np-h cm-np-h${n}` }));
 const bullet = Decoration.replace({ widget: new Bullet() });
-
-function touched(sel, from, to) {
-  return sel.ranges.some((r) => (r.empty ? r.from >= from && r.from <= to : r.from >= from && r.to <= to));
-}
 
 function close(text, at, mark) {
   let i = text.indexOf(mark, at);
@@ -158,7 +155,7 @@ function close(text, at, mark) {
   return i;
 }
 
-function inline(out, sel, text, base, from, to) {
+function scanInline(text, base, from, to, out, maths) {
   let i = from;
   while (i < to) {
     const c = text[i];
@@ -171,10 +168,7 @@ function inline(out, sel, text, base, from, to) {
       if (e > i && e < to) {
         const a = base + i;
         const b = base + e + 1;
-        if (touched(sel, a, b)) out.push([a, b, raw]);
-        else {
-          out.push([a, a + 1, hide], [a + 1, b - 1, code], [b - 1, b, hide]);
-        }
+        out.push([a, a + 1, hide], [a + 1, b - 1, code], [b - 1, b, hide]);
         i = e + 1;
         continue;
       }
@@ -182,27 +176,23 @@ function inline(out, sel, text, base, from, to) {
     if (c === '$') {
       const e = close(text, i + 1, '$');
       if (e > i + 1 && e < to) {
-        const a = base + i;
-        const b = base + e + 1;
-        const svg = svgs.get(mathKey(text.slice(i + 1, e)));
-        if (svg && !touched(sel, a, b)) out.push([a, b, Decoration.replace({ widget: new MathWidget(svg, false, '', text.slice(i + 1, e).trim()) })]);
-        else {
-          out.push([a, b, raw]);
-          const now = touched(sel, a, b) && liveSvg(text.slice(i + 1, e));
-          if (now) out.push([a, a, Decoration.widget({ widget: new LiveWidget(now, false), side: -1 })]);
-        }
+        maths.push({ from: base + i, to: base + e + 1, cfrom: base + i + 1, cto: base + e, display: false, src: text.slice(i + 1, e), label: '' });
         i = e + 1;
         continue;
       }
+    }
+    if (c === '*' && text.startsWith('****', i)) {
+      out.push([base + i, base + i + 2, hide], [base + i + 2, base + i + 4, hide]);
+      i += 4;
+      continue;
     }
     if (c === '*' && text[i + 1] === '*') {
       const e = close(text, i + 2, '**');
       if (e > i + 2 && e < to) {
         const a = base + i;
         const b = base + e + 2;
-        out.push([a + 2, b - 2, bold]);
-        if (!touched(sel, a, b)) out.push([a, a + 2, hide], [b - 2, b, hide]);
-        inline(out, sel, text, base, i + 2, e);
+        out.push([a + 2, b - 2, bold], [a, a + 2, hide], [b - 2, b, hide]);
+        scanInline(text, base, i + 2, e, out, maths);
         i = e + 2;
         continue;
       }
@@ -213,9 +203,8 @@ function inline(out, sel, text, base, from, to) {
       if (e > i + 1 && e < to) {
         const a = base + i;
         const b = base + e + 1;
-        out.push([a + 1, b - 1, italic]);
-        if (!touched(sel, a, b)) out.push([a, a + 1, hide], [b - 1, b, hide]);
-        inline(out, sel, text, base, i + 1, e);
+        out.push([a + 1, b - 1, italic], [a, a + 1, hide], [b - 1, b, hide]);
+        scanInline(text, base, i + 1, e, out, maths);
         i = e + 1;
         continue;
       }
@@ -224,11 +213,12 @@ function inline(out, sel, text, base, from, to) {
   }
 }
 
-function build(state) {
-  if (!enabled) return Decoration.none;
-  const doc = state.doc;
-  const sel = state.selection;
+const scans = new WeakMap();
+
+function scan(doc) {
+  if (scans.has(doc)) return scans.get(doc);
   const out = [];
+  const maths = [];
   let front = false;
   let fence = false;
   for (let n = 1; n <= doc.lines; n++) {
@@ -253,11 +243,13 @@ function build(state) {
       let body = text.slice(open[0].length);
       let end = null;
       let tail = '';
+      let cto = 0;
       const same = body.indexOf('$$');
       if (same >= 0) {
         tail = body.slice(same + 2);
         body = body.slice(0, same);
         end = line;
+        cto = line.from + open[0].length + same;
       } else {
         const lines = [body];
         for (let m = n + 1; m <= doc.lines; m++) {
@@ -267,6 +259,7 @@ function build(state) {
             lines.push(l.text.slice(0, k));
             tail = l.text.slice(k + 2);
             end = l;
+            cto = l.from + k;
             break;
           }
           lines.push(l.text);
@@ -275,81 +268,318 @@ function build(state) {
       }
       if (!end) break;
       n = end.number;
-      const svg = svgs.get(mathKey(body));
-      if (svg && !touched(sel, start.from, end.to)) {
-        out.push([start.from, end.to, Decoration.replace({ widget: new MathWidget(svg, true, tail.trim(), body.trim()), block: true })]);
-      } else {
-        out.push([start.from, end.to, raw]);
-        const now = touched(sel, start.from, end.to) && liveSvg(body);
-        if (now) out.push([end.to, end.to, Decoration.widget({ widget: new LiveWidget(now, true), side: 1, block: true })]);
-      }
+      maths.push({ from: start.from, to: end.to, cfrom: start.from + open[0].length, cto, display: true, src: body, label: tail.trim() });
       continue;
     }
-    const here = touched(sel, line.from, line.to);
     const head = /^(#{1,6}) +/.exec(text);
     if (head) {
       out.push([line.from, line.from, heads[head[1].length - 1]]);
-      if (!here) out.push([line.from, line.from + head[0].length, hide]);
+      out.push([line.from, line.from + head[0].length, hide]);
       const lab = /\s*\{#[^}]*\}\s*$/.exec(text);
-      if (lab && !here) out.push([line.from + lab.index, line.to, hide]);
-      inline(out, sel, text, line.from, head[0].length, lab ? lab.index : text.length);
+      if (lab) out.push([line.from + lab.index, line.to, hide]);
+      scanInline(text, line.from, head[0].length, lab ? lab.index : text.length, out, maths);
       continue;
     }
     const item = /^(\s*)[-*] (?=\S)/.exec(text);
-    if (item && !here) out.push([line.from + item[1].length, line.from + item[1].length + 1, bullet]);
-    inline(out, sel, text, line.from, item ? item[0].length : 0, text.length);
+    if (item) out.push([line.from + item[1].length, line.from + item[0].length, bullet]);
+    scanInline(text, line.from, item ? item[0].length : 0, text.length, out, maths);
   }
-  out.sort((x, y) => x[0] - y[0] || (x[2].startSide ?? 0) - (y[2].startSide ?? 0) || x[1] - y[1]);
+  const r = { out, maths };
+  scans.set(doc, r);
+  return r;
+}
+
+function mathsOf(state) {
+  return scan(state.doc).maths;
+}
+
+function build(state, session) {
+  if (!enabled) return Decoration.none;
+  const { out, maths } = scan(state.doc);
+  const all = out.slice();
+  for (const m of maths) {
+    const block = m.display;
+    if (session && session.from === m.from) {
+      all.push([m.from, m.to, Decoration.replace({ widget: new EditWidget(session), block })]);
+      continue;
+    }
+    const svg = svgs.get(mathKey(m.src)) || '';
+    all.push([m.from, m.to, Decoration.replace({ widget: new MathWidget(m, svg), block })]);
+  }
+  all.sort((x, y) => x[0] - y[0] || (x[2].startSide ?? 0) - (y[2].startSide ?? 0) || x[1] - y[1]);
   const b = new RangeSetBuilder();
-  for (const [from, to, d] of out) b.add(from, to, d);
+  let last = -1;
+  for (const [from, to, d] of all) {
+    if (d.point && from < last) continue;
+    b.add(from, to, d);
+    if (d.point && to > from) last = to;
+  }
   return b.finish();
 }
 
 const field = StateField.define({
-  create: build,
-  update(deco, tr) {
-    if (tr.docChanged || tr.selection || tr.effects.some((e) => e.is(refresh))) return build(tr.state);
-    return deco;
+  create: (state) => ({ deco: build(state, null), session: null }),
+  update(v, tr) {
+    let session = v.session;
+    if (session && tr.docChanged) {
+      session = {
+        ...session,
+        from: tr.changes.mapPos(session.from, -1),
+        to: tr.changes.mapPos(session.to, 1),
+        cfrom: tr.changes.mapPos(session.cfrom, -1),
+        cto: tr.changes.mapPos(session.cto, 1),
+      };
+    }
+    let again = tr.docChanged;
+    for (const e of tr.effects) {
+      if (e.is(startEdit)) {
+        session = e.value;
+        again = true;
+      } else if (e.is(stopEdit)) {
+        session = null;
+        again = true;
+      } else if (e.is(refresh)) again = true;
+    }
+    if (!again) return v;
+    return { deco: build(tr.state, session), session };
   },
-  provide: (f) => EditorView.decorations.from(f),
+  provide: (f) => EditorView.decorations.from(f, (v) => v.deco),
 });
 
-const pairs = EditorView.inputHandler.of((view, from, to, text) => {
-  if (!enabled || text !== '$' || from !== to) return false;
-  const next = view.state.doc.sliceString(from, from + 1);
-  if (next === '$') {
-    view.dispatch({ selection: { anchor: from + 1 }, userEvent: 'input' });
-    return true;
+function begin(view, m, atStart) {
+  if (view.state.field(field).session) finish(view, 'after');
+  setDocNames(view.state.doc.toString());
+  const raw = view.state.sliceDoc(m.cfrom, m.cto);
+  const lead = m.display ? (/^[ \t]*\n/.exec(raw)?.[0] ?? (raw.startsWith(' ') ? ' ' : '')) : '';
+  const trail = m.display ? (/\n[ \t]*$/.exec(raw)?.[0] ?? (raw.endsWith(' ') ? ' ' : '')) : '';
+  const fieldObj = createField({
+    src: raw,
+    display: m.display,
+    glyph,
+    onChange(src) {
+      const s = view.state.field(field).session;
+      if (!s || s.field !== fieldObj) return;
+      const body = m.display ? lead + (src || ' ') + trail : src || ' ';
+      view.dispatch({ changes: { from: s.cfrom, to: s.cto, insert: body }, userEvent: 'input.math' });
+    },
+    onExit(dir, cmd) {
+      if (view.state.field(field).session?.field === fieldObj) finish(view, dir, cmd);
+    },
+  });
+  const session = { from: m.from, to: m.to, cfrom: m.cfrom, cto: m.cto, display: m.display, field: fieldObj };
+  current = fieldObj;
+  view.dispatch({ effects: startEdit.of(session), selection: { anchor: m.from } });
+  fieldObj.focus(atStart);
+}
+
+function finish(view, dir, cmd) {
+  const s = view.state.field(field).session;
+  current = null;
+  if (!s) return;
+  if (dir === 'display' && !s.display) {
+    const line = view.state.doc.lineAt(s.from);
+    const before = view.state.sliceDoc(line.from, s.from).trim() ? '\n' : '';
+    const after = view.state.sliceDoc(s.to, line.to).trim() ? '\n' : '';
+    view.dispatch({ changes: { from: s.from, to: s.to, insert: `${before}$$\n \n$$${after}` }, effects: stopEdit.of(null) });
+    const pos = s.from + before.length;
+    const m = mathsOf(view.state).find((x) => x.from === pos);
+    if (m) begin(view, m, true);
+    return;
   }
-  if (next && !/\s|[.,;:!?)]/.test(next)) return false;
-  view.dispatch({ changes: { from, insert: '$$' }, selection: { anchor: from + 1 }, userEvent: 'input.type' });
+  const changes = [];
+  let at = dir === 'before' || dir === 'up' ? s.from : s.to;
+  if (s.field.empty()) {
+    let from = s.from;
+    let to = s.to;
+    if (s.display) {
+      from = view.state.doc.lineAt(from).from;
+      to = Math.min(view.state.doc.lineAt(to).to + 1, view.state.doc.length);
+    }
+    changes.push({ from, to });
+    at = from;
+  }
+  view.dispatch({ changes, effects: stopEdit.of(null), selection: { anchor: at } });
+  if (dir !== 'blur') view.focus();
+  if ((dir === 'down' || dir === 'up') && !changes.length) {
+    const line = view.state.doc.lineAt(at);
+    if (dir === 'down' && line.number < view.state.doc.lines) view.dispatch({ selection: { anchor: view.state.doc.line(line.number + 1).from } });
+    if (dir === 'up' && line.number > 1) view.dispatch({ selection: { anchor: view.state.doc.line(line.number - 1).to } });
+  }
+  if (cmd === 'undo') undo(view);
+  if (cmd === 'redo') redo(view);
+}
+
+function hidden(state, pos, before) {
+  let hit = null;
+  state.field(field).deco.between(Math.max(0, pos - 1), pos + 1, (from, to, d) => {
+    if (d.point && from < to && (before ? to === pos : from === pos)) hit = { from, to };
+  });
+  return hit;
+}
+
+function mathAt(state, pos, side) {
+  return mathsOf(state).find((m) => (side < 0 ? m.to === pos : m.from === pos));
+}
+
+function caretOnly(view) {
+  const r = view.state.selection.main;
+  return enabled && r.empty && view.state.selection.ranges.length === 1 ? r.head : null;
+}
+
+function enterOn(side, find) {
+  return (view) => {
+    const p = caretOnly(view);
+    if (p === null) return false;
+    const m = find(view.state, p);
+    if (!m) return false;
+    begin(view, m, side);
+    return true;
+  };
+}
+
+const keys = Prec.highest(
+  keymap.of([
+    { key: 'ArrowRight', run: enterOn(true, (s, p) => mathAt(s, p, 1)) },
+    { key: 'ArrowLeft', run: enterOn(false, (s, p) => mathAt(s, p, -1)) },
+    {
+      key: 'ArrowDown',
+      run: enterOn(true, (s, p) => {
+        const line = s.doc.lineAt(p);
+        return line.number < s.doc.lines && mathsOf(s).find((x) => x.display && x.from === line.to + 1);
+      }),
+    },
+    {
+      key: 'ArrowUp',
+      run: enterOn(false, (s, p) => {
+        const line = s.doc.lineAt(p);
+        return line.number > 1 && mathsOf(s).find((x) => x.display && x.to === line.from - 1);
+      }),
+    },
+    {
+      key: 'Backspace',
+      run(view) {
+        const p = caretOnly(view);
+        if (p === null || p === 0) return false;
+        const m = mathAt(view.state, p, -1);
+        if (m) {
+          begin(view, m, false);
+          return true;
+        }
+        const h = hidden(view.state, p, true);
+        if (!h) return false;
+        const line = view.state.doc.lineAt(p);
+        if (/^\s*$/.test(view.state.sliceDoc(line.from, h.from))) {
+          view.dispatch({ changes: { from: h.from, to: h.to }, userEvent: 'delete' });
+          return true;
+        }
+        view.dispatch({ changes: { from: h.from - 1, to: h.from }, userEvent: 'delete.backward' });
+        return true;
+      },
+    },
+    {
+      key: 'Delete',
+      run(view) {
+        const p = caretOnly(view);
+        if (p === null) return false;
+        const m = mathAt(view.state, p, 1);
+        if (m) {
+          begin(view, m, true);
+          return true;
+        }
+        const h = hidden(view.state, p, false);
+        if (!h || h.to >= view.state.doc.length) return false;
+        view.dispatch({ changes: { from: h.to, to: h.to + 1 }, userEvent: 'delete.forward' });
+        return true;
+      },
+    },
+  ]),
+);
+
+function newMath(view, from, to) {
+  const body = view.state.sliceDoc(from, to).trim() || ' ';
+  view.dispatch({ changes: { from, to, insert: `$${body}$` }, selection: { anchor: from + 1 }, userEvent: 'input.type' });
+  const m = mathsOf(view.state).find((x) => x.from === from);
+  if (m) begin(view, m, false);
+}
+
+function newDisplay(view, from, to) {
+  const doc = view.state.doc;
+  const body = view.state.sliceDoc(from, to).trim() || ' ';
+  const before = view.state.sliceDoc(doc.lineAt(from).from, from).trim() ? '\n' : '';
+  const after = view.state.sliceDoc(to, doc.lineAt(to).to).trim() ? '\n' : '';
+  view.dispatch({ changes: { from, to, insert: `${before}$$\n${body}\n$$${after}` }, userEvent: 'input.type' });
+  const at = from + before.length;
+  const m = mathsOf(view.state).find((x) => x.from === at);
+  if (m) begin(view, m, false);
+}
+
+const dollar = EditorView.inputHandler.of((view, from, to, text) => {
+  if (!enabled || text !== '$') return false;
+  newMath(view, from, to);
   return true;
 });
 
-const picked = hoverTooltip((view, pos) => {
-  if (!enabled) return null;
-  const r = view.state.selection.ranges.find((x) => !x.empty && x.from <= pos && x.to >= pos);
-  if (!r) return null;
-  return {
-    pos: r.from,
-    end: r.to,
-    above: true,
-    create() {
-      const dom = document.createElement('div');
-      dom.className = 'cm-np-picked';
-      dom.textContent = view.state.sliceDoc(r.from, r.to);
-      return { dom };
-    },
-  };
-}, { hoverTime: 250 });
+const inside = ViewPlugin.fromClass(
+  class {
+    update(u) {
+      if (!enabled || !u.selectionSet || u.state.field(field).session) return;
+      const p = caretOnly(u.view);
+      if (p === null) return;
+      const m = mathsOf(u.state).find((x) => x.from < p && x.to > p);
+      if (m) requestAnimationFrame(() => !u.view.state.field(field).session && begin(u.view, m, false));
+    }
+  },
+);
 
-export const notepad = [field, pairs, picked];
+const picked = hoverTooltip(
+  (view, pos) => {
+    if (!enabled) return null;
+    const r = view.state.selection.ranges.find((x) => !x.empty && x.from <= pos && x.to >= pos);
+    if (!r) return null;
+    return {
+      pos: r.from,
+      end: r.to,
+      above: true,
+      create() {
+        const dom = document.createElement('div');
+        dom.className = 'cm-np-picked';
+        dom.textContent = view.state.sliceDoc(r.from, r.to);
+        return { dom };
+      },
+    };
+  },
+  { hoverTime: 250 },
+);
+
+export const notepad = [field, keys, dollar, inside, picked];
 
 export const notepadMode = {
   get on() {
     return enabled;
   },
+  get editing() {
+    return !!current && document.activeElement === current.el;
+  },
+  newMath(view) {
+    const r = view.state.selection.main;
+    newMath(view, r.from, r.to);
+  },
+  newDisplay(view) {
+    const r = view.state.selection.main;
+    newDisplay(view, r.from, r.to);
+  },
+  act(name) {
+    current?.act(name);
+  },
+  leave(view) {
+    if (view.state.field(field).session) finish(view, 'blur');
+  },
+  init(opts) {
+    glyph = opts.glyph;
+    setNames(opts.names);
+  },
   set(view, on, out) {
+    if (!on && view.state.field(field).session) finish(view, 'after');
     enabled = on;
     view.dom.parentElement?.classList.toggle('cm-notepad', on);
     if (on) feedMath(out);
@@ -359,6 +589,7 @@ export const notepadMode = {
     if (feedMath(out)) view.dispatch({ effects: refresh.of(null) });
   },
   redraw(view) {
+    if (current) current = null;
     view.dom.parentElement?.classList.toggle('cm-notepad', enabled);
     view.dispatch({ effects: refresh.of(null) });
   },

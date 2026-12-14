@@ -435,18 +435,12 @@ button.link:hover { color: var(--ink); background: var(--hover); }
 .cm-notepad .cm-np-bold { font-weight: 700; }
 .cm-notepad .cm-np-italic { font-style: italic; }
 .cm-notepad .cm-np-code { background: var(--hover); border-radius: 3px; padding: 0 2px; }
-.cm-notepad .cm-np-raw { color: var(--hl-math); }
 .cm-notepad .cm-np-math { cursor: text; padding: 0 1px; }
 .cm-notepad .cm-np-math svg { font-size: 1.15em; }
 .cm-notepad .cm-np-display { display: flex; align-items: center; justify-content: center; gap: 1.5em; padding: .35em 0; cursor: text; }
 .cm-notepad .cm-np-display svg { font-size: 1.2em; max-width: 100%; }
 .cm-notepad .cm-np-label { font-size: .8em; color: var(--sub); }
 .cm-notepad .cm-np-bullet { color: var(--sub); }
-.cm-notepad .cm-np-live { position: relative; display: inline-block; width: 0; height: 1em; vertical-align: baseline; }
-.cm-notepad .cm-np-live .cm-np-card { position: absolute; z-index: 5; left: 0; top: 1.45em; padding: 6px 10px; border-radius: 8px; background: var(--panel); color: var(--ink); box-shadow: 0 0 0 1px var(--line), 0 6px 18px rgba(0, 0, 0, .12); pointer-events: none; white-space: nowrap; }
-.cm-notepad .cm-np-live .cm-np-card svg { font-size: 1.3em; }
-.cm-notepad .cm-np-live-display { display: flex; justify-content: center; width: auto; height: auto; padding: .3em 0 .5em; }
-.cm-notepad .cm-np-live-display .cm-np-card { position: static; box-shadow: 0 0 0 1px var(--line); background: var(--hover); }
 .cm-notepad .cm-np-math, .cm-notepad .cm-np-display { position: relative; }
 .cm-notepad .cm-np-src { display: none; position: absolute; z-index: 6; left: 0; top: calc(100% + 4px); padding: 4px 8px; border-radius: 6px; background: var(--solid); color: var(--solid-ink); font: 12px/1.5 "JetBrains Mono", Menlo, Consolas, monospace; white-space: pre; pointer-events: none; }
 .cm-notepad .cm-np-display .cm-np-src { left: 50%; transform: translateX(-50%); top: calc(100% - 2px); }
@@ -469,3 +463,30 @@ button.link:hover { color: var(--ink); background: var(--hover); }
 .keys-foot { display: flex; align-items: center; gap: 12px; padding: 10px 20px; border-top: 1px solid var(--line); font-size: 12px; color: var(--sub); flex-shrink: 0; }
 .keys-msg { flex: 1; }
 .keys-msg.warn { color: var(--warn); }
+
+.cm-notepad .mf { display: inline-block; font-family: "Functor LM", "Latin Modern Math", serif; font-size: 1.15em; line-height: 1.2; padding: 0 2px; border-radius: 4px; outline: none; cursor: text; }
+.cm-notepad .mf:not(.mf-still) { background: color-mix(in srgb, var(--accent, #7091AC) 10%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent, #7091AC) 45%, transparent); }
+.cm-notepad .mf-display { display: flex; justify-content: center; padding: .35em 0; font-size: 1.25em; }
+.cm-notepad .mf-block { display: inline-block; white-space: nowrap; }
+.cm-notepad .mf-empty { min-width: .55em; min-height: .8em; border: 1px dashed var(--sub); border-radius: 2px; vertical-align: -.1em; }
+.cm-notepad .mf-w i, .cm-notepad .mf-w { font-style: italic; }
+.cm-notepad .mf-g { font-style: normal; }
+.cm-notepad .mf-text, .cm-notepad .mf-q, .cm-notepad .mf-n { font-style: normal; }
+.cm-notepad .mf-text { color: var(--sub); }
+.cm-notepad .mf-bin { margin: 0 .22em; }
+.cm-notepad .mf-rel { margin: 0 .28em; }
+.cm-notepad .mf-punct { margin-right: .17em; }
+.cm-notepad .mf-frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: 0 .1em; font-size: .9em; }
+.cm-notepad .mf-num { border-bottom: 1px solid currentColor; padding: 0 .15em .05em; text-align: center; }
+.cm-notepad .mf-den { padding: .05em .15em 0; text-align: center; }
+.cm-notepad .mf-sqrt { display: inline-flex; align-items: stretch; }
+.cm-notepad .mf-radical { font-style: normal; }
+.cm-notepad .mf-radicand { border-top: 1px solid currentColor; padding: 0 .1em; margin-top: .12em; }
+.cm-notepad .mf-sup { font-size: .7em; vertical-align: .7em; }
+.cm-notepad .mf-sub { font-size: .7em; vertical-align: -.35em; }
+.cm-notepad .mf-space { display: inline-block; height: .8em; vertical-align: -.1em; border-bottom: 1px dotted var(--sub); }
+.cm-notepad .mf-picked { background: color-mix(in srgb, var(--accent, #7091AC) 35%, transparent); border-radius: 2px; }
+.cm-notepad .mf-caret { display: inline-block; width: 0; height: 1em; border-left: 1.5px solid var(--ink); margin-right: -1.5px; vertical-align: -.15em; animation: mf-blink 1s steps(1) infinite; }
+.cm-notepad .mf:not(:focus) .mf-caret { visibility: hidden; }
+.cm-notepad .mf svg.fn-math { font-size: 1em; }
+@keyframes mf-blink { 50% { opacity: 0; } }

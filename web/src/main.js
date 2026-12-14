@@ -290,6 +290,7 @@ function stash() {
 
 function activate(tab) {
   if (tab === active) return;
+  if (view) notepadMode.leave(view);
   stash();
   active = tab;
   view.setState(tab.state);
@@ -774,8 +775,8 @@ function setupPalette(info, fold) {
     commands: [
       { id: 'bold', group: 'Format', label: 'Bold', keys: ['Ctrl+B'], run: () => edit(toggleMark('**')), when: writable },
       { id: 'italic', group: 'Format', label: 'Italic', keys: ['Ctrl+I'], run: () => edit(toggleMark('*')), when: writable },
-      { id: 'math', group: 'Format', label: 'Inline math', keys: ['Ctrl+M'], run: () => edit(toggleMark('$')), when: writable },
-      { id: 'display', group: 'Format', label: 'Display math', keys: ['Ctrl+Shift+M'], run: () => edit(toggleDisplayMath), when: writable },
+      { id: 'math', group: 'Format', label: 'Inline math', keys: ['Ctrl+M'], run: () => (notepadMode.on ? notepadMode.newMath(view) : edit(toggleMark('$'))), when: writable },
+      { id: 'display', group: 'Format', label: 'Display math', keys: ['Ctrl+Shift+M'], run: () => (notepadMode.on ? notepadMode.newDisplay(view) : edit(toggleDisplayMath)), when: writable },
       { id: 'stamp', group: 'Format', label: 'Time and date', keys: ['F5'], run: () => edit(insertStamp), when: writable },
       { id: 'find', group: 'Edit', label: 'Find', keys: ['Ctrl+F'], run: () => edit(openSearchPanel), when: writable },
       { id: 'find-next', group: 'Edit', label: 'Find next', keys: ['F3'], run: () => edit(findNext), when: writable },
@@ -790,6 +791,9 @@ function setupPalette(info, fold) {
       { id: 'print', group: 'File', label: 'Print', keys: ['Ctrl+P'], run: click('print'), when: () => !fn.mobile },
       { id: 'palette', group: 'View', label: 'Search or run a command', keys: ['Ctrl+K'], run: () => (palette.isOpen ? palette.close() : palette.open()) },
       { id: 'notepad', group: 'View', label: 'Notepad mode', keys: ['Ctrl+E'], run: click('notepad'), when: writable },
+      { id: 'math-quad', group: 'Math in Notepad mode', label: 'Put a quad space', keys: ['Tab'], run: () => notepadMode.act('quad'), when: () => notepadMode.editing },
+      { id: 'math-next', group: 'Math in Notepad mode', label: 'Next empty box', keys: ['Ctrl+Right'], run: () => notepadMode.act('next'), when: () => notepadMode.editing },
+      { id: 'math-prev', group: 'Math in Notepad mode', label: 'Previous empty box', keys: ['Ctrl+Left'], run: () => notepadMode.act('prev'), when: () => notepadMode.editing },
       { id: 'locate', group: 'View', label: 'Show the cursor in the preview', keys: ['Alt+Enter'], run: () => sync?.toPreview(), when: () => !reading && !writing },
     ],
     insert: (text) => {
@@ -869,6 +873,7 @@ async function main() {
   });
   inspect = createInspector(fn, (t, svg) => dock.update('symbol', { t, svg: svg || previewGlyph(t), fix: fixFor(t) }));
   const info = await fn.symbols();
+  notepadMode.init({ glyph: (r) => fn.glyph(r), names: info.names.map((n) => n.name) });
   extensions = [
     basicSetup,
     keymap.of([indentWithTab]),
