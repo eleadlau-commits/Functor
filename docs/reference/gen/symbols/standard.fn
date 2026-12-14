@@ -1,0 +1,266 @@
+---
+functor: 1
+title: Standard package
+---
+
+set heading(numbering: none)
+
+The standard package is a set of Functor files that comes with the compiler. Every document loads all of them, so you do not write a line for them. They are normal Functor source, so they also show how to make your own types, rules and names.
+
+In the desktop app, open them with **Standard package** in the menu. You can change them there. The app keeps your copy, and **Reset** brings back the default. **Export with my standard package** saves a copy of a document with your changed lines in it, so it compiles the same on every computer.
+
+Parts of the compiler that are not Functor source, such as the symbol names, Greek letters, functions and font glyphs, are not in these files.
+
+# types.fn
+
+Built-in types.
+
+```text
+type vec = vector
+set vec(style: arrow, fence: paren, body: column, inline: small)
+```
+
+# rules.fn
+
+Default style rules.
+
+```text
+set mat(fence: paren, inline: small)
+set cases(fence: brace.left)
+set binom(fence: paren)
+set abs(fence: vbar)
+set norm(fence: vbar.x2)
+set inner(fence: angle)
+set floor(fence: floor)
+set ceil(fence: ceil)
+set wrap(grow: stretch)
+set diagram(inline: small, gap: normal, cross: gap, bend: normal)
+set mono(style: tail)
+set epi(style: twohead)
+set incl(style: hook)
+set dd(style: italic)
+set limits(overhang: on)
+set lint(notation: on)
+```
+
+# algebra.fn
+
+Groups, rings and modules.
+
+```text
+sym ord = "ord"
+sym char = "char"
+sym Frac = "Frac"
+sym Ann = "Ann"
+sym Stab = "Stab"
+sym Orb = "Orb"
+sym Fix = "Fix"
+sym Inn = "Inn"
+sym Out = "Out"
+sym Ind = "Ind"
+sym Res = "Res"
+sym Sym = "Sym"
+sym Alt = "Alt"
+sym Mat = "Mat"
+sym GL = "GL"
+sym SL = "SL"
+sym PGL = "PGL"
+sym PSL = "PSL"
+sym SO = "SO"
+sym SU = "SU"
+sym Sp = "Sp"
+sym rad = "rad"
+sym nil = "nil"
+sym Ass = "Ass"
+```
+
+| Name | Result |
+|:--|:-:|
+| `ord` | $ord(x)$ |
+| `char` | $char(x)$ |
+| `Frac` | $Frac(x)$ |
+| `Ann` | $Ann(x)$ |
+| `Stab` | $Stab(x)$ |
+| `Orb` | $Orb(x)$ |
+| `Fix` | $Fix(x)$ |
+| `Inn` | $Inn(x)$ |
+| `Out` | $Out(x)$ |
+| `Ind` | $Ind(x)$ |
+| `Res` | $Res(x)$ |
+| `Sym` | $Sym(x)$ |
+| `Alt` | $Alt(x)$ |
+| `Mat` | $Mat(x)$ |
+| `GL` | $GL(x)$ |
+| `SL` | $SL(x)$ |
+| `PGL` | $PGL(x)$ |
+| `PSL` | $PSL(x)$ |
+| `SO` | $SO(x)$ |
+| `SU` | $SU(x)$ |
+| `Sp` | $Sp(x)$ |
+| `rad` | $rad(x)$ |
+| `nil` | $nil(x)$ |
+| `Ass` | $Ass(x)$ |
+
+# logic.fn
+
+Logic, model theory and universal algebra.
+
+```text
+sym Th = "Th"
+sym Mod = "Mod"
+sym Gen = "Gen"
+sym Con = "Con"
+sym Sub = "Sub"
+sym Cn = "Cn"
+sym Def = "Def"
+sym Diag = "Diag"
+sym tp = "tp"
+sym acl = "acl"
+sym dcl = "dcl"
+sym rk = "rk"
+```
+
+| Name | Result |
+|:--|:-:|
+| `Th` | $Th(x)$ |
+| `Mod` | $Mod(x)$ |
+| `Gen` | $Gen(x)$ |
+| `Con` | $Con(x)$ |
+| `Sub` | $Sub(x)$ |
+| `Cn` | $Cn(x)$ |
+| `Def` | $Def(x)$ |
+| `Diag` | $Diag(x)$ |
+| `tp` | $tp(x)$ |
+| `acl` | $acl(x)$ |
+| `dcl` | $dcl(x)$ |
+| `rk` | $rk(x)$ |
+
+# cat.fn
+
+Category theory.
+
+```text
+sym Ob = "Ob"
+sym Mor = "Mor"
+sym Fun = "Fun"
+sym Nat = "Nat"
+sym Psh = "Psh"
+sym Sh = "Sh"
+sym Lan = "Lan"
+sym Ran = "Ran"
+sym op = "op"
+sym Set = "Set"
+sym Grp = "Grp"
+sym Ab = "Ab"
+sym Top = "Top"
+sym Ring = "Ring"
+sym Vect = "Vect"
+sym Cat = "Cat"
+sym Mod = "Mod"
+```
+
+| Name | Result |
+|:--|:-:|
+| `Ob` | $Ob(x)$ |
+| `Mor` | $Mor(x)$ |
+| `Fun` | $Fun(x)$ |
+| `Nat` | $Nat(x)$ |
+| `Psh` | $Psh(x)$ |
+| `Sh` | $Sh(x)$ |
+| `Lan` | $Lan(x)$ |
+| `Ran` | $Ran(x)$ |
+| `op` | $op(x)$ |
+| `Set` | $Set(x)$ |
+| `Grp` | $Grp(x)$ |
+| `Ab` | $Ab(x)$ |
+| `Top` | $Top(x)$ |
+| `Ring` | $Ring(x)$ |
+| `Vect` | $Vect(x)$ |
+| `Cat` | $Cat(x)$ |
+| `Mod` | $Mod(x)$ |
+
+# analysis.fn
+
+Analysis and topology.
+
+```text
+sym int = "int"
+sym cl = "cl"
+sym bd = "bd"
+sym diam = "diam"
+sym dist = "dist"
+sym osc = "osc"
+sym Lip = "Lip"
+sym dom = "dom"
+sym ran = "ran"
+sym conv = "conv"
+sym sinc = "sinc"
+sym PV = "PV"
+```
+
+| Name | Result |
+|:--|:-:|
+| `int` | $int(x)$ |
+| `cl` | $cl(x)$ |
+| `bd` | $bd(x)$ |
+| `diam` | $diam(x)$ |
+| `dist` | $dist(x)$ |
+| `osc` | $osc(x)$ |
+| `Lip` | $Lip(x)$ |
+| `dom` | $dom(x)$ |
+| `ran` | $ran(x)$ |
+| `conv` | $conv(x)$ |
+| `sinc` | $sinc(x)$ |
+| `PV` | $PV(x)$ |
+
+# prob.fn
+
+Probability and statistics.
+
+```text
+sym Ex = "E"
+sym Law = "Law"
+sym Ber = "Ber"
+sym Bin = "Bin"
+sym Poi = "Poi"
+sym Geom = "Geom"
+sym Unif = "Unif"
+sym Ent = "Ent"
+sym MSE = "MSE"
+sym Bias = "Bias"
+```
+
+| Name | Result |
+|:--|:-:|
+| `Ex` | $Ex(x)$ |
+| `Law` | $Law(x)$ |
+| `Ber` | $Ber(x)$ |
+| `Bin` | $Bin(x)$ |
+| `Poi` | $Poi(x)$ |
+| `Geom` | $Geom(x)$ |
+| `Unif` | $Unif(x)$ |
+| `Ent` | $Ent(x)$ |
+| `MSE` | $MSE(x)$ |
+| `Bias` | $Bias(x)$ |
+
+# linalg.fn
+
+Linear algebra.
+
+```text
+sym null = "null"
+sym col = "col"
+sym row = "row"
+sym adj = "adj"
+sym proj = "proj"
+sym Sym = "Sym"
+```
+
+| Name | Result |
+|:--|:-:|
+| `null` | $null(x)$ |
+| `col` | $col(x)$ |
+| `row` | $row(x)$ |
+| `adj` | $adj(x)$ |
+| `proj` | $proj(x)$ |
+| `Sym` | $Sym(x)$ |

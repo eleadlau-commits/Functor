@@ -3533,18 +3533,20 @@ mod tests {
 
     #[test]
     fn std_modules_are_tidy() {
-        let mut seen: std::collections::HashMap<&str, &str> = std::collections::HashMap::new();
-        for (m, _, src) in symbols::STD_MODULES {
-            assert!(!src.trim().is_empty(), "{m}");
-            for line in src.lines().filter(|l| !l.trim().is_empty()) {
+        let mut seen: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+        for f in crate::stdlib::STD_FILES.iter().filter(|f| !["types", "rules"].contains(&f.name)) {
+            let m = f.name;
+            assert!(!f.source.trim().is_empty(), "{m}");
+            for line in f.source.lines().filter(|l| !l.trim().is_empty()) {
                 assert!(line.starts_with("sym "), "{m}: {line}");
             }
-            for (w, r) in symbols::std_words(src) {
+            for (w, r) in crate::stdlib::module_words_of(f.source) {
+                let w = w.as_str();
                 assert!(!symbols::all_names().contains(&w), "{m}: {w} hides a built-in name");
                 assert!(symbols::function(w).is_none() && symbols::greek(w).is_none() && symbols::space(w).is_none(), "{m}: {w}");
                 assert!(!symbols::CALLS.contains(&w), "{m}: {w}");
-                assert!(quoted_name(r).is_some(), "{m}: {w} = {r}");
-                if let Some(prev) = seen.insert(w, r) {
+                assert!(quoted_name(&r).is_some(), "{m}: {w} = {r}");
+                if let Some(prev) = seen.insert(w.to_string(), r.clone()) {
                     assert_eq!(prev, r, "{w} has two looks in two modules");
                 }
             }
@@ -3552,11 +3554,22 @@ mod tests {
     }
 
     #[test]
-    fn an_unloaded_module_word_names_its_module() {
-        let (_, d) = run("Th(S)", false);
-        assert_eq!(d.len(), 1, "{d:?}");
-        assert!(d[0].hint.as_deref().unwrap_or("").contains("use logic"), "{d:?}");
-        let (_, d) = run("Sym(V)", false);
-        assert!(d[0].hint.as_deref().unwrap_or("").contains("use algebra` or `use linalg"), "{d:?}");
+    fn standard_names_load_by_default() {
+        let (_, d) = run("Th(S) + Sym(V)", false);
+        assert!(d.is_empty(), "{d:?}");
+    }
+
+    #[test]
+    fn types_mark_letters() {
+        let mut env = MathEnv::new();
+        env.types.push("frame".into());
+        env.kinds.insert("frame.style".into(), "frak".into());
+        env.objects.insert("F".into(), "frame".into());
+        let (a, d) = run_env("F", &env);
+        assert!(d.is_empty(), "{d:?}");
+        let (b, _) = run_env("F.frak", &MathEnv::new());
+        assert_eq!(format!("{a:?}"), format!("{b:?}"));
+        let (c, _) = run_env("frame(F)", &env);
+        assert_eq!(format!("{a:?}"), format!("{c:?}"));
     }
 }

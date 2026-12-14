@@ -107,6 +107,53 @@ fn read(path: &Path) -> Result<String, String> {
     std::fs::read_to_string(path).map_err(|e| format!("Cannot read {}: {e}", path.display()))
 }
 
+fn std_dir(app: &AppHandle) -> Option<PathBuf> {
+    app.path().app_config_dir().ok().map(|d| d.join("std"))
+}
+
+fn std_name(app: &AppHandle, path: &Path) -> Option<String> {
+    let dir = std_dir(app)?;
+    let dir = dir.canonicalize().unwrap_or(dir);
+    let parent = path.parent()?;
+    if parent.canonicalize().unwrap_or(parent.to_path_buf()) != dir {
+        return None;
+    }
+    let name = path.file_stem()?.to_string_lossy().into_owned();
+    functor_paper::stdlib::std_file(&name).map(|_| name)
+}
+
+fn load_std(app: &AppHandle) {
+    let Some(dir) = std_dir(app) else { return };
+    for f in functor_paper::stdlib::STD_FILES {
+        if let Ok(src) = std::fs::read_to_string(dir.join(format!("{}.fn", f.name))) {
+            functor_paper::stdlib::set_override(f.name, Some(src));
+        }
+    }
+}
+
+#[tauri::command]
+fn std_files(app: AppHandle, reset: bool) -> Result<Vec<Doc>, String> {
+    let dir = std_dir(&app).ok_or("No settings folder")?;
+    std::fs::create_dir_all(&dir).map_err(|e| format!("Cannot make {}: {e}", dir.display()))?;
+    let mut out = Vec::new();
+    for f in functor_paper::stdlib::STD_FILES {
+        let path = dir.join(format!("{}.fn", f.name));
+        if reset || !path.exists() {
+            std::fs::write(&path, f.source).map_err(|e| format!("Cannot write {}: {e}", path.display()))?;
+        }
+        let text = read(&path)?;
+        functor_paper::stdlib::set_override(f.name, Some(text.clone()));
+        out.push(doc(&key(&path), text));
+    }
+    Ok(out)
+}
+
+#[tauri::command]
+async fn export_with_std(app: AppHandle, name: String, src: String) -> Result<Option<String>, String> {
+    let Some(target) = pick_save(&app, ("Functor", &["fn"]), &name) else { return Ok(None) };
+    put(&app, &target, functor_paper::stdlib::with_changes(&src).as_bytes()).map(Some)
+}
+
 fn last_file_store(app: &AppHandle) -> Option<PathBuf> {
     app.path().app_config_dir().ok().map(|d| d.join("last-file.txt"))
 }
@@ -293,6 +340,9 @@ fn save_file(app: AppHandle, files: State<Files>, path: String, text: String) ->
     let path = key(&path);
     files.last_written.lock().unwrap().insert(path.clone(), text.clone());
     watch(&app, &files, &path)?;
+    if let Some(name) = std_name(&app, &path) {
+        functor_paper::stdlib::set_override(&name, Some(text.clone()));
+    }
     Ok(doc(&path, text))
 }
 
@@ -385,6 +435,7 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .manage(Files::default())
         .setup(|app| {
+            load_std(app.handle());
             let store = glyph_store(app.handle());
             app.manage(start_compiler(store));
             Ok(())
@@ -408,6 +459,8 @@ pub fn run() {
             save_as,
             export_html,
             export_pdf,
+            export_with_std,
+            std_files,
             close_file
         ])
         .run(tauri::generate_context!())

@@ -292,17 +292,33 @@ mod tests {
     #[test]
     fn phase_one_features_are_refused_clearly() {
         let out = compile("functor: 1\n\nkind tensor\n\n$x.deform$\n");
-        assert!(out.diagnostics.iter().any(|d| d.message.contains("phase 1")));
+        assert!(out.diagnostics.iter().any(|d| d.hint.as_deref() == Some("Write `type tensor`.")), "{:?}", out.diagnostics);
     }
 
     #[test]
-    fn use_loads_a_standard_module() {
-        let out = compile("---\nfunctor: 1\n---\n\nuse logic, algebra\n\n$Th(S) = Gen(G, R) / approx_S$ and $ord(g)$\n");
+    fn standard_package_loads_by_default() {
+        let out = compile("---\nfunctor: 1\n---\n\n$Th(S) = Gen(G, R) / approx_S$ and $ord(g)$\n");
         assert!(out.diagnostics.is_empty(), "{:?}", out.diagnostics);
+        let out = compile("---\nfunctor: 1\n---\n\nuse logic\n");
+        assert!(out.diagnostics.iter().any(|d| d.message.contains("not necessary")), "{:?}", out.diagnostics);
         let out = compile("---\nfunctor: 1\n---\n\nuse logik\n");
         assert!(out.diagnostics.iter().any(|d| d.hint.as_deref() == Some("Did you mean `logic`?")), "{:?}", out.diagnostics);
-        let out = compile("---\nfunctor: 1\n---\n\n$Th(S)$\n");
-        assert!(out.diagnostics.iter().any(|d| d.hint.as_deref().unwrap_or("").contains("use logic")), "{:?}", out.diagnostics);
+    }
+
+    #[test]
+    fn own_types() {
+        let src = "---\nfunctor: 1\n---\n\ntype frame\nset frame(style: frak)\nobject frame: F, G\n\n$F + G + frame(H)$ and $F.frak.frak$\n";
+        let out = compile(src);
+        let plain = compile("---\nfunctor: 1\n---\n\n$F.frak + G.frak + H.frak$ and $F.frak.frak$\n");
+        assert!(out.diagnostics.iter().any(|d| d.message.contains("type `frame`")), "{:?}", out.diagnostics);
+        assert_eq!(out.html.matches("<svg").count(), plain.html.matches("<svg").count());
+        let bad = compile("---\nfunctor: 1\n---\n\ntype frac\ntype ring = matrix\nobject grp: K\nset frame(style: frak)\ntype frame\nset frame(style: hat)\n");
+        let msgs: Vec<&str> = bad.diagnostics.iter().map(|d| d.message.as_str()).collect();
+        for want in ["`frac` is a built-in call, so it cannot be a type.", "`matrix` is not a built-in structure.", "Unknown type `grp`.", "`set frame` is not known.", "`hat` is not a style."] {
+            assert!(msgs.contains(&want), "missing {want}: {msgs:?}");
+        }
+        let vec = compile("---\nfunctor: 1\n---\n\ntype vec = vector\nset vec(style: bold)\nobject vec: v\n\n$v + vec(1, 2)$\n");
+        assert!(vec.diagnostics.is_empty(), "{:?}", vec.diagnostics);
     }
 
     #[test]
@@ -455,7 +471,7 @@ mod tests {
         let src = "---\nfunctor: 1\n---\n\nobject vec: v\nsym csum = sum.circle\n\n$norm(v) + (w).vbar.x2 + abs(x) + (y).vbar + v.bold + v.arrow + u.arrow + u.bold + csum + sum.circle$\n";
         let out = compile(src);
         let hints: Vec<&str> = out.diagnostics.iter().filter_map(|d| d.hint.as_deref()).collect();
-        for want in ["Write `norm(w)`.", "Write `abs(y)`.", "Remove `.bold`, or change the rule for all vectors: `set vec(style: bold)`.", "Remove `.arrow`.", "Write `csum`."] {
+        for want in ["Write `norm(w)`.", "Write `abs(y)`.", "Remove `.bold`, or change the rule for the whole type: `set vec(style: bold)`.", "Remove `.arrow`.", "Write `csum`."] {
             assert!(hints.contains(&want), "missing {want}: {:?}", out.diagnostics);
         }
         assert!(out.diagnostics.iter().any(|d| d.message.starts_with("`u` has two vector looks")));
