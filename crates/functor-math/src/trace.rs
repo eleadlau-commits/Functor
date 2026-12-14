@@ -26,7 +26,7 @@ impl Form {
             Form::Name => "name",
             Form::Object => "object",
             Form::Sym => "sym",
-            Form::Kind => "kind",
+            Form::Kind => "structure",
             Form::Hand => "hand",
         }
     }

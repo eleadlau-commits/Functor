@@ -12,6 +12,25 @@ pub const ENV_KINDS: &[&str] = &[
     "theorem", "lemma", "corollary", "proposition", "definition", "example", "remark", "proof", "note", "figure", "quote",
 ];
 
+pub const TYPE_OPTIONS: &[&str] = &["style"];
+
+fn builtin_name(name: &str) -> Option<&'static str> {
+    use crate::symbols;
+    if symbols::CALLS.contains(&name) {
+        Some("a built-in call")
+    } else if symbols::SET_OPTIONS.iter().any(|(t, _)| *t == name) {
+        Some("a built-in `set` target")
+    } else if symbols::greek_index(name).is_some() {
+        Some("a Greek letter")
+    } else if symbols::function(name).is_some() {
+        Some("a built-in function")
+    } else if symbols::all_names().contains(&name) {
+        Some("a built-in symbol")
+    } else {
+        None
+    }
+}
+
 pub const DOC_STYLES: &[&str] = &["quiet", "classic", "lecture", "compact", "board"];
 
 pub const NUMBERED: &[&str] = &["theorem", "lemma", "corollary", "proposition", "definition", "example", "remark"];
@@ -156,7 +175,7 @@ impl DocParser<'_> {
         let word: String = t.chars().take_while(|c| c.is_alphabetic()).collect();
         let rest = t[word.len()..].trim_start();
         let looks = match word.as_str() {
-            "object" | "sym" | "let" | "use" | "kind" | "style" | "default" => t[word.len()..].starts_with(' ') && !rest.is_empty(),
+            "object" | "sym" | "let" | "type" | "use" | "kind" | "style" | "default" => t[word.len()..].starts_with(' ') && !rest.is_empty(),
             "set" => rest.contains('(') && is_ident(rest.split('(').next().unwrap_or("").trim()),
             _ => false,
         };
@@ -169,25 +188,53 @@ impl DocParser<'_> {
             "sym" => self.decl_sym(n, rest, rest_col),
             "let" => self.decl_let(n, rest, rest_col),
             "set" => self.decl_set(n, rest, rest_col),
+            "type" => self.decl_type(n, rest, rest_col),
+            "kind" => self.diags.error(n, col, "`kind` is now `type`.", Some(format!("Write `type {rest}`."))),
             _ => self.diags.error(
                 n,
                 col,
                 format!("`{word}` comes in phase 1."),
-                Some("Phase 0 has `object`, `set`, `sym` and `let`.".into()),
+                Some("Functor has `type`, `object`, `set`, `sym` and `let`.".into()),
             ),
         }
         true
     }
 
+    fn decl_type(&mut self, n: usize, rest: &str, col: usize) {
+        for name in rest.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+            let at = col + rest.find(name).map_or(0, |i| rest[..i].chars().count());
+            if !is_ident(name) || name.contains('-') || name.starts_with(|c: char| c.is_ascii_digit()) {
+                self.diags.error(n, at, format!("`{name}` is not a valid type name."), Some("Use letters and digits, for example `type frame`.".into()));
+                continue;
+            }
+            if crate::symbols::is_builtin_type(name) {
+                self.diags.warning(n, at, format!("`{name}` is a built-in type already."), Some(format!("Remove this line. Change its look with `set {name}(style: ...)`.")));
+                continue;
+            }
+            if let Some(why) = builtin_name(name) {
+                self.diags.error(n, at, format!("`{name}` is {why}, so it cannot be a type."), Some("Select another name.".into()));
+                continue;
+            }
+            if self.env.syms.contains_key(name) {
+                self.diags.error(n, at, format!("`{name}` is a `sym` name in this document, so it cannot be a type."), Some("Select another name.".into()));
+                continue;
+            }
+            if !self.env.types.iter().any(|t| t == name) {
+                self.env.types.push(name.to_string());
+            }
+        }
+    }
+
     fn decl_object(&mut self, n: usize, rest: &str, col: usize) {
         let Some((kind, names)) = rest.split_once(':') else {
-            self.diags.error(n, col, "An object declaration needs a kind and names.", Some("Write `object vec: v, u, F`.".into()));
+            self.diags.error(n, col, "An object declaration needs a type and names.", Some("Write `object vec: v, u, F`.".into()));
             return;
         };
         let kind = kind.trim();
-        if kind != "vec" {
-            let hint = did_you_mean(kind, ["vec"]).map(|s| format!("Did you mean `{s}`?")).unwrap_or_else(|| "Phase 0 has the kind `vec`. Own kinds come in phase 1.".into());
-            self.diags.error(n, col, format!("Unknown kind `{kind}`."), Some(hint));
+        if !self.env.is_type(kind) {
+            let types: Vec<String> = crate::symbols::builtin_types().types.iter().map(|t| t.to_string()).chain(self.env.types.iter().cloned()).collect();
+            let hint = did_you_mean(kind, types.iter().map(String::as_str)).map(|s| format!("Did you mean `{s}`?")).unwrap_or_else(|| format!("Make the type first: `type {kind}`."));
+            self.diags.error(n, col, format!("Unknown type `{kind}`."), Some(hint));
             return;
         }
         for name in names.split(',').map(str::trim).filter(|s| !s.is_empty()) {
@@ -270,15 +317,16 @@ impl DocParser<'_> {
         let args = &rest[open + 1..close];
         let allowed = crate::symbols::SET_OPTIONS;
         let name_keys = crate::symbols::symbol_set_options(target);
-        let found = allowed.iter().find(|(t, _)| *t == target).map(|(_, k)| *k).or((!name_keys.is_empty()).then_some(name_keys));
+        let user_type = self.env.types.iter().any(|t| t == target);
+        let found = allowed.iter().find(|(t, _)| *t == target).map(|(_, k)| *k).or(user_type.then_some(TYPE_OPTIONS)).or((!name_keys.is_empty()).then_some(name_keys));
         let Some(keys) = found else {
             if crate::symbols::function(target).is_some() || crate::symbols::greek_index(target).is_some() {
                 let hint = if crate::symbols::greek_index(target).is_some() { format!("Write `set greek({target}: alt)`.") } else { "Only functions with limits, such as `lim` and `max`, take `set NAME(limits: side)`.".into() };
                 self.diags.error(n, col, format!("`set {target}` is not known."), Some(hint));
                 return;
             }
-            let names = allowed.iter().map(|(t, _)| *t).chain(crate::symbols::NAMES.iter().map(|x| x.name));
-            let hint = did_you_mean(target, names).map(|s| format!("Did you mean `{s}`?"));
+            let names = allowed.iter().map(|(t, _)| *t).chain(crate::symbols::NAMES.iter().map(|x| x.name)).chain(self.env.types.iter().map(String::as_str));
+            let hint = did_you_mean(target, names).map(|s| format!("Did you mean `{s}`?")).or_else(|| builtin_name(target).is_none().then(|| format!("To make a new type, write `type {target}` before this line.")));
             self.diags.error(n, col, format!("`set {target}` is not known."), hint.or(Some(format!("Targets: {}, or a symbol name such as `le` or `sum`.", allowed.iter().map(|(t, _)| *t).collect::<Vec<_>>().join(", ")))));
             return;
         };
@@ -295,13 +343,13 @@ impl DocParser<'_> {
                 continue;
             }
             match (target, k) {
-                ("vec", "style") => {
-                    if v == "arrow" || v == "bold" {
-                        self.env.vec_style = v;
-                    } else if v == "column" {
+                (t, "style") if self.env.is_type(t) => {
+                    if t == "vec" && v == "column" {
                         self.diags.error(n, arg_col, "`column` is not a style of a named vector.", Some("For vectors with components, write `set vec(body: column)`.".into()));
+                    } else if let Some((msg, hint)) = crate::symbols::type_style_error(&v) {
+                        self.diags.error(n, arg_col, msg, Some(hint));
                     } else {
-                        self.diags.error(n, arg_col, format!("`{v}` is not a vector style."), Some("Use `arrow` or `bold`.".into()));
+                        self.env.kinds.insert(format!("{t}.style"), v);
                     }
                 }
                 (_, "fence") => {

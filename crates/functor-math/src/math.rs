@@ -15,18 +15,25 @@ pub const MAX_DEPTH: usize = 48;
 pub struct MathEnv {
     pub syms: HashMap<String, String>,
     pub objects: HashMap<String, String>,
-    pub vec_style: String,
+    pub types: Vec<String>,
     pub kinds: HashMap<String, String>,
 }
 
 impl MathEnv {
     pub fn new() -> Self {
-        MathEnv { vec_style: "arrow".into(), ..Default::default() }
+        MathEnv::default()
+    }
+
+    pub fn is_type(&self, name: &str) -> bool {
+        symbols::is_builtin_type(name) || self.types.iter().any(|t| t == name)
     }
 
     pub fn opt(&self, kind: &str, key: &str) -> String {
         if let Some(v) = self.kinds.get(&format!("{kind}.{key}")) {
             return v.clone();
+        }
+        if let Some(v) = symbols::builtin_type_option(kind, key) {
+            return v.to_string();
         }
         if let Some((_, _, v)) = symbols::KIND_DEFAULTS.iter().find(|(k, o, _)| *k == kind && *o == key) {
             return v.to_string();
@@ -394,7 +401,7 @@ impl Parser<'_, '_, '_> {
         }
         if c.is_alphabetic() {
             let word = self.ident();
-            if self.peek() == Some('(') && symbols::CALLS.contains(&word.as_str()) {
+            if self.peek() == Some('(') && (symbols::CALLS.contains(&word.as_str()) || self.ctx.env.is_type(&word)) {
                 let node = self.structure(&word, start)?;
                 let ops = self.ops();
                 if ops.is_empty() {
@@ -599,6 +606,7 @@ impl Parser<'_, '_, '_> {
     fn structure(&mut self, name: &str, start: usize) -> Option<Node> {
         match name {
             "vec" => self.vec_call(start),
+            _ if !symbols::CALLS.contains(&name) && self.ctx.env.is_type(name) => self.type_call(name, start),
             "diagram" => self.diagram(start),
             "grid" | "mat" | "cases" => {
                 let rows = self.cells(name, start);
@@ -673,7 +681,7 @@ impl Parser<'_, '_, '_> {
         }
     }
 
-    fn vec_call(&mut self, start: usize) -> Option<Node> {
+    fn named_type(&mut self, ty: &str) -> Option<Node> {
         let save = self.i;
         self.bump();
         self.skip_ws();
@@ -685,20 +693,50 @@ impl Parser<'_, '_, '_> {
                 self.skip_ws();
                 if self.peek() == Some(')') {
                     self.bump();
-                    trace::meaning(Form::Kind, false, || (format!("vec {word}"), format!("`{word}` is a vector, from `vec({word})`.")));
-                    let rule = rule_text(self.ctx.env, "vec", "style");
-                    trace::edit(|t| {
-                        t.style.push(rule);
-                        t.subject = word.clone();
-                        t.hand = ops.iter().filter(|(o, _)| style_like(o)).map(|(o, _)| o.clone()).collect();
-                    });
-                    let mut all = vec![(self.ctx.env.vec_style.clone(), at)];
-                    all.extend(ops);
-                    return Some(self.resolve_base(&word, &all, at));
+                    let text = type_text(ty);
+                    trace::meaning(Form::Kind, false, || (format!("{ty} {word}"), format!("`{word}` is {text}, from `{ty}({word})`.")));
+                    return Some(self.styled_object(ty, &word, &ops, at));
                 }
             }
         }
         self.i = save;
+        None
+    }
+
+    fn styled_object(&mut self, ty: &str, word: &str, ops: &[(String, usize)], at: usize) -> Node {
+        let style = self.ctx.env.opt(ty, "style");
+        if style.is_empty() {
+            trace::edit(|t| t.subject = word.to_string());
+            return self.resolve_base(word, ops, at);
+        }
+        let rule = rule_text(self.ctx.env, ty, "style");
+        let hand: Vec<String> = ops.iter().filter(|(o, _)| style_like(o)).map(|(o, _)| o.clone()).collect();
+        trace::edit(|t| {
+            t.subject = word.to_string();
+            t.style.push(if hand.is_empty() { rule } else { format!("{rule}: not used, because `.{}` is written by hand", hand.join("`, `.")) });
+            t.hand = hand.clone();
+        });
+        if !hand.is_empty() {
+            return self.resolve_base(word, ops, at);
+        }
+        let mut all: Vec<(String, usize)> = style.split('.').map(|o| (o.to_string(), at)).collect();
+        all.extend(ops.iter().cloned());
+        self.resolve_base(word, &all, at)
+    }
+
+    fn type_call(&mut self, ty: &str, start: usize) -> Option<Node> {
+        if let Some(n) = self.named_type(ty) {
+            return Some(n);
+        }
+        self.err(start, format!("`{ty}(...)` takes one name."), Some(format!("Write `{ty}(H)`, or `object {ty}: H` for all uses of `H`.")));
+        let _ = self.cells(ty, start);
+        Some(Node::Hole)
+    }
+
+    fn vec_call(&mut self, start: usize) -> Option<Node> {
+        if let Some(n) = self.named_type("vec") {
+            return Some(n);
+        }
         let cells: Vec<Node> = self.cells("vec", start).into_iter().flatten().collect();
         let body = if self.ctx.env.opt("vec", "body") == "row" {
             let mut row = Vec::new();
@@ -996,7 +1034,7 @@ impl Parser<'_, '_, '_> {
 
     fn fenced(&self, kind: &str, body: Node) -> Node {
         let spec = self.ctx.env.opt(kind, "fence");
-        trace::meaning(Form::Kind, false, || (format!("kind {kind}"), format!("The kind `{kind}`: {}.", trace::kind_text(kind))));
+        trace::meaning(Form::Kind, false, || (format!("structure {kind}"), format!("The structure `{kind}`: {}.", trace::kind_text(kind))));
         trace::edit(|t| {
             if t.form == Form::Kind {
                 t.structure = !matches!(kind, "abs" | "norm" | "floor" | "ceil");
@@ -1224,21 +1262,10 @@ impl Parser<'_, '_, '_> {
                 }
             }
         }
-        if let Some(kind) = self.ctx.env.objects.get(word).cloned() {
-            trace::meaning(Form::Object, false, || (format!("{kind} {word}"), format!("`{word}` is {}, from `object {kind}: {word}`.", trace::kind_text(&kind))));
-            if kind == "vec" {
-                let s = rule_text(self.ctx.env, "vec", "style");
-                let hand: Vec<&str> = ops.iter().map(|(o, _)| o.as_str()).filter(|o| *o == "arrow" || *o == "bold").collect();
-                trace::edit(|t| {
-                    t.subject = word.to_string();
-                    t.style.push(if hand.is_empty() { s } else { format!("{s}: not used, because `.{}` is written by hand", hand.join("`, `.")) });
-                });
-            }
-            if kind == "vec" && !ops.iter().any(|(o, _)| o == "arrow" || o == "bold") {
-                let mut all = vec![(self.ctx.env.vec_style.clone(), start)];
-                all.extend(ops.iter().cloned());
-                return self.resolve_base(word, &all, start);
-            }
+        if let Some(ty) = self.ctx.env.objects.get(word).cloned() {
+            let text = type_text(&ty);
+            trace::meaning(Form::Object, false, || (format!("{ty} {word}"), format!("`{word}` is {text}, from `object {ty}: {word}`.")));
+            return self.styled_object(&ty, word, ops, start);
         }
         self.resolve_base(word, ops, start)
     }
@@ -1439,13 +1466,20 @@ fn trace_build(recipe: &str, ops: &[(String, usize)], glyph: Source) {
     });
 }
 
+pub fn type_text(ty: &str) -> String {
+    match trace::kind_text(ty) {
+        "a structure" => format!("an object of type `{ty}`"),
+        t => t.to_string(),
+    }
+}
+
 fn style_like(op: &str) -> bool {
     op == "arrow" || symbols::op_def(op).is_some_and(|d| d.kind == OpKind::Style)
 }
 
 fn rule_text(env: &MathEnv, kind: &str, key: &str) -> String {
-    let value = if (kind, key) == ("vec", "style") { env.vec_style.clone() } else { env.opt(kind, key) };
-    let set = if (kind, key) == ("vec", "style") { value != "arrow" } else { env.kinds.contains_key(&format!("{kind}.{key}")) };
+    let value = env.opt(kind, key);
+    let set = env.kinds.contains_key(&format!("{kind}.{key}"));
     format!("`set {kind}({key}: {value})`{}", if set { "" } else { ", the default" })
 }
 

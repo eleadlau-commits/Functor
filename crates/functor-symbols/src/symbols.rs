@@ -379,11 +379,8 @@ pub fn fence_def(name: &str) -> Option<&'static FenceDef> {
 }
 
 pub const KIND_DEFAULTS: &[(&str, &str, &str)] = &[
-    ("vec", "fence", "paren"),
-    ("vec", "body", "column"),
     ("mat", "fence", "paren"),
     ("mat", "inline", "small"),
-    ("vec", "inline", "small"),
     ("diagram", "inline", "small"),
     ("diagram", "gap", "normal"),
     ("diagram", "cross", "gap"),
@@ -404,6 +401,62 @@ pub const KIND_DEFAULTS: &[(&str, &str, &str)] = &[
     ("dd", "style", "italic"),
     ("limits", "overhang", "on"),
 ];
+
+pub const BUILTIN_TYPES_SOURCE: &str = include_str!("../std/types.fn");
+
+pub struct TypeDefaults {
+    pub types: Vec<&'static str>,
+    pub options: Vec<(&'static str, &'static str, &'static str)>,
+}
+
+pub fn builtin_types() -> &'static TypeDefaults {
+    static CELL: std::sync::OnceLock<TypeDefaults> = std::sync::OnceLock::new();
+    CELL.get_or_init(|| parse_types(BUILTIN_TYPES_SOURCE))
+}
+
+fn parse_types(src: &'static str) -> TypeDefaults {
+    let mut out = TypeDefaults { types: Vec::new(), options: Vec::new() };
+    for line in src.lines().map(str::trim) {
+        if let Some(name) = line.strip_prefix("type ") {
+            out.types.extend(name.split(',').map(str::trim).filter(|n| !n.is_empty()));
+        } else if let Some(rest) = line.strip_prefix("set ") {
+            let Some((target, args)) = rest.split_once('(') else { continue };
+            let args = args.trim_end().trim_end_matches(')');
+            for arg in args.split(',') {
+                if let Some((k, v)) = arg.split_once(':') {
+                    out.options.push((target.trim(), k.trim(), v.trim()));
+                }
+            }
+        }
+    }
+    out
+}
+
+pub fn builtin_type_option(ty: &str, key: &str) -> Option<&'static str> {
+    builtin_types().options.iter().find(|(t, k, _)| *t == ty && *k == key).map(|(_, _, v)| *v)
+}
+
+pub fn is_builtin_type(name: &str) -> bool {
+    builtin_types().types.contains(&name)
+}
+
+pub fn type_style_error(value: &str) -> Option<(String, String)> {
+    let ops: Vec<&str> = value.split('.').collect();
+    if value.is_empty() || ops.iter().any(|o| o.is_empty()) {
+        return Some(("A type style is one or more operations.".into(), "For example `frak`, `bold` or `bold.up`.".into()));
+    }
+    if ops.len() > 3 {
+        return Some((format!("`{value}` has {} operations. A style rule takes at most 3.", ops.len()), "Use fewer operations.".into()));
+    }
+    for o in &ops {
+        match op_def(o) {
+            Some(d) if d.kind == OpKind::Style || *o == "arrow" => {}
+            Some(_) => return Some((format!("`{o}` is not a style."), "A type style takes style operations, such as `bold`, `frak`, `cal`, `bb`, `script`, `up`, or `arrow`.".into())),
+            None => return Some((format!("`{o}` is not a style."), "Use a style operation, such as `bold`, `frak`, `cal`, `bb`, `script`, `up`, or `arrow`.".into())),
+        }
+    }
+    None
+}
 
 pub const ARROW_KINDS: &[&str] = &["mono", "epi", "incl"];
 

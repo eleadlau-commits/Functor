@@ -316,7 +316,6 @@ fn kind_default(kind: &str, key: &str) -> String {
     let env = MathEnv::new();
     let st = Settings::default();
     let v = match (kind, key) {
-        ("vec", "style") => env.vec_style.clone(),
         ("document", "style") => st.style.clone(),
         ("document", "accent") => "none".into(),
         ("heading", "numbering") => if st.numbering { "on".into() } else { "none".into() },

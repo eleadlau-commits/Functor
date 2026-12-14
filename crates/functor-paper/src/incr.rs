@@ -187,7 +187,7 @@ fn context(d: &Doc, f: &Frame) -> u64 {
     f.measure.map(f64::to_bits).hash(&mut h);
     format!("{:?}", d.settings).hash(&mut h);
     let e = &d.env;
-    e.vec_style.hash(&mut h);
+    e.types.hash(&mut h);
     for m in [&e.syms, &e.objects, &e.kinds] {
         let mut v: Vec<_> = m.iter().collect();
         v.sort();

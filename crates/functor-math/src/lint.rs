@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::diag::Diagnostics;
-use crate::math::MathEnv;
+use crate::math::{type_text, MathEnv};
 use crate::trace::{look, rough_look, Form, Trace};
 
 const VECTOR_LOOKS: [&str; 2] = ["arrow", "bold"];
@@ -11,7 +11,7 @@ pub fn lint(traces: &[&Trace], env: &MathEnv, diags: &mut Diagnostics) {
         return;
     }
     let mut done: HashSet<(usize, usize)> = HashSet::new();
-    vector_rule(traces, env, diags, &mut done);
+    type_rule(traces, env, diags, &mut done);
     vector_letters(traces, diags, &mut done);
     same_look(traces, diags, &mut done);
 }
@@ -22,19 +22,24 @@ fn vector_op(t: &Trace) -> Option<&str> {
     it.next().is_none().then_some(first)
 }
 
-fn vector_rule(traces: &[&Trace], env: &MathEnv, diags: &mut Diagnostics, done: &mut HashSet<(usize, usize)>) {
-    let rule = env.vec_style.as_str();
-    for t in traces.iter().filter(|t| t.key.starts_with("vec ") && matches!(t.form, Form::Object | Form::Kind)) {
-        let Some(h) = vector_op(t) else { continue };
+fn type_rule(traces: &[&Trace], env: &MathEnv, diags: &mut Diagnostics, done: &mut HashSet<(usize, usize)>) {
+    for t in traces.iter().filter(|t| matches!(t.form, Form::Object | Form::Kind)) {
+        let Some(ty) = t.key.split(' ').next().filter(|ty| env.is_type(ty)) else { continue };
+        let rule = env.opt(ty, "style");
+        if rule.is_empty() || t.hand.is_empty() {
+            continue;
+        }
+        let h = t.hand.join(".");
         let s = &t.subject;
+        let text = type_text(ty);
         if h == rule {
-            diags.warning(t.line, t.col, format!("`.{h}` is not necessary here. `{s}` is a vector, and the style rule draws vectors with `.{rule}`."), Some(format!("Remove `.{h}`.")));
+            diags.warning(t.line, t.col, format!("`.{h}` is not necessary here. `{s}` is {text}, and the style rule `set {ty}(style: {rule})` already adds `.{rule}`."), Some(format!("Remove `.{h}`.")));
         } else {
             diags.warning(
                 t.line,
                 t.col,
-                format!("`{s}` is a vector, and the style rule draws vectors with `.{rule}`. Here `.{h}` is written by hand, so this vector has a second look."),
-                Some(format!("Remove `.{h}`, or change the rule for all vectors: `set vec(style: {h})`.")),
+                format!("`{s}` is {text}, and the style rule draws it with `.{rule}`. Here `.{h}` is written by hand, so `{s}` has a second look."),
+                Some(format!("Remove `.{h}`, or change the rule for the whole type: `set {ty}(style: {h})`.")),
             );
         }
         done.insert((t.line, t.col));
@@ -116,7 +121,7 @@ fn same_look(traces: &[&Trace], diags: &mut Diagnostics, done: &mut HashSet<(usi
             );
         } else {
             let Some(f) = group.iter().find(|f| f.form.has_meaning() && f.key != t.key) else { continue };
-            if t.key == "fence" && !f.key.starts_with("kind ") {
+            if t.key == "fence" && !f.key.starts_with("structure ") {
                 continue;
             }
             diags.warning(

@@ -1,0 +1,2 @@
+type vec
+set vec(style: arrow, fence: paren, body: column, inline: small)
