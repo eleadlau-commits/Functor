@@ -1,4 +1,4 @@
-pub use functor_math::{deform, diag, glyph, lint, math, symbols, trace};
+pub use functor_math::{deform, diag, glyph, lint, math, stdlib, symbols, trace};
 pub mod ast;
 pub mod doc;
 pub mod incr;

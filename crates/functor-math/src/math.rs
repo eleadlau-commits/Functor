@@ -17,26 +17,42 @@ pub struct MathEnv {
     pub objects: HashMap<String, String>,
     pub types: Vec<String>,
     pub kinds: HashMap<String, String>,
+    pub defaults: HashMap<String, String>,
 }
 
 impl MathEnv {
     pub fn new() -> Self {
-        MathEnv::default()
+        let d = crate::stdlib::decls();
+        let mut env = MathEnv { types: d.types.clone(), ..Default::default() };
+        for (t, k, v) in &d.options {
+            env.defaults.insert(format!("{t}.{k}"), v.clone());
+        }
+        for (w, r) in &d.syms {
+            env.syms.insert(w.clone(), r.clone());
+        }
+        env
     }
 
     pub fn is_type(&self, name: &str) -> bool {
-        symbols::is_builtin_type(name) || self.types.iter().any(|t| t == name)
+        self.types.iter().any(|t| t == name)
+    }
+
+    pub fn structure(&self, ty: &str) -> String {
+        if self.is_type(ty) {
+            self.opt(ty, "structure")
+        } else {
+            String::new()
+        }
+    }
+
+    pub fn is_vector(&self, ty: &str) -> bool {
+        self.structure(ty) == "vector"
     }
 
     pub fn opt(&self, kind: &str, key: &str) -> String {
-        if let Some(v) = self.kinds.get(&format!("{kind}.{key}")) {
+        let k = format!("{kind}.{key}");
+        if let Some(v) = self.kinds.get(&k).or_else(|| self.defaults.get(&k)) {
             return v.clone();
-        }
-        if let Some(v) = symbols::builtin_type_option(kind, key) {
-            return v.to_string();
-        }
-        if let Some((_, _, v)) = symbols::KIND_DEFAULTS.iter().find(|(k, o, _)| *k == kind && *o == key) {
-            return v.to_string();
         }
         if key == "grow" && kind != "wrap" {
             return self.opt("wrap", "grow");
@@ -638,8 +654,8 @@ impl Parser<'_, '_, '_> {
 
     fn structure(&mut self, name: &str, start: usize) -> Option<Node> {
         match name {
-            "vec" => self.vec_call(start),
-            _ if !symbols::CALLS.contains(&name) && self.ctx.env.is_type(name) => self.type_call(name, start),
+            _ if self.ctx.env.is_vector(name) => self.vec_call(name, start),
+            _ if self.ctx.env.is_type(name) => self.type_call(name, start),
             "diagram" => self.diagram(start),
             "grid" | "mat" | "cases" => {
                 let rows = self.cells(name, start);
@@ -726,7 +742,7 @@ impl Parser<'_, '_, '_> {
                 self.skip_ws();
                 if self.peek() == Some(')') {
                     self.bump();
-                    let text = type_text(ty);
+                    let text = type_text(self.ctx.env, ty);
                     trace::meaning(Form::Kind, false, || (format!("{ty} {word}"), format!("`{word}` is {text}, from `{ty}({word})`.")));
                     return Some(self.styled_object(ty, &word, &ops, at));
                 }
@@ -766,12 +782,12 @@ impl Parser<'_, '_, '_> {
         Some(Node::Hole)
     }
 
-    fn vec_call(&mut self, start: usize) -> Option<Node> {
-        if let Some(n) = self.named_type("vec") {
+    fn vec_call(&mut self, ty: &str, start: usize) -> Option<Node> {
+        if let Some(n) = self.named_type(ty) {
             return Some(n);
         }
-        let cells: Vec<Node> = self.cells("vec", start).into_iter().flatten().collect();
-        let body = if self.ctx.env.opt("vec", "body") == "row" {
+        let cells: Vec<Node> = self.cells(ty, start).into_iter().flatten().collect();
+        let body = if self.ctx.env.opt(ty, "body") == "row" {
             let mut row = Vec::new();
             for (k, c) in cells.into_iter().enumerate() {
                 if k > 0 {
@@ -783,10 +799,10 @@ impl Parser<'_, '_, '_> {
         } else {
             let rows = cells.into_iter().map(|c| vec![c]).collect();
             let g = Node::Grid { rows, aligns: vec![CellAlign::Center], col_gap: 0.0, row_gap: 200.0, display: false };
-            let v = self.fenced("vec", g);
-            return Some(self.small("vec", v));
+            let v = self.fenced(ty, g);
+            return Some(self.small(ty, v));
         };
-        Some(self.fenced("vec", body))
+        Some(self.fenced(ty, body))
     }
 
     fn small(&self, kind: &str, node: Node) -> Node {
@@ -1306,7 +1322,7 @@ impl Parser<'_, '_, '_> {
             }
         }
         if let Some(ty) = self.ctx.env.objects.get(word).cloned() {
-            let text = type_text(&ty);
+            let text = type_text(self.ctx.env, &ty);
             trace::meaning(Form::Object, false, || (format!("{ty} {word}"), format!("`{word}` is {text}, from `object {ty}: {word}`.")));
             return self.styled_object(&ty, word, ops, start);
         }
@@ -1360,11 +1376,7 @@ impl Parser<'_, '_, '_> {
             let names = symbols::all_names();
             let mut user: Vec<&str> = self.ctx.env.syms.keys().map(String::as_str).collect();
             user.extend(names.iter().copied());
-            let modules = symbols::std_word_modules(word);
-            if !modules.is_empty() {
-                let uses = modules.iter().map(|m| format!("`use {m}`")).collect::<Vec<_>>().join(" or ");
-                self.warn(start, format!("`{word}` is not loaded, so it shows as single letters."), Some(format!("It is a name in a standard module. Write {uses} after the front matter.")));
-            } else if let Some(s) = did_you_mean(word, user) {
+            if let Some(s) = did_you_mean(word, user) {
                 self.err(start, format!("Unknown symbol `{word}`."), Some(format!("Did you mean `{s}`?")));
             } else if !ops.is_empty() {
                 self.err(start, format!("Unknown symbol `{word}`."), Some(format!("Define it with `sym {word} = ...`, or write single letters with spaces.")));
@@ -1513,10 +1525,11 @@ fn trace_build(recipe: &str, ops: &[(String, usize)], glyph: Source) {
     });
 }
 
-pub fn type_text(ty: &str) -> String {
-    match trace::kind_text(ty) {
-        "a structure" => format!("an object of type `{ty}`"),
-        t => t.to_string(),
+pub fn type_text(env: &MathEnv, ty: &str) -> String {
+    if env.is_vector(ty) {
+        "a vector".into()
+    } else {
+        format!("an object of type `{ty}`")
     }
 }
 

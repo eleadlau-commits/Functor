@@ -31,7 +31,7 @@ fn type_rule(traces: &[&Trace], env: &MathEnv, diags: &mut Diagnostics, done: &m
         }
         let h = t.hand.join(".");
         let s = &t.subject;
-        let text = type_text(ty);
+        let text = type_text(env, ty);
         if h == rule {
             diags.warning(t.line, t.col, format!("`.{h}` is not necessary here. `{s}` is {text}, and the style rule `set {ty}(style: {rule})` already adds `.{rule}`."), Some(format!("Remove `.{h}`.")));
         } else {

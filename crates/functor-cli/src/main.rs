@@ -16,7 +16,8 @@ functor ref gen [docs/reference]
 functor ref build <out-dir> [docs/reference]
 functor --version
 
-Built glyphs are kept in a disk cache. Set FUNCTOR_CACHE_DIR to move it, or pass --no-cache.";
+Built glyphs are kept in a disk cache. Set FUNCTOR_CACHE_DIR to move it, or pass --no-cache.
+Set FUNCTOR_STD_DIR to a folder with your own copies of standard files, such as types.fn.";
 
 const BENCH_SYMBOLS: &[&str] = &[
     "sum.circle", "prod.circle", "union.circle", "inter.box", "integral.flip", "theta.hat", "theta.tilde", "theta.bar",
@@ -95,6 +96,15 @@ fn cache_file() -> Option<PathBuf> {
         .or_else(|| env("LOCALAPPDATA").map(|d| d.join("functor")))
         .or_else(|| env("HOME").map(|d| d.join(".cache").join("functor")))?;
     Some(dir.join("glyphs.txt"))
+}
+
+fn load_std() {
+    let Some(dir) = std::env::var_os("FUNCTOR_STD_DIR").filter(|v| !v.is_empty()).map(PathBuf::from) else { return };
+    for f in functor_paper::stdlib::STD_FILES {
+        if let Ok(src) = std::fs::read_to_string(dir.join(format!("{}.fn", f.name))) {
+            functor_paper::stdlib::set_override(f.name, Some(src));
+        }
+    }
 }
 
 fn load_cache(file: &Path) -> usize {
@@ -213,6 +223,9 @@ fn run(args: &[String]) -> Result<bool, String> {
     let file = cache_file().filter(|_| disk && args.first().is_some_and(|c| c != "bench"));
     if let Some(f) = &file {
         load_cache(f);
+    }
+    if args.first().is_some_and(|c| c != "ref") {
+        load_std();
     }
     let result = run_cmd(&args);
     if let Some(f) = &file {

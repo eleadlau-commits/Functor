@@ -12,8 +12,6 @@ pub const ENV_KINDS: &[&str] = &[
     "theorem", "lemma", "corollary", "proposition", "definition", "example", "remark", "proof", "note", "figure", "quote",
 ];
 
-pub const TYPE_OPTIONS: &[&str] = &["style"];
-
 fn builtin_name(name: &str) -> Option<&'static str> {
     use crate::symbols;
     if symbols::CALLS.contains(&name) {
@@ -93,6 +91,11 @@ pub fn parse(src: &str, diags: &mut Diagnostics) -> Doc {
             "This file does not state its language version.",
             Some("Add `functor: 1` to the front matter, between two `---` lines.".into()),
         );
+    }
+    let edited = crate::stdlib::edited();
+    if !edited.is_empty() {
+        let files = edited.iter().map(|f| format!("{f}.fn")).collect::<Vec<_>>().join(", ");
+        p.diags.warning(1, 1, format!("This document uses your edited standard package ({files})."), Some("On another computer it can look different. To share it, use Export with my standard package.".into()));
     }
     Doc { meta: p.meta, settings: p.settings, blocks, spans, env: p.env, labels: p.labels }
 }
@@ -202,14 +205,28 @@ impl DocParser<'_> {
     }
 
     fn decl_type(&mut self, n: usize, rest: &str, col: usize) {
-        for name in rest.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+        let (names, structure) = match rest.split_once('=') {
+            Some((names, s)) => (names, Some(s.trim())),
+            None => (rest, None),
+        };
+        if let Some(s) = structure {
+            if !crate::stdlib::STRUCTURES.contains(&s) {
+                let hint = did_you_mean(s, crate::stdlib::STRUCTURES.iter().copied()).map(|x| format!("Did you mean `{x}`?"));
+                self.diags.error(n, col, format!("`{s}` is not a built-in structure."), hint.or(Some(format!("Structures: {}.", crate::stdlib::STRUCTURES.join(", ")))));
+                return;
+            }
+        }
+        for name in names.split(',').map(str::trim).filter(|s| !s.is_empty()) {
             let at = col + rest.find(name).map_or(0, |i| rest[..i].chars().count());
             if !is_ident(name) || name.contains('-') || name.starts_with(|c: char| c.is_ascii_digit()) {
                 self.diags.error(n, at, format!("`{name}` is not a valid type name."), Some("Use letters and digits, for example `type frame`.".into()));
                 continue;
             }
-            if crate::symbols::is_builtin_type(name) {
-                self.diags.warning(n, at, format!("`{name}` is a built-in type already."), Some(format!("Remove this line. Change its look with `set {name}(style: ...)`.")));
+            if self.env.is_type(name) {
+                let had = self.env.structure(name);
+                if had != structure.unwrap_or("") {
+                    self.diags.error(n, at, format!("`{name}` is a type already."), Some("Select another name.".into()));
+                }
                 continue;
             }
             if let Some(why) = builtin_name(name) {
@@ -217,11 +234,12 @@ impl DocParser<'_> {
                 continue;
             }
             if self.env.syms.contains_key(name) {
-                self.diags.error(n, at, format!("`{name}` is a `sym` name in this document, so it cannot be a type."), Some("Select another name.".into()));
+                self.diags.error(n, at, format!("`{name}` is a `sym` name, so it cannot be a type."), Some("Select another name.".into()));
                 continue;
             }
-            if !self.env.types.iter().any(|t| t == name) {
-                self.env.types.push(name.to_string());
+            self.env.types.push(name.to_string());
+            if let Some(s) = structure {
+                self.env.kinds.insert(format!("{name}.structure"), s.to_string());
             }
         }
     }
@@ -230,17 +248,13 @@ impl DocParser<'_> {
         for name in rest.split(',').map(str::trim).filter(|s| !s.is_empty()) {
             let at = col + rest.find(name).map_or(0, |i| rest[..i].chars().count());
             if name.starts_with('"') {
-                self.diags.error(n, at, "A module from a file comes in a later step.", Some("Write the `sym` lines in this file for now.".into()));
+                self.diags.error(n, at, "A module from a file comes in a later step.", Some("Write the lines in this file for now.".into()));
                 continue;
             }
-            match crate::symbols::std_module(name) {
-                Some(src) => {
-                    for (word, recipe) in crate::symbols::std_words(src) {
-                        self.env.syms.insert(word.to_string(), recipe.to_string());
-                    }
-                }
+            match crate::stdlib::std_file(name) {
+                Some(_) => self.diags.warning(n, at, format!("`use {name}` is not necessary. The standard package loads by default."), Some("Remove this line.".into())),
                 None => {
-                    let names = crate::symbols::STD_MODULES.iter().map(|(m, _, _)| *m);
+                    let names = crate::stdlib::STD_FILES.iter().map(|f| f.name);
                     let hint = did_you_mean(name, names.clone()).map(|s| format!("Did you mean `{s}`?"));
                     self.diags.error(n, at, format!("There is no module `{name}`."), hint.or(Some(format!("Modules: {}.", names.collect::<Vec<_>>().join(", ")))));
                 }
@@ -255,8 +269,7 @@ impl DocParser<'_> {
         };
         let kind = kind.trim();
         if !self.env.is_type(kind) {
-            let types: Vec<String> = crate::symbols::builtin_types().types.iter().map(|t| t.to_string()).chain(self.env.types.iter().cloned()).collect();
-            let hint = did_you_mean(kind, types.iter().map(String::as_str)).map(|s| format!("Did you mean `{s}`?")).unwrap_or_else(|| format!("Make the type first: `type {kind}`."));
+            let hint = did_you_mean(kind, self.env.types.iter().map(String::as_str)).map(|s| format!("Did you mean `{s}`?")).unwrap_or_else(|| format!("Make the type first: `type {kind}`."));
             self.diags.error(n, col, format!("Unknown type `{kind}`."), Some(hint));
             return;
         }
@@ -340,8 +353,8 @@ impl DocParser<'_> {
         let args = &rest[open + 1..close];
         let allowed = crate::symbols::SET_OPTIONS;
         let name_keys = crate::symbols::symbol_set_options(target);
-        let user_type = self.env.types.iter().any(|t| t == target);
-        let found = allowed.iter().find(|(t, _)| *t == target).map(|(_, k)| *k).or(user_type.then_some(TYPE_OPTIONS)).or((!name_keys.is_empty()).then_some(name_keys));
+        let type_keys = if self.env.is_vector(target) { crate::symbols::VECTOR_OPTIONS } else { crate::symbols::TYPE_OPTIONS };
+        let found = self.env.is_type(target).then_some(type_keys).or(allowed.iter().find(|(t, _)| *t == target).map(|(_, k)| *k)).or((!name_keys.is_empty()).then_some(name_keys));
         let Some(keys) = found else {
             if crate::symbols::function(target).is_some() || crate::symbols::greek_index(target).is_some() {
                 let hint = if crate::symbols::greek_index(target).is_some() { format!("Write `set greek({target}: alt)`.") } else { "Only functions with limits, such as `lim` and `max`, take `set NAME(limits: side)`.".into() };
@@ -367,7 +380,7 @@ impl DocParser<'_> {
             }
             match (target, k) {
                 (t, "style") if self.env.is_type(t) => {
-                    if t == "vec" && v == "column" {
+                    if self.env.is_vector(t) && v == "column" {
                         self.diags.error(n, arg_col, "`column` is not a style of a named vector.", Some("For vectors with components, write `set vec(body: column)`.".into()));
                     } else if let Some((msg, hint)) = crate::symbols::type_style_error(&v) {
                         self.diags.error(n, arg_col, msg, Some(hint));
@@ -390,9 +403,9 @@ impl DocParser<'_> {
                         self.diags.error(n, arg_col, format!("`{v}` is not a way to grow."), Some("Use `stretch` or `magnify`.".into()));
                     }
                 }
-                ("vec", "body") => {
+                (t, "body") if self.env.is_vector(t) => {
                     if v == "column" || v == "row" {
-                        self.env.kinds.insert("vec.body".into(), v);
+                        self.env.kinds.insert(format!("{t}.body"), v);
                     } else {
                         self.diags.error(n, arg_col, format!("`{v}` is not a vector body."), Some("Use `column` or `row`.".into()));
                     }

@@ -304,15 +304,16 @@ fn functions_page() -> String {
     s
 }
 
-fn modules_page() -> String {
-    let mut s = header("Standard modules");
-    let all: Vec<&str> = symbols::STD_MODULES.iter().map(|(m, _, _)| *m).collect();
-    s.push_str(&format!("use {}\n\n", all.join(", ")));
-    s.push_str("A standard module is a list of `sym` lines that comes with the compiler. Write `use NAME` after the front matter to load it, or `use algebra, logic` for two. A module adds names only to the file that loads it, so `ord` stays the letters o r d in a file with no `use algebra`. When you write a name from a module that is not loaded, the warning names the module.\n\nEach name is a function name, as `sym Gen = \"Gen\"` makes one: upright, with no space before `(`. A `sym` line after the `use` line can change a name.\n");
-    for (m, title, src) in symbols::STD_MODULES {
-        s.push_str(&format!("\n# use {m}\n\n{title}.\n\n| Name | Result |\n|:--|:-:|\n"));
-        for (w, _) in symbols::std_words(src) {
-            s.push_str(&format!("| `{w}` | ${w}(x)$ |\n"));
+fn standard_page() -> String {
+    let mut s = header("Standard package");
+    s.push_str("The standard package is a set of Functor files that comes with the compiler. Every document loads all of them, so you do not write a line for them. They are normal Functor source, so they also show how to make your own types, rules and names.\n\nIn the desktop app, open them with **Standard package** in the menu. You can change them there. The app keeps your copy, and **Reset** brings back the default. **Export with my standard package** saves a copy of a document with your changed lines in it, so it compiles the same on every computer.\n\nParts of the compiler that are not Functor source, such as the symbol names, Greek letters, functions and font glyphs, are not in these files.\n");
+    for f in crate::stdlib::STD_FILES {
+        s.push_str(&format!("\n# {}.fn\n\n{}.\n\n```text\n{}```\n", f.name, f.title, f.source));
+        if !crate::stdlib::module_words_of(f.source).is_empty() {
+            s.push_str("\n| Name | Result |\n|:--|:-:|\n");
+            for (w, _) in crate::stdlib::module_words_of(f.source) {
+                s.push_str(&format!("| `{w}` | ${w}(x)$ |\n"));
+            }
         }
     }
     s
@@ -375,7 +376,7 @@ pub fn generated_pages() -> Vec<Page> {
         Page { path: "symbols/functions".into(), title: "Functions and spaces".into(), section: "Symbols", src: functions_page(), generated: true },
         Page { path: "symbols/operations".into(), title: "Operations".into(), section: "Symbols", src: operations_page(), generated: true },
         Page { path: "symbols/composites".into(), title: "Font composites".into(), section: "Symbols", src: composites_page(), generated: true },
-        Page { path: "symbols/modules".into(), title: "Standard modules".into(), section: "Symbols", src: modules_page(), generated: true },
+        Page { path: "symbols/standard".into(), title: "Standard package".into(), section: "Symbols", src: standard_page(), generated: true },
         Page { path: "document/set-rules".into(), title: "All set rules".into(), section: "Document", src: set_rules_page(), generated: true },
     ];
     for d in symbols::OPS {

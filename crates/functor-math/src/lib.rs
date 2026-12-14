@@ -4,4 +4,4 @@ pub mod lint;
 pub mod math;
 pub mod trace;
 
-pub use functor_symbols::{deform, glyph, symbols};
+pub use functor_symbols::{deform, glyph, stdlib, symbols};

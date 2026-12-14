@@ -188,7 +188,7 @@ fn context(d: &Doc, f: &Frame) -> u64 {
     format!("{:?}", d.settings).hash(&mut h);
     let e = &d.env;
     e.types.hash(&mut h);
-    for m in [&e.syms, &e.objects, &e.kinds] {
+    for m in [&e.syms, &e.objects, &e.kinds, &e.defaults] {
         let mut v: Vec<_> = m.iter().collect();
         v.sort();
         v.hash(&mut h);

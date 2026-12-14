@@ -278,7 +278,7 @@ pub fn space(name: &str) -> Option<f64> {
 
 pub const DIFFERENTIALS: &[&str] = &["dd"];
 
-pub const CALLS: &[&str] = &["frac", "sqrt", "vec", "text", "join", "grid", "mat", "cases", "binom", "abs", "norm", "inner", "floor", "ceil", "wrap", "stack", "diagram"];
+pub const CALLS: &[&str] = &["frac", "sqrt", "text", "join", "grid", "mat", "cases", "binom", "abs", "norm", "inner", "floor", "ceil", "wrap", "stack", "diagram"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OpKind {
@@ -378,67 +378,6 @@ pub fn fence_def(name: &str) -> Option<&'static FenceDef> {
     FENCES.iter().find(|f| f.name == name)
 }
 
-pub const KIND_DEFAULTS: &[(&str, &str, &str)] = &[
-    ("mat", "fence", "paren"),
-    ("mat", "inline", "small"),
-    ("diagram", "inline", "small"),
-    ("diagram", "gap", "normal"),
-    ("diagram", "cross", "gap"),
-    ("diagram", "bend", "normal"),
-    ("cases", "fence", "brace.left"),
-    ("cases", "word", ""),
-    ("binom", "fence", "paren"),
-    ("abs", "fence", "vbar"),
-    ("norm", "fence", "vbar.x2"),
-    ("inner", "fence", "angle"),
-    ("floor", "fence", "floor"),
-    ("ceil", "fence", "ceil"),
-    ("wrap", "grow", "stretch"),
-    ("lint", "notation", "on"),
-    ("mono", "style", "tail"),
-    ("epi", "style", "twohead"),
-    ("incl", "style", "hook"),
-    ("dd", "style", "italic"),
-    ("limits", "overhang", "on"),
-];
-
-pub const BUILTIN_TYPES_SOURCE: &str = include_str!("../std/types.fn");
-
-pub struct TypeDefaults {
-    pub types: Vec<&'static str>,
-    pub options: Vec<(&'static str, &'static str, &'static str)>,
-}
-
-pub fn builtin_types() -> &'static TypeDefaults {
-    static CELL: std::sync::OnceLock<TypeDefaults> = std::sync::OnceLock::new();
-    CELL.get_or_init(|| parse_types(BUILTIN_TYPES_SOURCE))
-}
-
-fn parse_types(src: &'static str) -> TypeDefaults {
-    let mut out = TypeDefaults { types: Vec::new(), options: Vec::new() };
-    for line in src.lines().map(str::trim) {
-        if let Some(name) = line.strip_prefix("type ") {
-            out.types.extend(name.split(',').map(str::trim).filter(|n| !n.is_empty()));
-        } else if let Some(rest) = line.strip_prefix("set ") {
-            let Some((target, args)) = rest.split_once('(') else { continue };
-            let args = args.trim_end().trim_end_matches(')');
-            for arg in args.split(',') {
-                if let Some((k, v)) = arg.split_once(':') {
-                    out.options.push((target.trim(), k.trim(), v.trim()));
-                }
-            }
-        }
-    }
-    out
-}
-
-pub fn builtin_type_option(ty: &str, key: &str) -> Option<&'static str> {
-    builtin_types().options.iter().find(|(t, k, _)| *t == ty && *k == key).map(|(_, _, v)| *v)
-}
-
-pub fn is_builtin_type(name: &str) -> bool {
-    builtin_types().types.contains(&name)
-}
 
 pub fn type_style_error(value: &str) -> Option<(String, String)> {
     let ops: Vec<&str> = value.split('.').collect();
@@ -520,8 +459,11 @@ pub fn symbol_style_error(name: &str, value: &str) -> Option<(String, String)> {
     None
 }
 
+pub const TYPE_OPTIONS: &[&str] = &["style"];
+
+pub const VECTOR_OPTIONS: &[&str] = &["style", "fence", "body", "grow", "inline"];
+
 pub const SET_OPTIONS: &[(&str, &[&str])] = &[
-    ("vec", &["style", "fence", "body", "grow", "inline"]),
     ("mat", &["fence", "grow", "inline"]),
     ("cases", &["fence", "word", "grow"]),
     ("binom", &["fence", "grow"]),
@@ -819,30 +761,6 @@ pub fn char_class(c: char) -> Class {
         return if n.large { Op } else { n.class };
     }
     unicode_class(cp).unwrap_or(Ord)
-}
-
-pub const STD_MODULES: &[(&str, &str, &str)] = &[
-    ("algebra", "Groups, rings and modules", include_str!("../std/algebra.fn")),
-    ("logic", "Logic, model theory and universal algebra", include_str!("../std/logic.fn")),
-    ("cat", "Category theory", include_str!("../std/cat.fn")),
-    ("analysis", "Analysis and topology", include_str!("../std/analysis.fn")),
-    ("prob", "Probability and statistics", include_str!("../std/prob.fn")),
-    ("linalg", "Linear algebra", include_str!("../std/linalg.fn")),
-];
-
-pub fn std_module(name: &str) -> Option<&'static str> {
-    STD_MODULES.iter().find(|(m, _, _)| *m == name).map(|(_, _, src)| *src)
-}
-
-pub fn std_words(src: &str) -> impl Iterator<Item = (&str, &str)> {
-    src.lines().filter_map(|l| {
-        let (name, recipe) = l.trim().strip_prefix("sym ")?.split_once('=')?;
-        Some((name.trim(), recipe.trim()))
-    })
-}
-
-pub fn std_word_modules(word: &str) -> Vec<&'static str> {
-    STD_MODULES.iter().filter(|(_, _, src)| std_words(src).any(|(w, _)| w == word)).map(|(m, _, _)| *m).collect()
 }
 
 const CLASS_DATA: &str = include_str!("../data/classes.tsv");
