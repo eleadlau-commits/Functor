@@ -166,6 +166,74 @@ cases.forEach(([s, , want], i) => {
 console.log('editing: bad', bad, 'of', cases.length, 'errors', errs);
 failed += bad + errs.length;
 }
+{
+const p = await b.newPage({ viewport: { width: 1200, height: 700 } });
+const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+await p.goto(url);
+await p.waitForSelector('.status.ok', { timeout: 15000 });
+const src = async () => { await p.click('#notepad'); await p.waitForTimeout(200); const t = await p.evaluate(() => [...document.querySelectorAll('.cm-line')].slice(4).map((l) => l.textContent).join('|')); await p.click('#notepad'); await p.waitForTimeout(300); return t; };
+await p.click('.cm-content');
+await p.keyboard.press('Control+a');
+await p.keyboard.insertText('---\nfunctor: 1\n---\n\nOne $fr.(a, b)$ two\n\nEnd\n\n$$\nx^2\n$$\nAfter');
+await p.waitForTimeout(500);
+await p.click('#notepad');
+await p.waitForTimeout(500);
+const m = await p.locator('.cm-np-math').first().boundingBox();
+await p.mouse.click(m.x + m.width + 3, m.y + m.height / 2);
+await p.waitForTimeout(100);
+await p.keyboard.press('Home');
+for (let i = 0; i < 4; i++) await p.keyboard.press('ArrowRight');
+await p.keyboard.press('Escape');
+const cm = await p.locator('.cm-np-math').first().boundingBox();
+await p.mouse.click(cm.x + cm.width + 2, cm.y + cm.height / 2);
+await p.waitForTimeout(100);
+const inMath = await p.evaluate(() => !!document.querySelector('.mf'));
+if (inMath) { await p.keyboard.press('Escape'); await p.waitForTimeout(100); }
+await p.keyboard.press('Backspace');
+await p.waitForTimeout(150);
+const chosen1 = await p.locator('.cm-np-chosen').count();
+await p.keyboard.press('Backspace');
+await p.waitForTimeout(200);
+const un = await src();
+await p.keyboard.press('Control+m');
+await p.waitForTimeout(300);
+await p.keyboard.press('Escape');
+await p.waitForTimeout(200);
+const back = await src();
+await p.click('text=End');
+await p.keyboard.press('End');
+await p.keyboard.type(' x $');
+await p.waitForTimeout(200);
+await p.keyboard.press('Escape');
+await p.waitForTimeout(200);
+const kept = await src();
+const boxes = await p.locator('.cm-np-box').count();
+await p.locator('.cm-np-void').first().click();
+await p.waitForTimeout(200);
+await p.keyboard.press('Backspace');
+await p.waitForTimeout(200);
+const gone = await src();
+await p.click('text=After');
+await p.keyboard.press('Home');
+await p.keyboard.press('Backspace');
+await p.waitForTimeout(150);
+const chosen2 = await p.locator('.cm-np-chosen').count();
+await p.keyboard.press('Backspace');
+await p.waitForTimeout(150);
+const dun = await src();
+const checks = [
+  ['Backspace after a formula selects it', chosen1 === 1],
+  ['second Backspace unwraps it to text', un.startsWith('One fr.(a, b) two')],
+  ['Ctrl+M wraps it again', back.startsWith('One $fr.(a, b)$ two')],
+  ['empty math stays as a box', kept.includes('End x $ $') && boxes === 1],
+  ['Backspace in empty math deletes it', gone.includes('End x ||') && !gone.includes('$ $')],
+  ['Backspace below display math selects it', chosen2 === 1],
+  ['display math unwraps to its lines', dun.endsWith('x^2|After')],
+];
+for (const [name, okay] of checks) console.log(okay ? 'ok  ' : 'BAD ', name);
+failed += checks.filter((c) => !c[1]).length + errs.length;
+await p.close();
+}
 await b.close();
 server.close();
 if (failed) {

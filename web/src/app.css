@@ -472,5 +472,9 @@ button.link:hover { color: var(--ink); background: var(--hover); }
 .cm-notepad .mf-pick { position: absolute; background: color-mix(in srgb, var(--accent, #7091AC) 30%, transparent); border-radius: 2px; }
 .cm-notepad .mf-here { position: absolute; border-radius: 3px; background: color-mix(in srgb, var(--accent, #7091AC) 12%, transparent); }
 .cm-notepad .mf:not(:focus) .mf-here { visibility: hidden; }
+.cm-notepad .cm-np-math:hover, .cm-notepad .cm-np-display:hover { outline: 1px solid color-mix(in srgb, var(--accent, #7091AC) 35%, transparent); outline-offset: 1px; border-radius: 3px; }
+.cm-notepad .cm-np-chosen { outline: 1.5px solid var(--accent, #7091AC); outline-offset: 1px; border-radius: 3px; background: color-mix(in srgb, var(--accent, #7091AC) 12%, transparent); }
+.cm-notepad .cm-np-box, .cm-notepad .mf-void::before { display: inline-block; width: .9em; height: 1em; vertical-align: -.15em; border: 1px dashed var(--sub); border-radius: 2px; content: ''; }
+.cm-notepad .mf-void svg { display: none; }
 .cm-notepad .mf-quad { position: absolute; border-bottom: 1px dotted var(--sub); }
 @keyframes mf-blink { 50% { opacity: 0; } }

@@ -423,7 +423,12 @@ export function createField({ src, display, glyph, render, onChange, onExit }) {
 
   function paint() {
     layer.textContent = '';
+    el.classList.toggle('mf-void', !root.items.length);
     if (!el.isConnected) return;
+    if (!root.items.length) {
+      put('mf-caret', 4, 3, 1.5, Math.max(el.getBoundingClientRect().height - 6, 10));
+      return;
+    }
     const f = scale();
     if (!f) return;
     walk(root, (b) => b.items.forEach((it) => {
@@ -801,6 +806,8 @@ export function createField({ src, display, glyph, render, onChange, onExit }) {
         insert({ t: 'c', s: '\n' });
         edit = true;
       } else return onExit('after') || e.preventDefault();
+    } else if (k === 'Backspace' && !root.items.length) {
+      return onExit('remove') || e.preventDefault();
     } else if (k === 'Backspace') {
       backspace();
       edit = true;

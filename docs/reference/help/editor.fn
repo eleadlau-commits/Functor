@@ -105,6 +105,12 @@ Click a formula to edit it in place. You edit the real formula: the compiler dra
 
 You can change `Tab` and `Ctrl+Left`/`Ctrl+Right` in **Keyboard shortcuts**, group **Math in Notepad mode**.
 
+A formula is one object in the text:
+
+- Press `Backspace` just after a formula, or `Delete` just before it, to select it. It gets a border. Press the key again to remove the math: the formula becomes its Functor source as plain text. Press `Ctrl+M` to make it math again, or `Ctrl+Z` to undo.
+- Empty math stays in the text as an empty box. Click it to type in it. Press `Backspace` in empty math to delete it.
+- A deletion that covers only part of a formula deletes the full formula.
+
 Move the pointer onto a formula to see its source. Select some text and move the pointer onto the selection to see its source.
 
 # Go between the source and the preview
