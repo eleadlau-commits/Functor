@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Language reference
+    url: https://eleadlau-commits.github.io/Functor/reference/
+    about: Look here first for a construct or an operation.

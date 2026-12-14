@@ -1,0 +1,32 @@
+name: Bug
+description: Something compiles wrong, looks wrong, or the app does not work.
+labels: [bug]
+body:
+  - type: textarea
+    id: source
+    attributes:
+      label: Smallest .fn file that shows it
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What you see, and what you expected
+      description: A screenshot helps.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: "`functor --version`, or the version in the app."
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options: [Desktop app (Windows), Desktop app (macOS), Desktop app (Linux), Android app, Command line, Browser extension, functor.js]
+    validations:
+      required: true
