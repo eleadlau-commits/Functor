@@ -187,6 +187,12 @@ try {
   await page.keyboard.press('Control+i');
   keys.italic = await line();
   await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+m');
+  keys.math = await line();
+  await page.keyboard.press('Control+m');
+  keys.unmath = await line();
+  await page.keyboard.press('Control+i');
+  await page.keyboard.press('Control+z');
   keys.undo = await line();
   await page.keyboard.press('Control+y');
   keys.redo = await line();
@@ -204,6 +210,7 @@ try {
   console.log('editor shortcuts:', keys);
   if (keys.bold !== '**word**' || keys.unbold !== 'word') fail('Ctrl+B does not toggle bold');
   if (keys.italic !== '*word*') fail('Ctrl+I does not make italic');
+  if (keys.math !== '$word$' || keys.unmath !== 'word') fail('Ctrl+M does not toggle math');
   if (keys.undo !== 'word' || keys.redo !== '*word*') fail('Ctrl+Z or Ctrl+Y does not work');
   if (keys.replace !== 'replace') fail('Ctrl+H does not open replace');
   if (!keys.goto) fail('Ctrl+G does not open go to line');
