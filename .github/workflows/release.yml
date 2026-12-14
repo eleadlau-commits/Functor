@@ -71,7 +71,7 @@ jobs:
 
   draft:
     needs: [cli, desktop, extension, android]
-    if: ${{ always() && !inputs.publish && !cancelled() && needs.desktop.result == 'success' && needs.extension.result == 'success' && needs.android.result == 'success' }}
+    if: ${{ always() && !inputs.publish && !cancelled() && needs.extension.result == 'success' && needs.android.result == 'success' }}
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
