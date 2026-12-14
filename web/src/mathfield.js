@@ -162,6 +162,7 @@ export function createField({ src, display, glyph, render, onChange, onExit }) {
   let pick = null;
   let anchor = null;
   let drag = false;
+  let waiting = null;
   const el = document.createElement(display ? 'div' : 'span');
   el.className = display ? 'mf mf-display cm-np-display' : 'mf cm-np-math';
   el.tabIndex = 0;
@@ -742,6 +743,25 @@ export function createField({ src, display, glyph, render, onChange, onExit }) {
       });
       return;
     }
+    if (mod && !e.shiftKey && !e.altKey && /^[cxv]$/i.test(k)) {
+      const c = k.toLowerCase();
+      if (c !== 'v' && pick) kept = picked();
+      if (c === 'x' && pick) {
+        const cutNow = () => {
+          if (!pick) return;
+          cut();
+          changed();
+        };
+        waiting = cutNow;
+        setTimeout(() => waiting === cutNow && (waiting = null, cutNow()), 0);
+      }
+      if (c === 'v') {
+        const late = () => kept && pasteText(kept);
+        waiting = late;
+        setTimeout(() => waiting === late && (waiting = null, late()), 0);
+      }
+      return;
+    }
     if (mod || e.altKey) return;
     if (e.shiftKey && ['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(k)) {
       e.preventDefault();
@@ -871,16 +891,15 @@ export function createField({ src, display, glyph, render, onChange, onExit }) {
     e.stopPropagation();
     if (!pick) return;
     e.preventDefault();
+    waiting = null;
     kept = picked();
     e.clipboardData.setData('text/plain', kept);
     cut();
     changed();
   });
 
-  el.addEventListener('paste', (e) => {
-    e.stopPropagation();
-    e.preventDefault();
-    const text = (e.clipboardData.getData('text/plain') || kept).replace(/^\s*\$+|\$+\s*$/g, '').trim();
+  function pasteText(raw) {
+    const text = raw.replace(/^\s*\$+|\$+\s*$/g, '').trim();
     if (!text) return;
     if (pick) cut();
     const items = parse(text).items;
@@ -888,6 +907,13 @@ export function createField({ src, display, glyph, render, onChange, onExit }) {
     caret.i += items.length;
     join = false;
     changed();
+  }
+
+  el.addEventListener('paste', (e) => {
+    e.stopPropagation();
+    e.preventDefault();
+    waiting = null;
+    pasteText(e.clipboardData.getData('text/plain') || kept);
   });
 
   el.addEventListener('focus', () => paint());
