@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Try Functor</title>
+<meta name="description" content="Try Functor, a typesetting language for mathematics, in your browser. No install.">
+<style>
+:root { --bg: #faf9f5; --ink: #1f1e1d; --muted: #6b6a66; --box: #f0eee6; --line: #dedcd3; --accent: #7091AC; color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root { --bg: #1f1e1d; --ink: #e8e6dc; --muted: #a3a29c; --box: #2b2a27; --line: #3a3935; --accent: #9db5cc; color-scheme: dark; } }
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; display: flex; flex-direction: column; }
+header { display: flex; align-items: center; gap: 16px; padding: 10px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+header b { font-size: 17px; }
+header span { color: var(--muted); flex: 1; min-width: 200px; }
+header a { color: var(--accent); text-decoration: none; font-weight: 600; }
+header a.get { background: var(--accent); color: #fff; padding: 6px 14px; border-radius: 6px; }
+main { flex: 1; display: grid; grid-template-columns: 1fr 1fr; min-height: 0; }
+textarea { width: 100%; height: 100%; resize: none; border: 0; border-right: 1px solid var(--line); padding: 16px; background: var(--box); color: inherit; font: 14px/1.6 ui-monospace, monospace; outline: none; tab-size: 2; }
+#out { overflow: auto; padding: 8px 24px 48px; }
+@media (max-width: 760px) { main { grid-template-columns: 1fr; grid-template-rows: 40vh 1fr; } textarea { border-right: 0; border-bottom: 1px solid var(--line); } }
+</style>
+<script src="../dist/functor.js" data-auto="false"></script>
+</head>
+<body>
+<header>
+  <b>Functor</b>
+  <span>Type in the source. The page changes at each key.</span>
+  <a href="../../reference/">Reference</a>
+  <a class="get" href="https://github.com/eleadlau-commits/Functor/releases">Get the desktop app</a>
+</header>
+<main>
+<textarea id="src" spellcheck="false" aria-label="Functor source">---
+functor: 1
+title: Try Functor
+---
+
+object vec: F
+sym csum = sum.circle
+set vec(style: arrow)
+
+# Symbols are built
+
+A base and a few operations: $sum.circle$, $in.not$, $theta.hat$, $R.bb$, $integral.x2$.
+
+Change `arrow` to `bold` in the rule above, and every vector changes: $F = m a$.
+
+$$
+W = csum_C F cdot d r
+$$ {#eq:work}
+
+::: theorem {title="Closed work"}
+If $F = nabla phi$, then $W = 0$ in @eq:work.
+:::
+
+$$
+A = mat(1, 2; 3, 4),   quad   abs(x) = cases(x, x ge 0; -x, x lt 0)
+$$
+</textarea>
+<div id="out" aria-live="polite"><fn-doc id="doc"></fn-doc></div>
+</main>
+<script>
+const src = document.getElementById('src');
+const doc = document.getElementById('doc');
+const draw = () => { doc.textContent = src.value; };
+src.addEventListener('input', draw);
+draw();
+</script>
+</body>
+</html>
