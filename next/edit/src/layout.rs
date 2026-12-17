@@ -214,7 +214,11 @@ impl<'a> W<'a> {
         }
         let first = self.stops.len();
         let mut before: Option<Before> = None;
-        let mut offset = row.span.start;
+        let mut offset = row
+            .units
+            .first()
+            .map(|u| u.span.start)
+            .unwrap_or(row.span.start);
         for u in &row.units {
             let k = self.push(Stop {
                 offset,
@@ -312,6 +316,7 @@ impl<'a> W<'a> {
                 "<span class=\"base\">"
             });
         }
+        let base_mark = self.html.len();
         match &u.base {
             Base::Nil => {
                 if open {
@@ -452,19 +457,16 @@ impl<'a> W<'a> {
             }
         }
         for op in &u.chain {
-            if open {
-                self.html
-                    .push_str(&format!("<span class=\"op\"><b>{}</b>", esc(&op.name)));
-            }
+            let cur = if open {
+                self.html.split_off(base_mark)
+            } else {
+                String::new()
+            };
+            let mut parts: Vec<String> = Vec::new();
             if let Some(args) = &op.args {
                 let only_empty = args.iter().all(|a| a.units.is_empty());
-                if open {
-                    self.html.push_str("<span class=\"args\">");
-                }
-                for (i, a) in args.iter().enumerate() {
-                    if i > 0 && open {
-                        self.html.push_str("<span class=\"sep\">,</span>");
-                    }
+                for a in args.iter() {
+                    let saved = std::mem::take(&mut self.html);
                     self.row(
                         a,
                         depth + 1,
@@ -473,14 +475,76 @@ impl<'a> W<'a> {
                             only_empty,
                         },
                     );
-                }
-                if open {
-                    self.html.push_str("</span>");
+                    parts.push(std::mem::replace(&mut self.html, saved));
                 }
             }
-            if open {
-                self.html.push_str("</span>");
+            if !open {
+                continue;
             }
+            let name = esc(&op.name);
+            let word = |i: usize| -> Option<String> {
+                let r = op.args.as_ref()?.get(i)?;
+                if r.units.len() != 1 {
+                    return None;
+                }
+                match &r.units[0].base {
+                    functor_units::Base::Word(w) | functor_units::Base::Name(w) => Some(w.clone()),
+                    functor_units::Base::Letter(c) => Some(c.to_string()),
+                    _ => None,
+                }
+            };
+            let tag = |i: usize, parts: &Vec<String>| -> String {
+                parts
+                    .get(i)
+                    .map(|p| format!("<span class=\"tag\">{p}</span>"))
+                    .unwrap_or_default()
+            };
+            let html = match op.name.as_str() {
+                "attach" if parts.len() >= 2 => {
+                    let anchor = word(0).unwrap_or_default();
+                    let cell = match anchor.as_str() {
+                        "top" | "over" => "t",
+                        "bottom" | "under" => "b",
+                        "sup" => "tr",
+                        "sub" => "br",
+                        "presup" => "tl",
+                        "presub" => "bl",
+                        "left" => "l",
+                        "right" | "next" => "r",
+                        "center" | "around" | "mid" => "c",
+                        _ => "x",
+                    };
+                    let extra: String = (2..parts.len()).map(|i| tag(i, &parts)).collect();
+                    format!(
+                        "<span class=\"att\"><span class=\"core\">{cur}</span><span class=\"pl {cell}\">{}{}{extra}</span></span>",
+                        tag(0, &parts),
+                        parts[1]
+                    )
+                }
+                "group" => {
+                    let extra: String = (0..parts.len()).map(|i| tag(i, &parts)).collect();
+                    format!("<span class=\"grp\">{cur}{extra}</span>")
+                }
+                "role" => format!(
+                    "<span class=\"role r-{}\">{cur}<span class=\"rtag\">{}</span></span>",
+                    word(0).map(|w| esc(&w)).unwrap_or_default(),
+                    parts.first().cloned().unwrap_or_default()
+                ),
+                "connect" => {
+                    let inner: String = parts
+                        .iter()
+                        .enumerate()
+                        .map(|(i, p)| if i == 0 { p.clone() } else { format!("<span class=\"sep\">→</span>{p}") })
+                        .collect();
+                    format!("{cur}<span class=\"op cn\"><b>connect</b><span class=\"args\">{inner}</span></span>")
+                }
+                "grid" => format!("{cur}<span class=\"op\"><b>grid</b>{}</span>", args_html(&parts)),
+                _ => format!(
+                    "{cur}<span class=\"op glyph\" title=\"A glyph operation: drawn when glyphs come\"><b>{name}</b>{}</span>",
+                    args_html(&parts)
+                ),
+            };
+            self.html.push_str(&html);
         }
         if open {
             self.html.push_str("</span>");
@@ -646,4 +710,22 @@ fn before_of(u: &Unit) -> Before {
         has_sub: u.sub.is_some(),
         has_sup: u.sup.is_some(),
     }
+}
+
+fn args_html(parts: &[String]) -> String {
+    if parts.is_empty() {
+        return String::new();
+    }
+    let inner: String = parts
+        .iter()
+        .enumerate()
+        .map(|(i, p)| {
+            if i == 0 {
+                p.clone()
+            } else {
+                format!("<span class=\"sep\">,</span>{p}")
+            }
+        })
+        .collect();
+    format!("<span class=\"args\">{inner}</span>")
 }
