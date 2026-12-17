@@ -404,3 +404,18 @@ fn delete_removes_the_next_unit() {
     e.key("Delete");
     assert_eq!(e.text(), "+ b");
 }
+
+#[test]
+fn empty_inputs_can_be_deleted() {
+    let mut e = Editor::new("x.attach(,,)");
+    for _ in 0..10 {
+        e.key("Backspace");
+    }
+    assert_eq!(e.text(), "");
+    let mut e = Editor::new("x.attach(top, , fit)");
+    keys(
+        &mut e,
+        &["ArrowLeft", "ArrowLeft", "ArrowLeft", "Backspace"],
+    );
+    assert_eq!(e.text(), "x.attach(top, fit)");
+}

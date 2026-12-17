@@ -457,7 +457,7 @@ impl<'a> W<'a> {
                     .push_str(&format!("<span class=\"op\"><b>{}</b>", esc(&op.name)));
             }
             if let Some(args) = &op.args {
-                let only_empty = args.len() == 1 && args[0].units.is_empty();
+                let only_empty = args.iter().all(|a| a.units.is_empty());
                 if open {
                     self.html.push_str("<span class=\"args\">");
                 }

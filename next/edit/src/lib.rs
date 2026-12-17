@@ -923,11 +923,23 @@ impl Editor {
             self.go(at, depth);
             return false;
         }
-        if let (Cont::Bracket { empty: false, .. }, None, None) = (s.cont, s.before, s.next) {
+        if let (
+            Cont::Bracket { empty: false, .. }
+            | Cont::Arg {
+                only_empty: false, ..
+            },
+            None,
+            None,
+        ) = (s.cont, s.before, s.next)
+        {
             let head = self.text[..at].trim_end_matches(' ');
             if head.ends_with(',') || head.ends_with(';') {
                 let sep = head.len() - 1;
-                self.splice(sep, at, "");
+                let mut end = at;
+                while self.text.as_bytes().get(end) == Some(&b' ') {
+                    end += 1;
+                }
+                self.splice(sep, end, "");
                 self.go(sep, depth);
                 return false;
             }
