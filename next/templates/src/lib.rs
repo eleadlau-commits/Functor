@@ -1047,20 +1047,27 @@ impl Defs {
             })
     }
 
-    pub fn run_start(&self, units: &[Unit], end: usize) -> usize {
+    pub fn run_start(&self, units: &[Unit], end: usize) -> (usize, usize) {
         let ms = self.match_row(&units[..end]);
         let mut i = end;
+        let mut items = 0;
         while i > 0 {
             if let Some(m) = ms.iter().find(|m| m.end == i) {
+                items += m.end - m.start;
                 i = m.start;
                 continue;
             }
             if self.is_stop(&units[i - 1]) {
                 break;
             }
-            i -= 1;
+            i -= if i >= 2 && is_call(units, i - 2) {
+                2
+            } else {
+                1
+            };
+            items += 1;
         }
-        i
+        (i, items)
     }
 
     pub fn lint(&self, row: &Row) -> Vec<(Span, String)> {
@@ -1339,7 +1346,7 @@ fn is_call(units: &[Unit], j: usize) -> bool {
             .is_some_and(|b| b.glued && matches!(b.base, Base::Bracket { open: '(', .. }))
 }
 
-fn is_next_attach(op: &Op) -> bool {
+pub fn is_next_attach(op: &Op) -> bool {
     op.name == "attach"
         && op
             .args

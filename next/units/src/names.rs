@@ -36,6 +36,10 @@ impl Names {
         self.set.insert(name.to_string());
     }
 
+    pub fn has_prefix(&self, start: &str) -> bool {
+        self.set.iter().any(|n| n.starts_with(start))
+    }
+
     pub fn has(&self, name: &str) -> bool {
         self.set.contains(name)
     }

@@ -73,6 +73,7 @@ struct W<'a> {
     hide_br: bool,
     has_next: bool,
     into_hole: bool,
+    next_hole: bool,
     tpl_depth: usize,
 }
 
@@ -99,6 +100,7 @@ pub fn layout(
         hide_br: false,
         has_next: false,
         into_hole: false,
+        next_hole: false,
         tpl_depth: 0,
     };
     w.row(row, 0, Cont::Top);
@@ -299,6 +301,9 @@ impl<'a> W<'a> {
             self.has_next = self.defs.input_bracket(&row.units, idx);
             self.hide_br = idx > 0 && self.defs.input_bracket(&row.units, idx - 1);
             self.unit(u, depth, k);
+            if !self.quiet && std::mem::take(&mut self.into_hole) {
+                into = true;
+            }
             before = Some(before_of(u));
             offset = u.span.end;
             idx += 1;
@@ -660,8 +665,14 @@ impl<'a> W<'a> {
             }
             Base::Hole(h) => {
                 if open {
+                    let inner = if std::mem::take(&mut self.next_hole) {
+                        self.into_hole = true;
+                        "\u{1}"
+                    } else {
+                        ""
+                    };
                     self.html.push_str(&format!(
-                        "<span class=\"hole\" title=\"?{0}\"><span>{0}</span></span>",
+                        "<span class=\"hole\" title=\"?{0}\">{inner}<span>{0}</span></span>",
                         esc(h)
                     ));
                 }
@@ -798,6 +809,7 @@ impl<'a> W<'a> {
                     {
                         self.quiet = true;
                     }
+                    self.next_hole = i == 1 && functor_templates::is_next_attach(op);
                     self.row(
                         a,
                         depth + 1,
@@ -807,6 +819,7 @@ impl<'a> W<'a> {
                             whole: op.name == "attach" && i == 1,
                         },
                     );
+                    self.next_hole = false;
                     self.quiet = was;
                     parts.push(std::mem::replace(&mut self.html, saved));
                 }

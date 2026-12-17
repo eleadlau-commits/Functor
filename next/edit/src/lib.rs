@@ -1060,6 +1060,29 @@ impl Editor {
         let p = self.prev_char(at);
         let n = self.next_char(at);
         let open_run = self.run == Some(at);
+        let bare = s
+            .before
+            .filter(|b| b.span.end == at && n != Some('('))
+            .and_then(|b| find_unit(&self.parsed.row, b.span))
+            .filter(|u| self.defs.takes_next(u))
+            .map(|u| match &u.base {
+                Base::Name(name) if u.chain.is_empty() && !u.has_slots() => Some(name.clone()),
+                _ => None,
+            });
+        if let Some(name) = bare {
+            let opens = c.is_ascii_digit()
+                || c == '|'
+                || (c.is_ascii_alphabetic()
+                    && name
+                        .as_ref()
+                        .is_some_and(|nm| !self.names.has_prefix(&format!("{nm}{c}"))));
+            if opens {
+                self.splice(at, at, "()");
+                self.go(at + 1, depth + 1);
+                self.run = None;
+                return self.insert(c);
+            }
+        }
         if c == ' ' {
             let func = s
                 .before
@@ -1080,9 +1103,9 @@ impl Editor {
             let mut count = 0;
             if let Some(row) = find_row(&self.parsed.row, s.row) {
                 let end = row.units.iter().take_while(|u| u.span.end <= at).count();
-                let first = self.defs.run_start(&row.units, end);
-                count = end - first;
-                if count > 0 {
+                let (first, items) = self.defs.run_start(&row.units, end);
+                count = items;
+                if end > first {
                     start = row.units[first].span.start;
                 }
             }
