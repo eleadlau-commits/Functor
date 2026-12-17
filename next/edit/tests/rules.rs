@@ -383,7 +383,7 @@ fn cut_and_paste_keep_units_whole() {
     let mut e = Editor::new("x_1");
     keys(&mut e, &["ArrowLeft"]);
     e.paste("23");
-    assert_eq!(e.text(), "x_(1 23)");
+    assert_eq!(e.text(), "x_(123)");
 }
 
 #[test]
@@ -441,4 +441,27 @@ fn fixed_values_are_atomic() {
     let mut e = Editor::new("x.attach(top, arrow, fit)");
     e.set_value(1, 2, "");
     assert_eq!(e.text(), "x.attach(top, arrow)");
+}
+
+#[test]
+fn digits_join_a_number_and_letters_fill_nil() {
+    let mut e = Editor::new("x_(12) + 5");
+    e.key("End");
+    e.type_str("6");
+    assert_eq!(e.text(), "x_(12) + 56");
+    let mut e = Editor::new("_i");
+    e.key("Home");
+    e.type_str("T");
+    assert_eq!(e.text(), "T_i");
+    let mut e = Editor::new(".hat");
+    e.key("Home");
+    e.type_str("x");
+    assert_eq!(e.text(), "x.hat");
+    let mut e = Editor::new("nil_(?i)");
+    e.key("Home");
+    e.type_str("a");
+    assert_eq!(e.text(), "a_(?i)");
+    let mut e = Editor::new("x.f2");
+    e.type_str("3");
+    assert_eq!(e.text(), "x.f2 3");
 }

@@ -522,7 +522,12 @@ impl Editor {
         let first = body.chars().next().unwrap_or(' ');
         let last = body.chars().next_back().unwrap_or(' ');
         let textual = matches!(s.cont, Cont::Text { .. });
+        let joins = body.chars().all(|c| c.is_ascii_digit())
+            && s.before
+                .map(|b| b.number && b.span.end == at)
+                .unwrap_or(false);
         if !textual
+            && !joins
             && self
                 .prev_char(at)
                 .map(|p| word(p) || p == '?')
@@ -906,9 +911,28 @@ impl Editor {
             self.go(at + 1, depth);
             return false;
         }
+        let digit_joins = c.is_ascii_digit()
+            && s.before
+                .map(|b| b.number && b.span.end == at)
+                .unwrap_or(false);
+        if word(c) && s.next == Some(at) {
+            let t = &self.text[at..];
+            if t.starts_with("nil") && !t[3..].starts_with(|x: char| x.is_ascii_alphanumeric()) {
+                let pre = if p.map(|p| word(p) || p == '?').unwrap_or(false) {
+                    " "
+                } else {
+                    ""
+                };
+                let ins = format!("{pre}{c}");
+                self.splice(at, at + 3, &ins);
+                self.go(at + ins.len(), depth);
+                self.run = Some(self.caret.offset);
+                return true;
+            }
+        }
         if word(c) {
             if let Some(p) = p {
-                if (word(p) || p == '?') && !open_run {
+                if (word(p) || p == '?') && !open_run && !digit_joins {
                     pre.push(' ');
                 }
             }
@@ -926,6 +950,7 @@ impl Editor {
         }
         if let Some(n) = n {
             if s.next == Some(at)
+                && !word(c)
                 && matches!(n, '.' | '_' | '^')
                 && c != '.'
                 && c != '_'

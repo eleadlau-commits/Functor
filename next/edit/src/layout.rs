@@ -36,6 +36,7 @@ pub struct Before {
     pub span: Span,
     pub kind: Kind,
     pub letter: bool,
+    pub number: bool,
     pub has_sub: bool,
     pub has_sup: bool,
 }
@@ -731,6 +732,7 @@ fn before_of(u: &Unit) -> Before {
         span: u.span,
         kind,
         letter: matches!(u.base, Base::Letter(_)) && u.chain.is_empty() && !u.has_slots(),
+        number: matches!(u.base, Base::Number(_)) && u.chain.is_empty() && !u.has_slots(),
         has_sub: u.sub.is_some(),
         has_sup: u.sup.is_some(),
     }
