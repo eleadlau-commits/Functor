@@ -465,3 +465,16 @@ fn digits_join_a_number_and_letters_fill_nil() {
     e.type_str("3");
     assert_eq!(e.text(), "x.f2 3");
 }
+
+#[test]
+fn drawn_glyphs_are_one_unit() {
+    let e = Editor::new("a + to.deform(wide, 3)");
+    assert!(e.stops().iter().all(|s| s.depth == 0), "no caret place inside a drawn glyph");
+    let mut e = Editor::new("a + to.deform(wide, 3)");
+    keys(&mut e, &["End", "Backspace"]);
+    assert_eq!(e.text(), "a +");
+    let e = Editor::new("to.deform(zap, 3)");
+    assert!(e.stops().iter().any(|s| s.depth > 0), "a bad glyph stays open to fix");
+    let e = Editor::new("x.attach(top, y).deform(scale, 2)");
+    assert!(e.stops().iter().any(|s| s.depth > 0));
+}

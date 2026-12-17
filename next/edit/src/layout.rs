@@ -465,20 +465,21 @@ impl<'a> W<'a> {
         }
         let mut drawn = 0;
         let mut glyph_err = None;
-        if open
-            && u.chain
-                .first()
-                .is_some_and(|o| functor_glyphs::is_glyph_op(&o.name))
+        if u.chain
+            .first()
+            .is_some_and(|o| functor_glyphs::is_glyph_op(&o.name))
         {
             match functor_glyphs::build(u) {
                 Ok(Some(b)) => {
                     drawn = b.used;
-                    self.html.truncate(base_mark);
-                    self.html.push_str(&format!(
-                        "<span class=\"gl\" style=\"vertical-align:{:.3}em\">{}</span>",
-                        -(b.glyph.d + 20.0) / 1000.0,
-                        functor_glyphs::svg(&b.glyph, 1.0)
-                    ));
+                    if open {
+                        self.html.truncate(base_mark);
+                        self.html.push_str(&format!(
+                            "<span class=\"gl\" style=\"vertical-align:{:.3}em\">{}</span>",
+                            -(b.glyph.d + 20.0) / 1000.0,
+                            functor_glyphs::svg(&b.glyph, 1.0)
+                        ));
+                    }
                 }
                 Ok(None) => {}
                 Err(e) => glyph_err = Some(e),
@@ -496,7 +497,7 @@ impl<'a> W<'a> {
                 for (i, a) in args.iter().enumerate() {
                     let saved = std::mem::take(&mut self.html);
                     let was = self.quiet;
-                    if value_arg(&op.name, i).is_some() {
+                    if k < drawn || value_arg(&op.name, i).is_some() {
                         self.quiet = true;
                     }
                     self.row(
@@ -595,7 +596,7 @@ impl<'a> W<'a> {
                         .collect();
                     format!(
                         "{cur}<span class=\"op gx{}\" title=\"{}\"><b>{name}</b>{}</span>",
-                        if bad.is_some() { " err" } else if k < drawn { "" } else { " late" },
+                        if bad.is_some() { " err" } else if k < drawn { " gtag" } else { " late" },
                         bad.map(|e| esc(&e.message)).unwrap_or_else(|| if k < drawn {
                             "A glyph operation".into()
                         } else {
@@ -752,9 +753,18 @@ fn body_end(b: &Body, after_mark: usize, src: &str, limit: usize) -> usize {
     }
 }
 
+fn glyph_whole(u: &Unit) -> bool {
+    u.chain
+        .first()
+        .is_some_and(|o| functor_glyphs::is_glyph_op(&o.name))
+        && matches!(functor_glyphs::build(u), Ok(Some(b)) if b.used == u.chain.len())
+}
+
 fn before_of(u: &Unit) -> Before {
     let kind = if u.sub.is_some() || u.sup.is_some() {
         Kind::Open
+    } else if glyph_whole(u) {
+        Kind::Leaf
     } else if let Some(op) = u.chain.last() {
         let content = op
             .args
