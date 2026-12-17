@@ -1,0 +1,9 @@
+[package]
+name = "functor-edit"
+description = "The unit editor: caret stops, keys, undo, box view"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+functor-units = { path = "../units" }

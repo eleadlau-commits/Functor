@@ -151,8 +151,18 @@ impl<'a> Parser<'a> {
                 }
             }
         }
-        let end = units.last().map(|u: &Unit| u.span.end).unwrap_or(row_start).max(row_start);
-        Row { units, span: Span { start: row_start, end } }
+        let end = units
+            .last()
+            .map(|u: &Unit| u.span.end)
+            .unwrap_or(row_start)
+            .max(row_start);
+        Row {
+            units,
+            span: Span {
+                start: row_start,
+                end,
+            },
+        }
     }
 
     fn unit_into(&mut self, out: &mut Vec<Unit>, ctx: Ctx) {
@@ -391,7 +401,10 @@ impl<'a> Parser<'a> {
             return Body::Grid(rows);
         }
         let cells = rows.pop().unwrap();
-        let span = Span { start: cells.first().map(|c| c.span.start).unwrap_or(0), end: cells.last().map(|c| c.span.end).unwrap_or(0) };
+        let span = Span {
+            start: cells.first().map(|c| c.span.start).unwrap_or(0),
+            end: cells.last().map(|c| c.span.end).unwrap_or(0),
+        };
         let mut units = Vec::new();
         for (i, cell) in cells.into_iter().enumerate() {
             if i > 0 {
@@ -448,7 +461,10 @@ impl<'a> Parser<'a> {
                 }
                 self.close_for('(', open);
                 if list.len() == 1 && list[0].units.is_empty() {
-                    let span = Span { start: open, end: self.pos() };
+                    let span = Span {
+                        start: open,
+                        end: self.pos(),
+                    };
                     self.diag(
                         span,
                         Level::Error,
@@ -506,7 +522,13 @@ impl<'a> Parser<'a> {
     }
 
     fn slot_body(&mut self, ctx: Ctx) -> Body {
-        let here = Body::Row(Row { units: Vec::new(), span: Span { start: self.pos(), end: self.pos() } });
+        let here = Body::Row(Row {
+            units: Vec::new(),
+            span: Span {
+                start: self.pos(),
+                end: self.pos(),
+            },
+        });
         let c = match self.peek() {
             Some(c) => c,
             None => return here,
@@ -582,6 +604,9 @@ impl<'a> Parser<'a> {
         self.chain(&mut u);
         u.span.end = self.pos();
         let span = u.span;
-        Body::Row(Row { units: vec![u], span })
+        Body::Row(Row {
+            units: vec![u],
+            span,
+        })
     }
 }

@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Functor unit editor test</title>
+<style>
+:root{--ink:#1d2430;--mute:#6b7685;--line:#e3e7ec;--soft:#f5f7f9;--acc:#7091AC;--err:#c2453b;--warn:#c08a1e;--math:"STIX Two Math","Cambria Math","Latin Modern Math","Times New Roman",serif}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:#fbfcfd}
+header{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);background:#fff;flex-wrap:wrap}
+header h1{font-size:15px;margin:0;font-weight:600}
+header .sp{flex:1}
+.chip{border:1px solid var(--line);background:#fff;border-radius:6px;padding:3px 9px;font:inherit;font-size:12.5px;cursor:pointer;color:var(--ink)}
+.chip:hover{border-color:var(--acc)}
+.chip.off{color:var(--mute);background:var(--soft)}
+#examples{display:flex;gap:6px;flex-wrap:wrap;padding:8px 16px;border-bottom:1px solid var(--line);background:#fff}
+#examples button{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+main{display:grid;gap:12px;padding:12px 16px;grid-template-columns:repeat(var(--n),minmax(0,1fr))}
+.pane{background:#fff;border:1px solid var(--line);border-radius:8px;display:flex;flex-direction:column;min-height:340px;min-width:0}
+.pane[hidden]{display:none}
+.pane>h2{display:flex;align-items:center;margin:0;padding:7px 10px;font-size:12.5px;font-weight:600;border-bottom:1px solid var(--line);color:var(--mute);gap:8px}
+.pane>h2 span{flex:1}
+.pane>h2 button{border:0;background:none;cursor:pointer;color:var(--mute);font-size:16px;line-height:1;padding:0 4px}
+.pane>h2 button:hover{color:var(--ink)}
+.body{padding:12px;flex:1;overflow:auto}
+#field{min-height:120px;padding:18px 14px;border:1px solid var(--line);border-radius:6px;outline:none;font-family:var(--math);font-size:26px;cursor:text;white-space:nowrap;overflow-x:auto}
+#field:focus{border-color:var(--acc);box-shadow:0 0 0 3px #7091ac22}
+.row{display:inline-flex;align-items:baseline}
+.em{min-width:.6em;min-height:.9em;border:1px dashed #9aa6b4;border-radius:2px;justify-content:center;padding:0 1px;vertical-align:baseline}
+.u{display:inline-flex;align-items:baseline;border-radius:2px}
+.u.gap{margin-left:.18em}
+.u:first-of-type{margin-left:0}
+.base{display:inline-flex;align-items:baseline}
+.lt{font-style:italic;padding:0 .02em}
+.num,.sg,.br{font-style:normal}
+.sg{padding:0 .1em}
+.nm{background:#eceff3;border-radius:3px;padding:0 .12em;font-style:normal}
+.nm.up{font-family:var(--math)}
+.wd{font-style:normal;border-bottom:1px dotted var(--mute)}
+.nil{display:inline-block;width:.55em;height:.75em;border:1.5px dashed #8a96a5;border-radius:2px;vertical-align:-.05em}
+.hole{display:inline-flex;align-items:center;justify-content:center;min-width:.8em;height:.95em;border:1.5px dashed var(--acc);border-radius:3px;vertical-align:-.12em;padding:0 2px}
+.hole span{font:11px ui-monospace,Menlo,monospace;color:var(--acc)}
+.tx{display:inline-flex;align-items:baseline;font:18px system-ui,sans-serif;border:1px solid #d5dbe2;border-radius:4px;padding:0 3px;background:#fafbfc;min-width:.7em;min-height:1em}
+.op{display:inline-flex;align-items:baseline;margin-left:1px;font:11px ui-monospace,Menlo,monospace;color:#56657a;background:#e8eef4;border-radius:4px;padding:0 3px;vertical-align:.5em}
+.op b{font-weight:500}
+.args{display:inline-flex;align-items:baseline;font-family:var(--math);font-size:17px;color:var(--ink);margin-left:3px;gap:2px}
+.args .sep{color:var(--mute)}
+.sc{display:inline-flex;flex-direction:column;align-self:center;font-size:.62em;margin-left:1px;line-height:1.1}
+.sc>.sup,.sc>.sub{display:flex;align-items:baseline;min-height:1.1em}
+.sc>.sup{margin-bottom:.2em}
+.sc>.sup:empty,.sc>.sub:empty{visibility:hidden}
+.grid{display:inline-grid;gap:2px 10px;vertical-align:middle;margin:0 2px}
+.cell{display:flex;justify-content:center}
+.base.big{align-self:center;align-items:center}
+.big>.br{font-size:2.1em;font-weight:200;line-height:1}
+.err{background:#c2453b1a;box-shadow:inset 0 -2px 0 var(--err)}
+.warn{box-shadow:inset 0 -2px 0 var(--warn)}
+i.s.gap{margin-left:.25em}
+i.s{display:inline-block;width:0;align-self:stretch;position:relative}
+i.s.on::after{content:"";position:absolute;left:-1px;top:.08em;bottom:-.08em;width:2px;background:var(--acc);animation:blink 1.05s steps(1) infinite}
+#field:not(:focus) i.s.on::after{background:#b4bfcc;animation:none}
+@keyframes blink{50%{opacity:0}}
+#diags{margin-top:10px;font-size:12.5px}
+#diags div{padding:5px 8px;border-radius:5px;margin-top:4px;background:var(--soft)}
+#diags .e{border-left:3px solid var(--err)}
+#diags .w{border-left:3px solid var(--warn)}
+#diags code,.help code{font:12px ui-monospace,Menlo,monospace;background:#eef1f4;padding:0 3px;border-radius:3px}
+#src{width:100%;min-height:120px;font:15px/1.5 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-radius:6px;padding:10px;resize:vertical;outline:none}
+#src:focus{border-color:var(--acc)}
+.lab{font-size:12px;color:var(--mute);margin:12px 0 4px}
+#canon{font:14px ui-monospace,Menlo,monospace;background:var(--soft);padding:8px 10px;border-radius:6px;white-space:pre-wrap;word-break:break-all}
+#tree{margin:0;font:12.5px/1.5 ui-monospace,Menlo,monospace;white-space:pre}
+.help{font-size:12.5px;color:var(--mute);margin-top:12px;line-height:1.6}
+#stat{font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+#names{font:12.5px ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:6px;padding:3px 8px;width:180px}
+@media (max-width:800px){main{grid-template-columns:1fr!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Functor unit editor test</h1>
+  <span id="reopen"></span>
+  <span class="sp"></span>
+  <input id="names" placeholder="extra names, e.g. foo bar" title="Letter runs that count as one name">
+  <span id="stat"></span>
+</header>
+<div id="examples"></div>
+<main id="panes">
+  <section class="pane" data-pane="boxes" data-flag="1">
+    <h2><span>Boxes</span><button title="Close and freeze">×</button></h2>
+    <div class="body">
+      <div id="field" tabindex="0"></div>
+      <div id="diags"></div>
+      <div class="help">Type as in the source. <code>(</code> <code>[</code> <code>{</code> and <code>"</code> add their pair. <code>_</code> and <code>^</code> open a script. A script with one unit takes no brackets; the second unit adds them. <code>→</code> leaves a script or bracket. Backspace deletes one whole unit, or goes into a unit that has parts. Ctrl+Z undoes one change, Ctrl+Y redoes it. Dashed boxes are empty rows, <code>nil</code> and holes <code>?a</code>. Grey boxes are names. A gap means a product.</div>
+    </div>
+  </section>
+  <section class="pane" data-pane="source" data-flag="2">
+    <h2><span>Source</span><button title="Close and freeze">×</button></h2>
+    <div class="body">
+      <textarea id="src" spellcheck="false"></textarea>
+      <div class="lab">Canonical text (one tree gives one text)</div>
+      <div id="canon"></div>
+    </div>
+  </section>
+  <section class="pane" data-pane="tree" data-flag="4">
+    <h2><span>Tree</span><button title="Close and freeze">×</button></h2>
+    <div class="body"><pre id="tree"></pre></div>
+  </section>
+</main>
+<script>
+const WASM_B64 = "__WASM__";
+const EXAMPLES = ["integral_0^1 f(x) d x", "I_\"st\"", "x.hat_1^2", "a_(12) + b^(n+1)", "?a + ?b", "6+#", "nil_(?i)^(?j)", "x.attach(top, arrow, fit)", "(a, b; c, d).mat", "d?f/d?x", "m.frak()", "sum_(i=1)^n i^2", "e^(i pi) + 1 = 0", "integraltx"];
+let ex, mem, enc = new TextEncoder(), dec = new TextDecoder();
+const panes = [...document.querySelectorAll(".pane")];
+const field = document.getElementById("field"), src = document.getElementById("src");
+function put(fn, s) {
+  const b = enc.encode(s), p = ex.alloc(b.length);
+  new Uint8Array(ex.memory.buffer, p, b.length).set(b);
+  ex[fn](p, b.length);
+  ex.dealloc(p, b.length);
+}
+function flags() { return panes.filter(p => !p.hidden).reduce((f, p) => f | +p.dataset.flag, 0); }
+function render(from) {
+  const t0 = performance.now();
+  const n = ex.view(flags());
+  const v = JSON.parse(dec.decode(new Uint8Array(ex.memory.buffer, ex.out_ptr(), n)));
+  const t1 = performance.now();
+  if (v.html !== undefined) {
+    field.innerHTML = v.html || "";
+    document.getElementById("diags").innerHTML = v.diags.map(d =>
+      `<div class="${d.level[0]}">${esc(d.text).replace(/`([^`]*)`/g, "<code>$1</code>")}${d.hint ? "<br>" + esc(d.hint).replace(/`([^`]*)`/g, "<code>$1</code>") : ""}</div>`).join("");
+  }
+  if (v.text !== undefined) {
+    if (from !== "source") src.value = v.text;
+    document.getElementById("canon").textContent = v.canonical || " ";
+  }
+  if (v.outline !== undefined) document.getElementById("tree").textContent = v.outline || "(empty row)";
+  const t2 = performance.now();
+  document.getElementById("stat").textContent = `engine ${(t1 - t0).toFixed(2)} ms · draw ${(t2 - t1).toFixed(2)} ms · undo ${v.undo}`;
+}
+function esc(s) { return s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]); }
+function key(k) { put("key", k); render(); }
+field.addEventListener("keydown", e => {
+  let k = null;
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && e.key.toLowerCase() === "z") k = e.shiftKey ? "Redo" : "Undo";
+  else if (mod && e.key.toLowerCase() === "y") k = "Redo";
+  else if (mod) return;
+  else if (["ArrowLeft", "ArrowRight", "Home", "End", "Backspace"].includes(e.key)) k = e.key;
+  else if (e.key.length === 1) k = e.key;
+  if (k === null) return;
+  e.preventDefault();
+  key(k);
+});
+field.addEventListener("paste", e => {
+  e.preventDefault();
+  for (const c of e.clipboardData.getData("text")) put("key", c);
+  render();
+});
+field.addEventListener("mousedown", e => {
+  let k = null;
+  const s = e.target.closest("i.s");
+  if (s) k = +s.dataset.k;
+  else {
+    const ch = e.target.closest(".ch");
+    const u = ch || e.target.closest(".u");
+    if (u) {
+      const r = u.getBoundingClientRect();
+      const after = e.clientX > r.left + r.width / 2;
+      let el = after ? u.nextElementSibling : u.previousElementSibling;
+      if (!ch && !after) k = +u.dataset.b;
+      else if (el && el.matches("i.s")) k = +el.dataset.k;
+      else if (!ch) k = +u.dataset.b;
+    }
+  }
+  if (k !== null && !Number.isNaN(k)) { ex.click(k); render(); }
+  setTimeout(() => field.focus());
+});
+src.addEventListener("input", () => { put("set_text", src.value); render("source"); });
+document.getElementById("names").addEventListener("change", e => { put("add_names", e.target.value); render(); });
+for (const p of panes) p.querySelector("h2 button").onclick = () => { p.hidden = true; layout(); };
+function layout() {
+  const open = panes.filter(p => !p.hidden);
+  document.getElementById("panes").style.setProperty("--n", Math.max(1, open.length));
+  document.getElementById("reopen").innerHTML = "";
+  for (const p of panes.filter(p => p.hidden)) {
+    const b = document.createElement("button");
+    b.className = "chip off";
+    b.textContent = "Open " + p.querySelector("h2 span").textContent;
+    b.onclick = () => { p.hidden = false; layout(); render(); };
+    document.getElementById("reopen").append(b);
+  }
+}
+const exBox = document.getElementById("examples");
+for (const s of EXAMPLES) {
+  const b = document.createElement("button");
+  b.className = "chip"; b.textContent = s;
+  b.onclick = () => { put("set_text", s); put("key", "End"); render(); field.focus(); };
+  exBox.append(b);
+}
+const clear = document.createElement("button");
+clear.className = "chip"; clear.textContent = "clear";
+clear.onclick = () => { put("set_text", ""); render(); field.focus(); };
+exBox.append(clear);
+(async () => {
+  const bin = Uint8Array.from(atob(WASM_B64), c => c.charCodeAt(0));
+  const { instance } = await WebAssembly.instantiate(bin, {});
+  ex = instance.exports;
+  put("set_text", EXAMPLES[0]);
+  layout(); render(); field.focus();
+})();
+</script>
+</body>
+</html>

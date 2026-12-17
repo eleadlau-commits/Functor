@@ -37,6 +37,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "functor-edit"
+version = "0.1.15"
+dependencies = [
+ "functor-units",
+]
+
+[[package]]
+name = "functor-edit-wasm"
+version = "0.1.15"
+dependencies = [
+ "functor-edit",
+]
+
+[[package]]
 name = "functor-math"
 version = "0.1.15"
 dependencies = [

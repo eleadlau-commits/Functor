@@ -1,0 +1,629 @@
+use functor_units::{Base, Body, Diag, Level, Row, Span, Unit};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cont {
+    Top,
+    Bracket {
+        unit: Span,
+        empty: bool,
+    },
+    Slot {
+        owner: Span,
+        mark: usize,
+        grouped: bool,
+        end: usize,
+    },
+    Arg {
+        op: Span,
+        only_empty: bool,
+    },
+    Text {
+        unit: Span,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Leaf,
+    Number,
+    Open,
+    ChainOp(Span),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Before {
+    pub span: Span,
+    pub kind: Kind,
+    pub letter: bool,
+    pub has_sub: bool,
+    pub has_sup: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Stop {
+    pub offset: usize,
+    pub depth: usize,
+    pub cont: Cont,
+    pub row: Span,
+    pub before: Option<Before>,
+    pub next: Option<usize>,
+}
+
+pub struct Layout {
+    pub stops: Vec<Stop>,
+    pub html: String,
+}
+
+struct W<'a> {
+    src: &'a str,
+    diags: &'a [Diag],
+    stops: Vec<Stop>,
+    html: String,
+    want: bool,
+    caret: Option<(usize, usize)>,
+}
+
+pub fn layout(
+    src: &str,
+    row: &Row,
+    diags: &[Diag],
+    want_html: bool,
+    caret: Option<(usize, usize)>,
+) -> Layout {
+    let mut w = W {
+        src,
+        diags,
+        stops: Vec::new(),
+        html: String::new(),
+        want: want_html,
+        caret,
+    };
+    w.row(row, 0, Cont::Top);
+    Layout {
+        stops: w.stops,
+        html: w.html,
+    }
+}
+
+fn esc(s: &str) -> String {
+    let mut o = String::with_capacity(s.len());
+    for c in s.chars() {
+        match c {
+            '<' => o.push_str("&lt;"),
+            '>' => o.push_str("&gt;"),
+            '&' => o.push_str("&amp;"),
+            '"' => o.push_str("&quot;"),
+            _ => o.push(c),
+        }
+    }
+    o
+}
+
+pub fn glyph(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "alpha" => "α",
+        "beta" => "β",
+        "gamma" => "γ",
+        "delta" => "δ",
+        "epsilon" => "ε",
+        "zeta" => "ζ",
+        "eta" => "η",
+        "theta" => "θ",
+        "iota" => "ι",
+        "kappa" => "κ",
+        "lambda" => "λ",
+        "mu" => "μ",
+        "nu" => "ν",
+        "xi" => "ξ",
+        "omicron" => "ο",
+        "pi" => "π",
+        "rho" => "ρ",
+        "sigma" => "σ",
+        "tau" => "τ",
+        "upsilon" => "υ",
+        "phi" => "φ",
+        "chi" => "χ",
+        "psi" => "ψ",
+        "omega" => "ω",
+        "Gamma" => "Γ",
+        "Delta" => "Δ",
+        "Theta" => "Θ",
+        "Lambda" => "Λ",
+        "Xi" => "Ξ",
+        "Pi" => "Π",
+        "Sigma" => "Σ",
+        "Upsilon" => "Υ",
+        "Phi" => "Φ",
+        "Psi" => "Ψ",
+        "Omega" => "Ω",
+        "sum" => "∑",
+        "prod" => "∏",
+        "integral" => "∫",
+        "infty" => "∞",
+        "partial" => "∂",
+        "nabla" => "∇",
+        "in" => "∈",
+        "to" => "→",
+        "le" => "≤",
+        "ge" => "≥",
+        "eq" => "=",
+        "lt" => "<",
+        "gt" => ">",
+        "arrow" => "→",
+        "cdot" => "·",
+        "times" => "×",
+        "plus" => "+",
+        "minus" => "−",
+        "implies" => "⇒",
+        "iff" => "⇔",
+        "forall" => "∀",
+        "exists" => "∃",
+        _ => return None,
+    })
+}
+
+impl<'a> W<'a> {
+    fn push(&mut self, s: Stop) -> usize {
+        if let Some(l) = self.stops.last() {
+            if l.offset == s.offset && l.depth == s.depth {
+                return self.stops.len() - 1;
+            }
+        }
+        self.stops.push(s);
+        let k = self.stops.len() - 1;
+        if self.want {
+            let on = self.caret == Some((s.offset, s.depth));
+            let gap = s.before.is_some()
+                && s.next.is_none()
+                && !matches!(s.cont, Cont::Text { .. })
+                && self.src.as_bytes().get(s.offset) == Some(&b' ');
+            self.html.push_str(&format!(
+                "<i class=\"s{}{}\" data-k=\"{k}\"></i>",
+                if on { " on" } else { "" },
+                if gap { " gap" } else { "" }
+            ));
+        }
+        k
+    }
+
+    fn mark(&self, span: Span) -> &'static str {
+        let mut cls = "";
+        for d in self.diags {
+            let hit = d.span.start < span.end.max(span.start + 1)
+                && span.start < d.span.end.max(d.span.start + 1);
+            if hit {
+                if d.level == Level::Error {
+                    return " err";
+                }
+                cls = " warn";
+            }
+        }
+        cls
+    }
+
+    fn row(&mut self, row: &Row, depth: usize, cont: Cont) {
+        if self.want {
+            self.html.push_str(if row.units.is_empty() {
+                "<span class=\"row em\">"
+            } else {
+                "<span class=\"row\">"
+            });
+        }
+        let first = self.stops.len();
+        let mut before: Option<Before> = None;
+        let mut offset = row.span.start;
+        for u in &row.units {
+            let k = self.push(Stop {
+                offset,
+                depth,
+                cont,
+                row: row.span,
+                before,
+                next: Some(u.span.start),
+            });
+            self.unit(u, depth, k);
+            before = Some(before_of(u));
+            offset = u.span.end;
+        }
+        self.push(Stop {
+            offset: if row.units.is_empty() {
+                row.span.start
+            } else {
+                offset
+            },
+            depth,
+            cont,
+            row: row.span,
+            before,
+            next: None,
+        });
+        let _ = first;
+        if self.want {
+            self.html.push_str("</span>");
+        }
+    }
+
+    fn body(&mut self, b: &Body, depth: usize, cont: Cont) {
+        match b {
+            Body::Row(r) => self.row(r, depth, cont),
+            Body::Grid(rows) => {
+                let cols = rows.iter().map(|r| r.len()).max().unwrap_or(1).max(1);
+                if self.want {
+                    self.html.push_str(&format!(
+                        "<span class=\"grid\" style=\"grid-template-columns:repeat({cols},auto)\">"
+                    ));
+                }
+                for r in rows {
+                    for (i, cell) in r.iter().enumerate() {
+                        if self.want {
+                            self.html.push_str("<span class=\"cell\">");
+                        }
+                        self.row(cell, depth, cont);
+                        if self.want {
+                            self.html.push_str("</span>");
+                        }
+                        let _ = i;
+                    }
+                    for _ in r.len()..cols {
+                        if self.want {
+                            self.html.push_str("<span class=\"cell\"></span>");
+                        }
+                    }
+                }
+                if self.want {
+                    self.html.push_str("</span>");
+                }
+            }
+        }
+    }
+
+    fn unit(&mut self, u: &Unit, depth: usize, kb: usize) {
+        let open = self.want;
+        if open {
+            let gap = if u.glued { "" } else { " gap" };
+            self.html.push_str(&format!(
+                "<span class=\"u{gap}{}\" data-b=\"{kb}\" data-s=\"{}\" data-e=\"{}\">",
+                self.mark(u.span),
+                u.span.start,
+                u.span.end
+            ));
+            let big = matches!(
+                &u.base,
+                Base::Bracket {
+                    body: Body::Grid(_),
+                    ..
+                }
+            );
+            self.html.push_str(if big {
+                "<span class=\"base big\">"
+            } else {
+                "<span class=\"base\">"
+            });
+        }
+        match &u.base {
+            Base::Nil => {
+                if open {
+                    self.html
+                        .push_str("<span class=\"nil\" title=\"nil\"></span>");
+                }
+            }
+            Base::Name(n) => {
+                if open {
+                    match glyph(n) {
+                        Some(g) => self
+                            .html
+                            .push_str(&format!("<span class=\"nm\" title=\"{n}\">{g}</span>")),
+                        None => self.html.push_str(&format!(
+                            "<span class=\"nm up\" title=\"{n}\">{}</span>",
+                            esc(n)
+                        )),
+                    }
+                }
+            }
+            Base::Letter(c) => {
+                if open {
+                    self.html.push_str(&format!(
+                        "<span class=\"lt\">{}</span>",
+                        esc(&c.to_string())
+                    ));
+                }
+            }
+            Base::Number(n) => {
+                if open {
+                    self.html
+                        .push_str(&format!("<span class=\"num\">{n}</span>"));
+                }
+            }
+            Base::Sign(c) => {
+                if open {
+                    let s = match c {
+                        '-' => "−".to_string(),
+                        '*' => "∗".to_string(),
+                        c => esc(&c.to_string()),
+                    };
+                    self.html
+                        .push_str(&format!("<span class=\"sg\">{s}</span>"));
+                }
+            }
+            Base::Word(wd) => {
+                if open {
+                    self.html
+                        .push_str(&format!("<span class=\"wd\">{}</span>", esc(wd)));
+                }
+            }
+            Base::Hole(h) => {
+                if open {
+                    self.html.push_str(&format!(
+                        "<span class=\"hole\" title=\"?{0}\"><span>{0}</span></span>",
+                        esc(h)
+                    ));
+                }
+            }
+            Base::Text(t) => {
+                if open {
+                    self.html.push_str("<span class=\"tx\">");
+                }
+                let inner = u.span.start + 1;
+                let cont = Cont::Text { unit: u.span };
+                let row = Span {
+                    start: inner,
+                    end: inner + t.len(),
+                };
+                let mut at = inner;
+                self.push(Stop {
+                    offset: at,
+                    depth: depth + 1,
+                    cont,
+                    row,
+                    before: None,
+                    next: None,
+                });
+                for ch in t.chars() {
+                    if open {
+                        self.html.push_str(&format!(
+                            "<span class=\"ch\">{}</span>",
+                            if ch == ' ' {
+                                "&nbsp;".into()
+                            } else {
+                                esc(&ch.to_string())
+                            }
+                        ));
+                    }
+                    at += ch.len_utf8();
+                    self.push(Stop {
+                        offset: at,
+                        depth: depth + 1,
+                        cont,
+                        row,
+                        before: None,
+                        next: None,
+                    });
+                }
+                if open {
+                    self.html.push_str("</span>");
+                }
+            }
+            Base::Bracket {
+                open: o,
+                close: c,
+                body,
+            } => {
+                if open {
+                    self.html.push_str(&format!(
+                        "<span class=\"br\">{}</span>",
+                        esc(&o.to_string())
+                    ));
+                }
+                let empty = matches!(body, Body::Row(r) if r.units.is_empty());
+                self.body(
+                    body,
+                    depth + 1,
+                    Cont::Bracket {
+                        unit: u.span,
+                        empty,
+                    },
+                );
+                if open {
+                    self.html.push_str(&format!(
+                        "<span class=\"br\">{}</span>",
+                        esc(&c.to_string())
+                    ));
+                }
+            }
+        }
+        for op in &u.chain {
+            if open {
+                self.html
+                    .push_str(&format!("<span class=\"op\"><b>{}</b>", esc(&op.name)));
+            }
+            if let Some(args) = &op.args {
+                let only_empty = args.len() == 1 && args[0].units.is_empty();
+                if open {
+                    self.html.push_str("<span class=\"args\">");
+                }
+                for (i, a) in args.iter().enumerate() {
+                    if i > 0 && open {
+                        self.html.push_str("<span class=\"sep\">,</span>");
+                    }
+                    self.row(
+                        a,
+                        depth + 1,
+                        Cont::Arg {
+                            op: op.span,
+                            only_empty,
+                        },
+                    );
+                }
+                if open {
+                    self.html.push_str("</span>");
+                }
+            }
+            if open {
+                self.html.push_str("</span>");
+            }
+        }
+        if open {
+            self.html.push_str("</span>");
+        }
+        if u.sub.is_some() || u.sup.is_some() {
+            if open {
+                self.html.push_str("<span class=\"sc\">");
+            }
+            let mut parts: Vec<(usize, char, &Body)> = Vec::new();
+            for (b, which) in [(&u.sub, '_'), (&u.sup, '^')] {
+                if let Some(b) = b {
+                    let info = self.slot_info(u, which);
+                    parts.push((info.0, which, b));
+                }
+            }
+            parts.sort_by_key(|p| p.0);
+            let mut sup_html = String::new();
+            let mut sub_html = String::new();
+            for (_, which, b) in parts {
+                let (mark, grouped, end) = self.slot_info(u, which);
+                let saved = std::mem::take(&mut self.html);
+                self.body(
+                    b,
+                    depth + 1,
+                    Cont::Slot {
+                        owner: u.span,
+                        mark,
+                        grouped,
+                        end,
+                    },
+                );
+                let got = std::mem::replace(&mut self.html, saved);
+                if which == '^' {
+                    sup_html = got;
+                } else {
+                    sub_html = got;
+                }
+            }
+            if open {
+                self.html.push_str(&format!(
+                    "<span class=\"sup\">{sup_html}</span><span class=\"sub\">{sub_html}</span>"
+                ));
+            }
+            if open {
+                self.html.push_str("</span>");
+            }
+        }
+        if open {
+            self.html.push_str("</span>");
+        }
+    }
+
+    fn slot_info(&self, u: &Unit, which: char) -> (usize, bool, usize) {
+        let bytes = self.src.as_bytes();
+        let mut i = u.chain.last().map(|o| o.span.end).unwrap_or(base_end(u));
+        let mut mark = i;
+        let mut grouped = false;
+        let mut end = i;
+        while i < u.span.end {
+            let c = bytes[i] as char;
+            if c == '_' || c == '^' {
+                let body = if c == '_' { &u.sub } else { &u.sup };
+                let bend = body_end(body.as_ref().unwrap(), i + 1, self.src, u.span.end);
+                if c == which {
+                    mark = i;
+                    grouped = bytes.get(i + 1) == Some(&b'(');
+                    end = bend;
+                }
+                i = bend;
+            } else {
+                i += 1;
+            }
+        }
+        (mark, grouped, end)
+    }
+}
+
+fn base_end(u: &Unit) -> usize {
+    match &u.base {
+        Base::Nil => u.span.start,
+        _ => {
+            let n = match &u.base {
+                Base::Name(n) | Base::Word(n) => n.len(),
+                Base::Letter(c) | Base::Sign(c) => c.len_utf8(),
+                Base::Number(n) => n.len(),
+                Base::Hole(h) => h.len() + 1,
+                Base::Text(t) => t.len() + 2,
+                _ => 0,
+            };
+            match &u.base {
+                Base::Bracket { body, .. } => bracket_end(body, u),
+                _ => u.span.start + n,
+            }
+        }
+    }
+}
+
+fn bracket_end(body: &Body, u: &Unit) -> usize {
+    let inner = match body {
+        Body::Row(r) => r.span.end,
+        Body::Grid(g) => g
+            .iter()
+            .flatten()
+            .map(|r| r.span.end)
+            .max()
+            .unwrap_or(u.span.start + 1),
+    };
+    (inner + 1).min(u.span.end)
+}
+
+fn body_end(b: &Body, after_mark: usize, src: &str, limit: usize) -> usize {
+    let bytes = src.as_bytes();
+    if bytes.get(after_mark) == Some(&b'(') {
+        let mut depth = 0i32;
+        let mut i = after_mark;
+        while i < limit {
+            match bytes[i] {
+                b'(' | b'[' | b'{' => depth += 1,
+                b')' | b']' | b'}' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        return i + 1;
+                    }
+                }
+                b'"' => {
+                    i += 1;
+                    while i < limit && bytes[i] != b'"' {
+                        i += 1;
+                    }
+                }
+                _ => {}
+            }
+            i += 1;
+        }
+        return limit;
+    }
+    match b {
+        Body::Row(r) if !r.units.is_empty() => r.span.end,
+        _ => after_mark,
+    }
+}
+
+fn before_of(u: &Unit) -> Before {
+    let kind = if u.sub.is_some() || u.sup.is_some() {
+        Kind::Open
+    } else if let Some(op) = u.chain.last() {
+        if op.args.is_some() {
+            Kind::Open
+        } else {
+            Kind::ChainOp(op.span)
+        }
+    } else {
+        match &u.base {
+            Base::Bracket { .. } | Base::Text(_) => Kind::Open,
+            Base::Number(n) if n.len() > 1 => Kind::Number,
+            _ => Kind::Leaf,
+        }
+    };
+    Before {
+        span: u.span,
+        kind,
+        letter: matches!(u.base, Base::Letter(_)) && u.chain.is_empty() && !u.has_slots(),
+        has_sub: u.sub.is_some(),
+        has_sup: u.sup.is_some(),
+    }
+}
