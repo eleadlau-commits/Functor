@@ -71,6 +71,7 @@ struct W<'a> {
     defs: &'a Defs,
     binds: Vec<HashMap<String, String>>,
     hide_br: bool,
+    has_next: bool,
     tpl_depth: usize,
 }
 
@@ -95,6 +96,7 @@ pub fn layout(
         defs,
         binds: Vec::new(),
         hide_br: false,
+        has_next: false,
         tpl_depth: 0,
     };
     w.row(row, 0, Cont::Top);
@@ -275,6 +277,7 @@ impl<'a> W<'a> {
                 before,
                 next: Some(u.span.start),
             });
+            self.has_next = idx + 1 < row.units.len();
             self.unit(u, depth, k);
             before = Some(before_of(u));
             offset = u.span.end;
@@ -432,7 +435,8 @@ impl<'a> W<'a> {
     fn unit(&mut self, u: &Unit, depth: usize, kb: usize) {
         let bound_hole = self.quiet
             && matches!(&u.base, Base::Hole(h) if self.binds.last().is_some_and(|b| b.contains_key(h)));
-        let effs = self.defs.effective(u);
+        let has_next = std::mem::take(&mut self.has_next);
+        let effs = self.defs.effective_ctx(u, has_next);
         let grid_here = effs.iter().any(|e| e.op.name == "grid");
         let hid_br = std::mem::take(&mut self.hide_br)
             && u.chain.is_empty()
@@ -630,6 +634,11 @@ impl<'a> W<'a> {
             }
         }
         let eff_unit = Unit {
+            base: self
+                .defs
+                .rebase(u)
+                .cloned()
+                .unwrap_or_else(|| u.base.clone()),
             chain: effs.iter().map(|e| e.op.clone()).collect(),
             ..u.clone()
         };

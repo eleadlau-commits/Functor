@@ -160,6 +160,9 @@ const DEFS = `sym ?(a)/?(b) = (?a; ?b).grid.attach(center, rule, fit)
 sym d?f/d?x = (d ?f)/(d ?x)
 sym d^?n?f/d?x^?n = (d^?n ?f)/(d ?x^?n)
 sym rt?(a) = ?a.attach(left, radical, fit)
+sym ?a.half(?b) = nil.join(?a.deform(scale, 0.6).deform(move, 0, 350), slash, ?b.deform(scale, 0.6))
+type fn "a function name" = ?.alphabet(up).role(func).attach(next, ?x)
+fn: sin, cos, tan, log
 sym ?a.hat = ?a.attach(top, hat)
 sym ?a.bar = ?a.attach(top, bar)
 sym ?a.ac(?b) = ?a.attach(top, ?b)
@@ -173,7 +176,7 @@ type marked "a marked point" = ?.ac(?m)
 vec: v, F
 frame: g
 marked: p`;
-const EXAMPLES = ["(a + b)/c", "d y/d x", "d^2 y/d x^2", "d/d", "1/(1 + 1/x)", "rt(x + 1)", "x.hat + v + g", "x.ac(dot) + y.sq", "p + p.marked(dot)", "R.bb^n", "theta.est", "in.not", "R.alphabet(bb)", "x.attach(top, hat.deform(move, 150, 0))", "g.alphabet(frak).alphabet(bold)", "square.fill", "to.clip(bottom, 50)", "to.deform(wide, 3)", "x.deform(turn, 45).deform(wide, 1.5).deform(turn, -45)", "integral.join(integral, integral)", "a.join(e)", "integral.deform(tall, 2)_0^1", "to.alphabet(frak)", "x.attach(top, arrow)", "A.attach(presub, n).attach(sup, 2)", "lim.attach(under, x to 0)", "(a + b).group^2", "f.role(func)(x)", "x.alphabet(frak)", "(A, B; C, D).connect(1.1, 1.2, f)", "integral_0^1 f(x) d x", "I_\"st\"", "x.hat_1^2", "a_(12) + b^(n+1)", "?a + ?b", "6+#", "nil_(?i)^(?j)", "(a, b; c, d).mat", "d?f/d?x", "m.frak()", "sum_(i=1)^n i^2", "e^(i pi) + 1 = 0", "integraltx"];
+const EXAMPLES = ["tan x + sin(x + 1)", "tan^2 x", "tan", "sin cos x", "1.half(2) + 3.half(4)", "(a + b)/c", "d y/d x", "d^2 y/d x^2", "d/d", "1/(1 + 1/x)", "rt(x + 1)", "x.hat + v + g", "x.ac(dot) + y.sq", "p + p.marked(dot)", "R.bb^n", "theta.est", "in.not", "R.alphabet(bb)", "x.attach(top, hat.deform(move, 150, 0))", "g.alphabet(frak).alphabet(bold)", "square.fill", "to.clip(bottom, 50)", "to.deform(wide, 3)", "x.deform(turn, 45).deform(wide, 1.5).deform(turn, -45)", "integral.join(integral, integral)", "a.join(e)", "integral.deform(tall, 2)_0^1", "to.alphabet(frak)", "x.attach(top, arrow)", "A.attach(presub, n).attach(sup, 2)", "lim.attach(under, x to 0)", "(a + b).group^2", "f.role(func)(x)", "x.alphabet(frak)", "(A, B; C, D).connect(1.1, 1.2, f)", "integral_0^1 f(x) d x", "I_\"st\"", "x.hat_1^2", "a_(12) + b^(n+1)", "?a + ?b", "6+#", "nil_(?i)^(?j)", "(a, b; c, d).mat", "d?f/d?x", "m.frak()", "sum_(i=1)^n i^2", "e^(i pi) + 1 = 0", "integraltx"];
 let ex, mem, enc = new TextEncoder(), dec = new TextDecoder();
 const panes = [...document.querySelectorAll(".pane")];
 const field = document.getElementById("field"), src = document.getElementById("src");

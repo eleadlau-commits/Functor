@@ -207,3 +207,57 @@ fn matching_is_fast() {
     assert_eq!(m.len(), 300);
     assert!(ms < 30.0, "{ms} ms for {} units", p.row.units.len());
 }
+
+const FN: &str = r#"
+type fn "a function name" = ?.alphabet(up).role(func).attach(next, ?x)
+fn: sin, tan
+sym ?a.half(?b) = nil.join(?a.deform(scale, 0.6).deform(move, 0, 350), slash, ?b.deform(scale, 0.6))
+"#;
+
+fn expand_row(d: &Defs, src: &str) -> String {
+    let p = parse(src, &Names::basic());
+    print(&d.expand_row(&p.row))
+}
+
+#[test]
+fn functions_take_the_next_unit() {
+    let d = defs(FN);
+    assert!(d.diags.is_empty(), "{:?}", d.diags);
+    for (src, out) in [
+        ("tan x", "tan.alphabet(up).role(func).attach(next, x)"),
+        (
+            "tan(x + 1)",
+            "tan.alphabet(up).role(func).attach(next, (x + 1))",
+        ),
+        ("tan^2 x", "tan.alphabet(up).role(func).attach(next, x)^2"),
+        ("tan", "tan.alphabet(up).role(func).attach(next, ?x)"),
+        (
+            "sin tan x",
+            "sin.alphabet(up).role(func).attach(next, tan.alphabet(up).role(func).attach(next, x))",
+        ),
+    ] {
+        assert_eq!(expand_row(&d, src), out, "{src}");
+    }
+    let p = parse("tan x", &Names::basic());
+    let u = &p.row.units[0];
+    assert!(d.takes_next(u));
+    assert_eq!(d.effective_ctx(u, true).len(), 2);
+    assert_eq!(d.effective_ctx(u, false).len(), 3);
+}
+
+#[test]
+fn a_template_can_start_with_a_glyph() {
+    let d = defs(FN);
+    assert_eq!(
+        expand(&d, "1.half(2)"),
+        ".join(1.deform(scale, 0.6).deform(move, 0, 350), slash, 2.deform(scale, 0.6))"
+    );
+    let d = defs("sym ?a.half(?b) = nil.join(?a, ?b)\nsym ?a.h2 = ?a.half(x)");
+    assert!(
+        d.diags
+            .iter()
+            .any(|x| x.message.contains("only be used directly")),
+        "{:?}",
+        d.diags
+    );
+}

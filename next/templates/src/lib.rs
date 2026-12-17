@@ -22,6 +22,8 @@ pub struct Template {
     pub params: Vec<String>,
     pub steps: Vec<Step>,
     pub line: usize,
+    pub rebase: Option<Base>,
+    me: String,
     raw: Vec<Op>,
 }
 
@@ -132,8 +134,19 @@ fn subst_row(r: &Row, map: &HashMap<String, Row>) -> Row {
     for u in &r.units {
         if let Some(rep) = hole_name(u).and_then(|h| map.get(h)) {
             units.extend(rep.units.iter().cloned());
-        } else {
-            units.push(subst_unit(u, map));
+            continue;
+        }
+        let merged = match (&u.base, &u.sub, &u.sup) {
+            (Base::Hole(h), None, None) => map.get(h).and_then(single).map(|b| {
+                let mut m = b.clone();
+                m.chain.extend(subst_unit(u, map).chain);
+                m
+            }),
+            _ => None,
+        };
+        match merged {
+            Some(m) => units.push(m),
+            None => units.push(subst_unit(u, map)),
         }
     }
     Row {
@@ -323,7 +336,7 @@ impl Defs {
         d
     }
 
-    fn body(&self, rhs: &str, me: &str, names: &Names) -> Result<Vec<Op>, String> {
+    fn body(&self, rhs: &str, me: &str, names: &Names) -> Result<(Option<Base>, Vec<Op>), String> {
         let p = parse(rhs.trim(), names);
         if let Some(e) = p.diags.iter().find(|d| d.level == Level::Error) {
             return Err(format!("Right side: {}", e.text));
@@ -333,12 +346,23 @@ impl Defs {
                 "The right side must be one unit that starts with `?{me}`."
             ));
         };
-        if !matches!(&u.base, Base::Hole(h) if h == me) || u.has_slots() {
-            return Err(format!(
-                "The right side must start with `?{me}` and add operations to it. Patterns such as `?(a)/?(b)` come in the next step."
-            ));
+        if u.has_slots() {
+            return Err("The right side of an operation template takes no scripts.".into());
         }
-        Ok(u.chain.clone())
+        match &u.base {
+            Base::Hole(h) if h == me => Ok((None, u.chain.clone())),
+            Base::Hole(h) => Err(format!(
+                "The right side must start with `?{me}` or a glyph such as `nil`, not `?{h}`."
+            )),
+            Base::Nil | Base::Name(_) | Base::Letter(_) | Base::Sign(_) | Base::Number(_)
+                if !me.is_empty() =>
+            {
+                Ok((Some(u.base.clone()), u.chain.clone()))
+            }
+            _ => Err(format!(
+                "The right side must start with `?{me}` and add operations to it."
+            )),
+        }
     }
 
     fn sym_line(&mut self, rest: &str, n: usize, names: &Names) -> Result<(), String> {
@@ -361,7 +385,7 @@ impl Defs {
             }
             params.push(h.to_string());
         }
-        let raw = self.body(rhs, me, names)?;
+        let (rebase, raw) = self.body(rhs, me, names)?;
         let mut used = Vec::new();
         for op in &raw {
             for r in op.args.iter().flatten() {
@@ -378,6 +402,8 @@ impl Defs {
             params,
             steps: Vec::new(),
             line: n,
+            rebase,
+            me: me.clone(),
             raw,
         })
     }
@@ -404,9 +430,11 @@ impl Defs {
                         match b {
                             Body::Row(r) if single(r).and_then(hole_name).is_some() => slots
                                 .push((which, single(r).and_then(hole_name).unwrap().to_string())),
-                            _ => return Err(format!(
+                            _ => {
+                                return Err(format!(
                                 "A script on the hole `?{h}` must be one hole, such as `?{h}^?n`."
-                            )),
+                            ))
+                            }
                         }
                     }
                 }
@@ -557,7 +585,7 @@ impl Defs {
         if !is_word(name) {
             return Err(format!("`{name}` is not a good type name."));
         }
-        let raw = self.body(rhs, "", names)?;
+        let (_, raw) = self.body(rhs, "", names)?;
         let mut params = Vec::new();
         for op in &raw {
             for r in op.args.iter().flatten() {
@@ -572,6 +600,8 @@ impl Defs {
             params,
             steps: Vec::new(),
             line: n,
+            rebase: None,
+            me: String::new(),
             raw,
         })
     }
@@ -614,6 +644,9 @@ impl Defs {
             if self.templates.contains_key(&op.name) {
                 self.compile(&op.name, stack)?;
                 let inner = self.templates[&op.name].clone();
+                if inner.rebase.is_some() {
+                    return Err(format!("`{}` starts with a glyph, so it can only be used directly, such as `1.{}(2)`.", inner.name, inner.name));
+                }
                 let mut map: HashMap<String, Row> = HashMap::new();
                 for (k, p) in inner.params.iter().enumerate() {
                     let row = match args.as_ref().and_then(|a| a.get(k)) {
@@ -682,7 +715,23 @@ impl Defs {
         span: Span,
         source: Option<usize>,
     ) -> Vec<Eff> {
+        self.apply_with(t, args, span, source, None, false)
+    }
+
+    fn apply_with(
+        &self,
+        t: &Template,
+        args: Option<&Vec<Row>>,
+        span: Span,
+        source: Option<usize>,
+        me: Option<Row>,
+        has_next: bool,
+    ) -> Vec<Eff> {
         let mut map: HashMap<String, Row> = HashMap::new();
+        if let Some(r) = me {
+            map.insert(t.me.clone(), r);
+        }
+        let skip = if has_next { next_step(t) } else { None };
         for (k, p) in t.params.iter().enumerate() {
             let row = match args.and_then(|a| a.get(k)) {
                 Some(r) => r.clone(),
@@ -692,7 +741,9 @@ impl Defs {
         }
         t.steps
             .iter()
-            .map(|st| {
+            .enumerate()
+            .filter(|(i, _)| Some(*i) != skip)
+            .map(|(_, st)| {
                 let mut from = Vec::new();
                 let args = st.args.as_ref().map(|a| {
                     a.iter()
@@ -723,6 +774,24 @@ impl Defs {
     }
 
     pub fn effective(&self, u: &Unit) -> Vec<Eff> {
+        self.effective_ctx(u, false)
+    }
+
+    pub fn rebase(&self, u: &Unit) -> Option<&Base> {
+        self.templates.get(&u.chain.first()?.name)?.rebase.as_ref()
+    }
+
+    pub fn takes_next(&self, u: &Unit) -> bool {
+        let member = self
+            .type_of(&u.base)
+            .filter(|t| !u.chain.iter().any(|o| o.name == t.name));
+        member
+            .into_iter()
+            .chain(u.chain.iter().filter_map(|o| self.templates.get(&o.name)))
+            .any(|t| next_step(t).is_some())
+    }
+
+    pub fn effective_ctx(&self, u: &Unit, has_next: bool) -> Vec<Eff> {
         let mut out = Vec::new();
         let member = self.type_of(&u.base);
         let fill = member.and_then(|t| u.chain.iter().position(|o| o.name == t.name));
@@ -731,14 +800,20 @@ impl Defs {
                 Some(k) => (u.chain[k].args.as_ref(), u.chain[k].span),
                 None => (None, u.span),
             };
-            out.extend(self.apply(t, args, span, fill));
+            out.extend(self.apply_with(t, args, span, fill, None, has_next));
         }
         for (k, op) in u.chain.iter().enumerate() {
             if Some(k) == fill {
                 continue;
             }
             match self.templates.get(&op.name) {
-                Some(t) => out.extend(self.apply(t, op.args.as_ref(), op.span, Some(k))),
+                Some(t) => {
+                    let me = (k == 0 && t.rebase.is_some()).then(|| Row {
+                        units: vec![Unit::new(u.base.clone(), u.span)],
+                        span: u.span,
+                    });
+                    out.extend(self.apply_with(t, op.args.as_ref(), op.span, Some(k), me, has_next))
+                }
                 None => out.push(Eff {
                     op: op.clone(),
                     source: Some(k),
@@ -751,10 +826,63 @@ impl Defs {
 
     pub fn expand_unit(&self, u: &Unit) -> Unit {
         Unit {
+            base: self.rebase(u).cloned().unwrap_or_else(|| u.base.clone()),
             chain: self.effective(u).into_iter().map(|e| e.op).collect(),
             ..u.clone()
         }
     }
+
+    pub fn expand_row(&self, row: &Row) -> Row {
+        let mut units = Vec::new();
+        let mut i = 0;
+        while i < row.units.len() {
+            let (u, j) = self.take(&row.units, i);
+            units.push(u);
+            i = j;
+        }
+        Row {
+            units,
+            span: row.span,
+        }
+    }
+
+    fn take(&self, units: &[Unit], i: usize) -> (Unit, usize) {
+        let u = &units[i];
+        let mut e = self.expand_unit(u);
+        if !self.takes_next(u) || i + 1 >= units.len() {
+            return (e, i + 1);
+        }
+        let (nx, j) = self.take(units, i + 1);
+        let span = units[i + 1].span;
+        for op in e.chain.iter_mut() {
+            if is_next_attach(op) {
+                if let Some(a) = op.args.as_mut() {
+                    a[1] = Row {
+                        units: vec![nx.clone()],
+                        span,
+                    };
+                }
+            }
+        }
+        (e, j)
+    }
+}
+
+fn is_next_attach(op: &Op) -> bool {
+    op.name == "attach"
+        && op
+            .args
+            .as_ref()
+            .and_then(|a| a.first())
+            .and_then(single)
+            .is_some_and(|u| matches!(&u.base, Base::Word(w) | Base::Name(w) if w == "next"))
+}
+
+fn next_step(t: &Template) -> Option<usize> {
+    t.steps.iter().position(|st| {
+        st.name == "attach"
+            && matches!(st.args.as_deref(), Some([Arg::Fixed(r), Arg::Param(_), ..]) if single(r).is_some_and(|u| matches!(&u.base, Base::Word(w) | Base::Name(w) if w == "next")))
+    })
 }
 
 fn to_arg(r: &Row, params: &[String]) -> Arg {
