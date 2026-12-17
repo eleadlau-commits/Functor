@@ -123,6 +123,7 @@ impl<'a> Parser<'a> {
     }
 
     fn row(&mut self, ctx: Ctx) -> Row {
+        let row_start = self.pos();
         let mut units: Vec<Unit> = Vec::new();
         loop {
             let spaced = self.skip_space();
@@ -150,7 +151,8 @@ impl<'a> Parser<'a> {
                 }
             }
         }
-        Row { units }
+        let end = units.last().map(|u: &Unit| u.span.end).unwrap_or(row_start).max(row_start);
+        Row { units, span: Span { start: row_start, end } }
     }
 
     fn unit_into(&mut self, out: &mut Vec<Unit>, ctx: Ctx) {
@@ -389,6 +391,7 @@ impl<'a> Parser<'a> {
             return Body::Grid(rows);
         }
         let cells = rows.pop().unwrap();
+        let span = Span { start: cells.first().map(|c| c.span.start).unwrap_or(0), end: cells.last().map(|c| c.span.end).unwrap_or(0) };
         let mut units = Vec::new();
         for (i, cell) in cells.into_iter().enumerate() {
             if i > 0 {
@@ -406,7 +409,7 @@ impl<'a> Parser<'a> {
             }
             units.extend(cell_units);
         }
-        Body::Row(Row { units })
+        Body::Row(Row { units, span })
     }
 
     fn finish(&mut self, u: &mut Unit, ctx: Ctx) {
@@ -435,18 +438,24 @@ impl<'a> Parser<'a> {
                 let open = self.pos();
                 self.bump();
                 let mut list = Vec::new();
-                self.skip_space();
-                if !matches!(self.peek(), Some(c) if is_close(c)) && self.peek().is_some() {
-                    loop {
-                        list.push(self.row(Ctx::Args));
-                        if self.peek() == Some(',') {
-                            self.bump();
-                        } else {
-                            break;
-                        }
+                loop {
+                    list.push(self.row(Ctx::Args));
+                    if self.peek() == Some(',') {
+                        self.bump();
+                    } else {
+                        break;
                     }
                 }
                 self.close_for('(', open);
+                if list.len() == 1 && list[0].units.is_empty() {
+                    let span = Span { start: open, end: self.pos() };
+                    self.diag(
+                        span,
+                        Level::Error,
+                        &format!("`.{name}` has no input, so it takes no brackets."),
+                        Some(format!("Write `.{name}`, or put an input in the brackets.")),
+                    );
+                }
                 args = Some(list);
             }
             u.chain.push(Op {
@@ -497,9 +506,10 @@ impl<'a> Parser<'a> {
     }
 
     fn slot_body(&mut self, ctx: Ctx) -> Body {
+        let here = Body::Row(Row { units: Vec::new(), span: Span { start: self.pos(), end: self.pos() } });
         let c = match self.peek() {
             Some(c) => c,
-            None => return Body::empty(),
+            None => return here,
         };
         if c.is_whitespace()
             || c == '_'
@@ -509,7 +519,7 @@ impl<'a> Parser<'a> {
             || self.stops(ctx, c)
             || is_close(c)
         {
-            return Body::empty();
+            return here;
         }
         if c == '(' {
             let start = self.pos();
@@ -571,6 +581,7 @@ impl<'a> Parser<'a> {
         };
         self.chain(&mut u);
         u.span.end = self.pos();
-        Body::Row(Row { units: vec![u] })
+        let span = u.span;
+        Body::Row(Row { units: vec![u], span })
     }
 }

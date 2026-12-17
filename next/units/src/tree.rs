@@ -7,6 +7,7 @@ pub struct Span {
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Row {
     pub units: Vec<Unit>,
+    pub span: Span,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -71,6 +72,7 @@ impl Body {
 pub fn plain(row: &Row) -> Row {
     Row {
         units: row.units.iter().map(plain_unit).collect(),
+        span: Span::default(),
     }
 }
 

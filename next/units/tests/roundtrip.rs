@@ -87,7 +87,10 @@ fn numbers_are_one_unit() {
 #[test]
 fn empty_slots_are_nil() {
     let p = parse("x_", &Names::basic());
-    assert_eq!(p.row.units[0].sub, Some(Body::empty()));
+    match p.row.units[0].sub.as_ref().unwrap() {
+        Body::Row(r) => assert!(r.units.is_empty()),
+        _ => panic!(),
+    }
     let p = parse("_6", &Names::basic());
     assert_eq!(p.row.units[0].base, Base::Nil);
 }
