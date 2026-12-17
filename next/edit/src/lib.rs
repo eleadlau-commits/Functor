@@ -223,6 +223,8 @@ impl Editor {
 
     pub fn key(&mut self, key: &str) {
         match key {
+            "AltArrowLeft" => self.hop(false),
+            "AltArrowRight" => self.hop(true),
             "CtrlArrowLeft" => self.jump(false),
             "CtrlArrowRight" => self.jump(true),
             "ArrowLeft" => self.step(-1),
@@ -274,6 +276,28 @@ impl Editor {
                         && !t[3..].starts_with(|c: char| c.is_ascii_alphanumeric()))
             }
             None => false,
+        }
+    }
+
+    fn hop(&mut self, forward: bool) {
+        let i = self.index();
+        let cur = self.stops[i];
+        let same = |t: &Stop| t.depth == cur.depth && t.row == cur.row && t.cont == cur.cont;
+        let found = if forward {
+            (i + 1..self.stops.len()).find(|&k| same(&self.stops[k]))
+        } else {
+            (0..i).rev().find(|&k| same(&self.stops[k]))
+        };
+        match found {
+            Some(k) => {
+                let s = self.stops[k];
+                self.caret = Caret {
+                    offset: s.offset,
+                    depth: s.depth,
+                };
+                self.run = None;
+            }
+            None => self.step(if forward { 1 } else { -1 }),
         }
     }
 

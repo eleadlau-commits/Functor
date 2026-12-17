@@ -309,3 +309,17 @@ fn ctrl_arrows_jump_between_empty_boxes() {
     e.key("CtrlArrowLeft");
     assert_eq!(e.caret().offset, 10);
 }
+
+#[test]
+fn alt_arrows_jump_over_whole_units() {
+    let mut e = Editor::new("integral_(?a)^(?b) (x^2 + 1) d x + nil");
+    e.key("Home");
+    let mut seen = Vec::new();
+    for _ in 0..6 {
+        e.key("AltArrowRight");
+        seen.push(e.caret().offset);
+    }
+    assert_eq!(seen, vec![18, 28, 30, 32, 34, 38]);
+    e.key("AltArrowLeft");
+    assert_eq!(e.caret().offset, 34);
+}
