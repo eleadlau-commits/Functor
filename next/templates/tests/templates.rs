@@ -149,6 +149,7 @@ fn groups(d: &Defs, src: &str) -> Vec<(usize, usize, Vec<String>)> {
                     }
                     functor_templates::Bind::Nil => format!("{n}=nil"),
                     functor_templates::Bind::Slot(k, w) => format!("{n}={k}{w}"),
+                    functor_templates::Bind::Run(a, e) => format!("{n}={a}..{e}"),
                 })
                 .collect();
             (m.start, m.end, b)
