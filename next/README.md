@@ -46,7 +46,7 @@ A template applies only when the source has its whole shape, brackets included. 
 - An operation template needs exactly its inputs: `x.ac` and `x.hat()` are errors. A type input that is not given is left out: a member `p` of `marked` draws plain, `p.marked(dot)` draws the mark.
 - Holes `?a` exist only in definition lines. In the source, `?` is a plain sign. A hole name used twice in a definition, as in `sym ?a + ?a = …`, still means the same unit twice.
 
-The editor writes the brackets: `2x/` gives `(2x)/()` with the caret in the denominator, `/` with nothing before it gives `()/()`, and a space after a function name gives `sin()`. Typing just before an empty `()` goes into it. A one-unit bracket in a fraction goes away when the caret leaves it, and Backspace in an empty hole removes its brackets. The canonical print removes brackets that a hole does not need: `a/(b)` prints as `a/b`.
+The editor writes the brackets: `2x/` gives `(2x)/()` with the caret in the denominator, `/` with nothing before it gives `()/()`, and a space or a digit after a function name gives `sin()` or `sin(2)`. A letter after a function name stays a letter, so `tangle` and `sine` type as words. Typing just before an empty `()` goes into it. A one-unit bracket in a fraction goes away when the caret leaves it, and Backspace in an empty hole removes its brackets. The canonical print removes brackets that a hole does not need: `a/(b)` prints as `a/b`.
 
 A template written `?(a).name`, such as `?(a).fl`, drops the round brackets of its unit: `(x + 1).fl` shows ⌊x + 1⌋. In a definition line, `=` with a space on each side splits the two sides, so `sym != = ne` works.
 

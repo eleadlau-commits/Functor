@@ -1071,18 +1071,14 @@ impl Editor {
             .before
             .filter(|b| b.span.end == at && n != Some('('))
             .and_then(|b| find_unit(&self.parsed.row, b.span))
-            .filter(|u| self.defs.takes_next(u))
-            .map(|u| match &u.base {
-                Base::Name(name) if u.chain.is_empty() && !u.has_slots() => Some(name.clone()),
-                _ => None,
+            .is_some_and(|u| {
+                self.defs.takes_next(u)
+                    && matches!(u.base, Base::Name(_))
+                    && u.chain.is_empty()
+                    && !u.has_slots()
             });
-        if let Some(name) = bare {
-            let opens = c.is_ascii_digit()
-                || c == '|'
-                || (c.is_ascii_alphabetic()
-                    && name
-                        .as_ref()
-                        .is_some_and(|nm| !self.names.has_prefix(&format!("{nm}{c}"))));
+        if bare {
+            let opens = c.is_ascii_digit();
             if opens {
                 self.splice(at, at, "()");
                 self.go(at + 1, depth + 1);

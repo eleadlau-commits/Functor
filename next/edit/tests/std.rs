@@ -83,7 +83,7 @@ fn the_editor_writes_the_brackets() {
         ("sin 2x>", "sin(2x)"),
         ("sin x>/2>", "sin(x)/2"),
         ("sin (x+1)>>", "sin((x+1))"),
-        ("sinx>", "sin(x)"),
+        ("sin x>", "sin(x)"),
         ("sinh", "sinh"),
         ("sin2>", "sin(2)"),
         ("sin(x)/2>", "sin(x)/2"),
@@ -148,6 +148,22 @@ fn canonical_drops_brackets_a_hole_does_not_need() {
     ] {
         assert_eq!(Editor::new(src).canonical(), out, "{src}");
     }
+}
+
+#[test]
+fn letters_after_a_function_name_stay_letters() {
+    for word in ["tangle", "sine", "cost", "sinx"] {
+        let mut e = Editor::new("");
+        for c in word.chars() {
+            e.type_str(&c.to_string());
+        }
+        assert_eq!(e.text(), word);
+    }
+    let mut e = Editor::new("");
+    for c in "sin(x".chars() {
+        e.type_str(&c.to_string());
+    }
+    assert_eq!(e.text(), "sin(x)");
 }
 
 #[test]
