@@ -312,3 +312,17 @@ fn units_with_parts_or_ops_are_selected_first_from_both_sides() {
         assert_eq!(e.selected_text(), want, "Backspace {u}");
     }
 }
+
+#[test]
+fn canonical_puts_one_space_between_product_units() {
+    for (src, out) in [
+        ("sin(x)y", "sin(x) y"),
+        ("(a)(b)", "(a) (b)"),
+        ("x_1y", "x_1 y"),
+        ("2x", "2x"),
+        ("f(x)", "f(x)"),
+        ("a+b", "a+b"),
+    ] {
+        assert_eq!(Editor::new(src).canonical(), out, "{src}");
+    }
+}

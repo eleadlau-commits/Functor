@@ -1335,6 +1335,21 @@ impl Defs {
                 }
             }
         }
+        for i in 1..units.len() {
+            let (p, u) = (&units[i - 1], &units[i]);
+            let call = matches!(u.base, Base::Bracket { open: '(', .. })
+                && matches!(p.base, Base::Name(_) | Base::Letter(_));
+            let coef = matches!(p.base, Base::Number(_))
+                && matches!(u.base, Base::Name(_) | Base::Letter(_));
+            if u.glued
+                && !call
+                && !coef
+                && !matches!(p.base, Base::Sign(_))
+                && !matches!(u.base, Base::Sign(_))
+            {
+                units[i].glued = false;
+            }
+        }
         Row {
             units,
             span: row.span,
