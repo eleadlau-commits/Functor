@@ -31,8 +31,41 @@ pub struct DefDiag {
     pub message: String,
 }
 
+#[derive(Clone, Debug)]
+pub enum PItem {
+    Anchor(Unit),
+    Hole {
+        name: String,
+        drop: bool,
+        slots: Vec<(char, String)>,
+    },
+}
+
+#[derive(Clone, Debug)]
+pub struct Pattern {
+    pub items: Vec<PItem>,
+    pub rhs: Row,
+    pub line: usize,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Bind {
+    Unit(usize, bool),
+    Nil,
+    Slot(usize, char),
+}
+
+#[derive(Clone, Debug)]
+pub struct Match<'a> {
+    pub start: usize,
+    pub end: usize,
+    pub binds: Vec<(String, Bind)>,
+    pub rhs: &'a Row,
+}
+
 #[derive(Default)]
 pub struct Defs {
+    patterns: Vec<Pattern>,
     templates: HashMap<String, Template>,
     members: HashMap<String, String>,
     pub diags: Vec<DefDiag>,
@@ -146,7 +179,7 @@ fn subst_unit(u: &Unit, map: &HashMap<String, Row>) -> Unit {
     out
 }
 
-fn respan_row(r: &Row, s: Span) -> Row {
+pub fn respan_row(r: &Row, s: Span) -> Row {
     Row {
         units: r.units.iter().map(|u| respan_unit(u, s)).collect(),
         span: s,
@@ -311,10 +344,12 @@ impl Defs {
     fn sym_line(&mut self, rest: &str, n: usize, names: &Names) -> Result<(), String> {
         let (lhs, rhs) = split_eq(rest).ok_or("A sym line needs `=`.")?;
         let p = parse(lhs.trim(), names);
-        let pattern_help = "This step supports `?a.name` and `?a.name(?b, …)`. Patterns such as `d?f/d?x` come in the next step.";
-        let [u] = p.row.units.as_slice() else {
-            return Err(pattern_help.into());
-        };
+        let pattern_help = "An operation template is `?a.name` or `?a.name(?b, …)`.";
+        let is_op = matches!(p.row.units.as_slice(), [u] if matches!(u.base, Base::Hole(_)) && u.chain.len() == 1 && !u.has_slots());
+        if !is_op {
+            return self.pattern_line(&p.row, rhs, n, names);
+        }
+        let u = &p.row.units[0];
         let (Base::Hole(me), [op], false) = (&u.base, u.chain.as_slice(), u.has_slots()) else {
             return Err(pattern_help.into());
         };
@@ -345,6 +380,168 @@ impl Defs {
             line: n,
             raw,
         })
+    }
+
+    fn pattern_line(
+        &mut self,
+        lhs: &Row,
+        rhs: &str,
+        n: usize,
+        names: &Names,
+    ) -> Result<(), String> {
+        let mut items = Vec::new();
+        let units = &lhs.units;
+        let mut i = 0;
+        while i < units.len() {
+            let u = &units[i];
+            if let Base::Hole(h) = &u.base {
+                if !u.chain.is_empty() {
+                    return Err(format!("The hole `?{h}` on the left takes no operations."));
+                }
+                let mut slots = Vec::new();
+                for (b, which) in [(&u.sub, '_'), (&u.sup, '^')] {
+                    if let Some(b) = b {
+                        match b {
+                            Body::Row(r) if single(r).and_then(hole_name).is_some() => slots
+                                .push((which, single(r).and_then(hole_name).unwrap().to_string())),
+                            _ => return Err(format!(
+                                "A script on the hole `?{h}` must be one hole, such as `?{h}^?n`."
+                            )),
+                        }
+                    }
+                }
+                if h.is_empty() {
+                    let next = units.get(i + 1).filter(|b| b.glued);
+                    let inner = next.and_then(|b| match &b.base {
+                        Base::Bracket {
+                            open: '(',
+                            body: Body::Row(r),
+                            ..
+                        } if b.chain.is_empty() && !b.has_slots() => match r.units.as_slice() {
+                            [Unit {
+                                base: Base::Letter(c),
+                                ..
+                            }] => Some(c.to_string()),
+                            _ => None,
+                        },
+                        _ => None,
+                    });
+                    let Some(name) = inner else {
+                        return Err("A bare `?` is only for types. In a pattern, write `?a`, or `?(a)` to drop brackets.".into());
+                    };
+                    if !slots.is_empty() {
+                        return Err("`?(a)` takes no scripts.".into());
+                    }
+                    items.push(PItem::Hole {
+                        name,
+                        drop: true,
+                        slots,
+                    });
+                    i += 2;
+                    continue;
+                }
+                items.push(PItem::Hole {
+                    name: h.clone(),
+                    drop: false,
+                    slots,
+                });
+            } else {
+                for b in [&u.sub, &u.sup].into_iter().flatten() {
+                    let mut hs = Vec::new();
+                    holes_in_body(b, &mut hs);
+                    let one = matches!(b, Body::Row(r) if single(r).and_then(hole_name).is_some());
+                    if !hs.is_empty() && !one {
+                        return Err("A hole in a script of the pattern must be the whole script, such as `d^?n`.".into());
+                    }
+                }
+                let mut hs = Vec::new();
+                for op in &u.chain {
+                    for r in op.args.iter().flatten() {
+                        holes_in_row(r, &mut hs);
+                    }
+                }
+                if let Base::Bracket { body, .. } = &u.base {
+                    holes_in_body(body, &mut hs);
+                }
+                if !hs.is_empty() {
+                    return Err(
+                        "A hole on the left can stand alone or be a whole script, nothing else."
+                            .into(),
+                    );
+                }
+                items.push(PItem::Anchor(
+                    functor_units::plain(&Row {
+                        units: vec![u.clone()],
+                        span: Span::default(),
+                    })
+                    .units
+                    .remove(0),
+                ));
+            }
+            i += 1;
+        }
+        if !items.iter().any(|x| matches!(x, PItem::Anchor(_))) {
+            return Err("A pattern needs at least one fixed sign or name, such as `/`.".into());
+        }
+        let mut left = Vec::new();
+        holes_in_row(lhs, &mut left);
+        for x in &items {
+            if let PItem::Hole { name, .. } = x {
+                if !left.contains(name) {
+                    left.push(name.clone());
+                }
+            }
+        }
+        let p = parse(rhs.trim(), names);
+        if let Some(e) = p.diags.iter().find(|d| d.level == Level::Error) {
+            return Err(format!("Right side: {}", e.text));
+        }
+        let mut used = Vec::new();
+        holes_in_row(&p.row, &mut used);
+        if let Some(h) = used.iter().find(|h| !left.contains(h)) {
+            return Err(format!("`?{h}` is on the right but not on the left."));
+        }
+        self.patterns.push(Pattern {
+            items,
+            rhs: p.row,
+            line: n,
+        });
+        Ok(())
+    }
+
+    pub fn match_row<'a>(&'a self, units: &[Unit]) -> Vec<Match<'a>> {
+        let mut out = Vec::new();
+        if self.patterns.is_empty() {
+            return out;
+        }
+        let mut i = 0;
+        while i < units.len() {
+            let mut best: Option<(Match, usize)> = None;
+            for p in &self.patterns {
+                if let Some(m) = try_match(p, units, i) {
+                    let fixed = p
+                        .items
+                        .iter()
+                        .filter(|x| matches!(x, PItem::Anchor(_)))
+                        .count();
+                    if best
+                        .as_ref()
+                        .is_none_or(|(b, bf)| (m.end, fixed) > (b.end, *bf))
+                    {
+                        best = Some((m, fixed));
+                    }
+                }
+            }
+            let best = best.map(|(m, _)| m);
+            match best {
+                Some(m) if m.end > i => {
+                    i = m.end;
+                    out.push(m);
+                }
+                _ => i += 1,
+            }
+        }
+        out
     }
 
     fn type_line(&mut self, rest: &str, n: usize, names: &Names) -> Result<(), String> {
@@ -584,4 +781,158 @@ pub fn is_primitive(name: &str) -> bool {
             | "grid"
             | "role"
     )
+}
+
+fn same_unit(a: &Unit, b: &Unit) -> bool {
+    let row = |u: &Unit| {
+        functor_units::plain(&Row {
+            units: vec![u.clone()],
+            span: Span::default(),
+        })
+    };
+    row(a) == row(b)
+}
+
+fn same_body(a: &Body, b: &Body) -> bool {
+    let wrap = |b: &Body| Unit {
+        sub: Some(b.clone()),
+        ..Unit::new(Base::Nil, Span::default())
+    };
+    same_unit(&wrap(a), &wrap(b))
+}
+
+fn anchor_eq(
+    pat: &Unit,
+    src: &Unit,
+    j: usize,
+    binds: &mut Vec<(String, Bind)>,
+    units: &[Unit],
+) -> bool {
+    let bare = |u: &Unit| Unit {
+        sub: None,
+        sup: None,
+        glued: false,
+        ..u.clone()
+    };
+    if !same_unit(&bare(pat), &bare(src)) {
+        return false;
+    }
+    for (pb, sb, which) in [(&pat.sub, &src.sub, '_'), (&pat.sup, &src.sup, '^')] {
+        match (pb, sb) {
+            (None, None) => {}
+            (Some(p), Some(s)) => {
+                let hole = match p {
+                    Body::Row(r) => single(r).and_then(hole_name),
+                    _ => None,
+                };
+                match hole {
+                    Some(h) => {
+                        if let Some((_, old)) = binds.iter().find(|(n, _)| n == h) {
+                            let ok = match old {
+                                Bind::Slot(k, w) => {
+                                    let ob = if *w == '_' {
+                                        &units[*k].sub
+                                    } else {
+                                        &units[*k].sup
+                                    };
+                                    ob.as_ref().is_some_and(|ob| same_body(ob, s))
+                                }
+                                _ => false,
+                            };
+                            if !ok {
+                                return false;
+                            }
+                        } else {
+                            binds.push((h.to_string(), Bind::Slot(j, which)));
+                        }
+                    }
+                    None => {
+                        if !same_body(p, s) {
+                            return false;
+                        }
+                    }
+                }
+            }
+            _ => return false,
+        }
+    }
+    true
+}
+
+fn try_match<'a>(p: &'a Pattern, units: &[Unit], start: usize) -> Option<Match<'a>> {
+    let mut j = start;
+    let mut binds: Vec<(String, Bind)> = Vec::new();
+    for (k, item) in p.items.iter().enumerate() {
+        match item {
+            PItem::Anchor(a) => {
+                let u = units.get(j)?;
+                if !anchor_eq(a, u, j, &mut binds, units) {
+                    return None;
+                }
+                j += 1;
+            }
+            PItem::Hole { name, drop, slots } => {
+                let next_anchor = p.items[k + 1..].iter().find_map(|x| match x {
+                    PItem::Anchor(a) => Some(a),
+                    _ => None,
+                });
+                let take = match units.get(j) {
+                    None => false,
+                    Some(u) => {
+                        !next_anchor.is_some_and(|a| anchor_eq(a, u, j, &mut binds.clone(), units))
+                    }
+                };
+                if !slots.is_empty() {
+                    if !take {
+                        return None;
+                    }
+                    let u = &units[j];
+                    for (which, sn) in slots {
+                        let body = if *which == '_' { &u.sub } else { &u.sup };
+                        let body = body.as_ref()?;
+                        match binds.iter().find(|(n, _)| n == sn) {
+                            Some((_, Bind::Slot(k, w))) => {
+                                let ob = if *w == '_' {
+                                    &units[*k].sub
+                                } else {
+                                    &units[*k].sup
+                                };
+                                if !ob.as_ref().is_some_and(|ob| same_body(ob, body)) {
+                                    return None;
+                                }
+                            }
+                            Some(_) => return None,
+                            None => binds.push((sn.clone(), Bind::Slot(j, *which))),
+                        }
+                    }
+                }
+                let bind = if take {
+                    Bind::Unit(j, *drop)
+                } else {
+                    Bind::Nil
+                };
+                if let Some((_, old)) = binds.iter().find(|(n, _)| n == name) {
+                    let same = match (old, &bind) {
+                        (Bind::Unit(a, _), Bind::Unit(b, _)) => same_unit(&units[*a], &units[*b]),
+                        (Bind::Nil, Bind::Nil) => true,
+                        _ => false,
+                    };
+                    if !same {
+                        return None;
+                    }
+                } else {
+                    binds.push((name.clone(), bind));
+                }
+                if take {
+                    j += 1;
+                }
+            }
+        }
+    }
+    (j > start).then_some(Match {
+        start,
+        end: j,
+        binds,
+        rhs: &p.rhs,
+    })
 }

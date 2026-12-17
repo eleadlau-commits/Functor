@@ -81,7 +81,9 @@ fn bad_lines_say_why() {
         ("sym ?a.loop = ?a.loop", "cannot use itself"),
         ("sym ?a.p = ?a.q\nsym ?a.q = ?a.p", "cannot use itself"),
         ("sym ?a.hat = ?a.attach(top, ?b)", "not on the left"),
-        ("sym ?(a)/?(b) = ?a", "next step"),
+        ("sym ?a/?b = ?c", "not on the left"),
+        ("sym ?a ?b = ?a", "at least one fixed"),
+        ("sym ?/?b = ?b", "bare `?`"),
         ("sym ?a.attach = ?a.group", "is a primitive"),
         (
             "sym ?a.h = ?a.group\nsym ?a.h = ?a.group",
@@ -125,4 +127,83 @@ fn expansion_is_fast() {
     }
     let ms = t.elapsed().as_secs_f64() * 1e3;
     assert!(ms < 20.0, "{ms} ms for {} units", p.row.units.len());
+}
+
+const PAT: &str = r#"
+sym ?(a)/?(b) = (?a; ?b).grid.attach(center, rule, fit)
+sym d?f/d?x = (d ?f)/(d ?x)
+sym d^?n?f/d?x^?n = (d^?n ?f)/(d ?x^?n)
+"#;
+
+fn groups(d: &Defs, src: &str) -> Vec<(usize, usize, Vec<String>)> {
+    let p = parse(src, &Names::basic());
+    d.match_row(&p.row.units)
+        .into_iter()
+        .map(|m| {
+            let b = m
+                .binds
+                .iter()
+                .map(|(n, b)| match b {
+                    functor_templates::Bind::Unit(k, drop) => {
+                        format!("{n}={}{}", k, if *drop { "!" } else { "" })
+                    }
+                    functor_templates::Bind::Nil => format!("{n}=nil"),
+                    functor_templates::Bind::Slot(k, w) => format!("{n}={k}{w}"),
+                })
+                .collect();
+            (m.start, m.end, b)
+        })
+        .collect()
+}
+
+#[test]
+fn patterns_find_their_units() {
+    let d = defs(PAT);
+    assert!(d.diags.is_empty(), "{:?}", d.diags);
+    assert_eq!(
+        groups(&d, "a/b"),
+        vec![(0, 3, vec!["a=0!".into(), "b=2!".into()])]
+    );
+    assert_eq!(
+        groups(&d, "x + (a+b)/c"),
+        vec![(2, 5, vec!["a=2!".into(), "b=4!".into()])]
+    );
+    assert_eq!(
+        groups(&d, "/b"),
+        vec![(0, 2, vec!["a=nil".into(), "b=1!".into()])]
+    );
+    assert_eq!(
+        groups(&d, "a/"),
+        vec![(0, 2, vec!["a=0!".into(), "b=nil".into()])]
+    );
+    assert_eq!(
+        groups(&d, "d y/d x"),
+        vec![(0, 5, vec!["f=1".into(), "x=4".into()])]
+    );
+    assert_eq!(
+        groups(&d, "d/d"),
+        vec![(0, 3, vec!["f=nil".into(), "x=nil".into()])]
+    );
+    assert_eq!(
+        groups(&d, "d^2 y/d x^2"),
+        vec![(0, 5, vec!["n=0^".into(), "f=1".into(), "x=4".into()])]
+    );
+    assert_eq!(
+        groups(&d, "d^2 y/d x^3")[0].0,
+        1,
+        "H7: different powers are not a derivative"
+    );
+    assert!(groups(&d, "a + b").is_empty());
+}
+
+#[test]
+fn matching_is_fast() {
+    let d = defs(PAT);
+    let src = vec!["(a+b)/c + d y/d x + d^2 y/d x^2"; 100].join(" + ");
+    let p = parse(&src, &Names::basic());
+    let t = std::time::Instant::now();
+    let m = d.match_row(&p.row.units);
+    let ms = t.elapsed().as_secs_f64() * 1e3;
+    assert_eq!(m.len(), 300);
+    assert!(ms < 30.0, "{ms} ms for {} units", p.row.units.len());
 }

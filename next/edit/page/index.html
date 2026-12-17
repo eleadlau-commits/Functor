@@ -64,6 +64,12 @@ main{display:grid;gap:12px;padding:12px 16px;grid-template-columns:repeat(var(--
 #menu button:hover{background:#eef2f6}
 .tag,.rtag{cursor:pointer}
 .op.glyph{background:#fff;border:1px dashed #b5c0cc}
+.br.hid{display:none}
+.tpl{display:inline-flex;align-items:baseline}
+.rule{display:block;height:0;border-top:1.5px solid currentColor;width:100%;min-width:.6em}
+.pl.c:has(.rule){display:none}
+.att:has(>.pl.c .rule)>.core>.grid{justify-items:center}
+.att:has(>.pl.c .rule)>.core>.grid>.cell:first-child{justify-self:stretch;text-align:center;border-bottom:1.5px solid currentColor;padding-bottom:2px;margin-bottom:2px}
 .gl{display:inline-block;line-height:0}.gl svg{display:block;overflow:visible}
 .op.gx{font-size:9px;padding:0 2px;opacity:.75;vertical-align:.9em}.op.gx .args{font-size:12px}
 .op.gx.gtag{display:none}#field.tags .op.gx.gtag{display:inline-flex}
@@ -150,7 +156,11 @@ i.s.on::after{content:"";position:absolute;left:-1px;top:.08em;bottom:-.08em;wid
 </main>
 <script>
 const WASM_B64 = "__WASM__";
-const DEFS = `sym ?a.hat = ?a.attach(top, hat)
+const DEFS = `sym ?(a)/?(b) = (?a; ?b).grid.attach(center, rule, fit)
+sym d?f/d?x = (d ?f)/(d ?x)
+sym d^?n?f/d?x^?n = (d^?n ?f)/(d ?x^?n)
+sym rt?(a) = ?a.attach(left, radical, fit)
+sym ?a.hat = ?a.attach(top, hat)
 sym ?a.bar = ?a.attach(top, bar)
 sym ?a.ac(?b) = ?a.attach(top, ?b)
 sym ?a.not = ?a.attach(center, slash)
@@ -163,7 +173,7 @@ type marked "a marked point" = ?.ac(?m)
 vec: v, F
 frame: g
 marked: p`;
-const EXAMPLES = ["x.hat + v + g", "x.ac(dot) + y.sq", "p + p.marked(dot)", "R.bb^n", "theta.est", "in.not", "R.alphabet(bb)", "x.attach(top, hat.deform(move, 150, 0))", "g.alphabet(frak).alphabet(bold)", "square.fill", "to.clip(bottom, 50)", "to.deform(wide, 3)", "x.deform(turn, 45).deform(wide, 1.5).deform(turn, -45)", "integral.join(integral, integral)", "a.join(e)", "integral.deform(tall, 2)_0^1", "to.alphabet(frak)", "x.attach(top, arrow)", "A.attach(presub, n).attach(sup, 2)", "lim.attach(under, x to 0)", "(a + b).group^2", "f.role(func)(x)", "x.alphabet(frak)", "(A, B; C, D).connect(1.1, 1.2, f)", "integral_0^1 f(x) d x", "I_\"st\"", "x.hat_1^2", "a_(12) + b^(n+1)", "?a + ?b", "6+#", "nil_(?i)^(?j)", "(a, b; c, d).mat", "d?f/d?x", "m.frak()", "sum_(i=1)^n i^2", "e^(i pi) + 1 = 0", "integraltx"];
+const EXAMPLES = ["(a + b)/c", "d y/d x", "d^2 y/d x^2", "d/d", "1/(1 + 1/x)", "rt(x + 1)", "x.hat + v + g", "x.ac(dot) + y.sq", "p + p.marked(dot)", "R.bb^n", "theta.est", "in.not", "R.alphabet(bb)", "x.attach(top, hat.deform(move, 150, 0))", "g.alphabet(frak).alphabet(bold)", "square.fill", "to.clip(bottom, 50)", "to.deform(wide, 3)", "x.deform(turn, 45).deform(wide, 1.5).deform(turn, -45)", "integral.join(integral, integral)", "a.join(e)", "integral.deform(tall, 2)_0^1", "to.alphabet(frak)", "x.attach(top, arrow)", "A.attach(presub, n).attach(sup, 2)", "lim.attach(under, x to 0)", "(a + b).group^2", "f.role(func)(x)", "x.alphabet(frak)", "(A, B; C, D).connect(1.1, 1.2, f)", "integral_0^1 f(x) d x", "I_\"st\"", "x.hat_1^2", "a_(12) + b^(n+1)", "?a + ?b", "6+#", "nil_(?i)^(?j)", "(a, b; c, d).mat", "d?f/d?x", "m.frak()", "sum_(i=1)^n i^2", "e^(i pi) + 1 = 0", "integraltx"];
 let ex, mem, enc = new TextEncoder(), dec = new TextDecoder();
 const panes = [...document.querySelectorAll(".pane")];
 const field = document.getElementById("field"), src = document.getElementById("src");

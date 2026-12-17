@@ -505,3 +505,81 @@ fn templates_draw_but_keep_the_text() {
     e.set_defs("sym ?a.loop = ?a.loop");
     assert!(e.view(0).contains("cannot use itself"));
 }
+
+const PATTERNS: &str = "sym ?(a)/?(b) = (?a; ?b).grid.attach(center, rule, fit)\nsym d?f/d?x = (d ?f)/(d ?x)\nsym d^?n?f/d?x^?n = (d^?n ?f)/(d ?x^?n)\nsym ?a.hat = ?a.attach(top, hat)";
+
+#[test]
+fn patterns_keep_the_same_caret_places() {
+    for src in [
+        "a/b",
+        "(a+b)/c",
+        "d y/d x",
+        "d^2 y/d x^2",
+        "/b",
+        "a/",
+        "d/d",
+        "x + (a/b)/c",
+        "x.hat/y",
+    ] {
+        let plain = Editor::new(src);
+        let mut e = Editor::new(src);
+        e.set_defs(PATTERNS);
+        let a: Vec<_> = plain.stops().iter().map(|s| (s.offset, s.depth)).collect();
+        let b: Vec<_> = e.stops().iter().map(|s| (s.offset, s.depth)).collect();
+        assert_eq!(a, b, "{src}");
+        let html = e.view(functor_edit::VIEW_BOXES);
+        assert!(html.contains("tpl"), "{src}");
+        for (k, _) in a.iter().enumerate() {
+            assert!(
+                html.contains(&format!("data-k=\\\"{k}\\\"")),
+                "{src}: caret place {k} not drawn"
+            );
+        }
+    }
+}
+
+#[test]
+fn random_keys_with_templates_never_break() {
+    let mut seed: u64 = 11;
+    let mut next = move || {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed
+    };
+    let pool = [
+        "a",
+        "d",
+        "x",
+        "y",
+        "/",
+        "^",
+        "_",
+        "2",
+        "(",
+        ")",
+        " ",
+        "+",
+        ".",
+        "h",
+        "t",
+        "ArrowLeft",
+        "ArrowRight",
+        "Backspace",
+        "Home",
+        "End",
+    ];
+    for _ in 0..1500 {
+        let mut e = Editor::new("");
+        e.set_defs(PATTERNS);
+        for _ in 0..(next() % 25) {
+            e.key(pool[(next() % pool.len() as u64) as usize]);
+            let mut p = Editor::new(e.text());
+            p.set_defs("");
+            let a: Vec<_> = p.stops().iter().map(|s| (s.offset, s.depth)).collect();
+            let b: Vec<_> = e.stops().iter().map(|s| (s.offset, s.depth)).collect();
+            assert_eq!(a, b, "{:?}", e.text());
+            let _ = e.view(7);
+        }
+    }
+}

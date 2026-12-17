@@ -11,7 +11,8 @@ const BASIC: &[&str] = &[
     "Psi", "Omega", "sum", "prod", "integral", "infty", "partial", "nabla", "in", "to", "le", "ge",
     "eq", "lt", "gt", "sin", "cos", "tan", "log", "ln", "exp", "lim", "max", "min", "sup", "inf",
     "hat", "bar", "dot", "tilde", "arrow", "circle", "square", "slash", "cdot", "times", "plus",
-    "minus", "implies", "iff", "forall", "exists",
+    "minus", "implies", "iff", "forall", "exists", "rule", "radical", "lparen", "rparen", "lbrace",
+    "rbrace", "lbracket", "rbracket",
 ];
 
 impl Names {

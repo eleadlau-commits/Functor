@@ -1,4 +1,6 @@
-use functor_templates::Defs;
+use std::collections::HashMap;
+
+use functor_templates::{respan_row, Bind, Defs, Match};
 use functor_units::{Base, Body, Diag, Level, Row, Span, Unit};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -67,6 +69,9 @@ struct W<'a> {
     sel: Option<(usize, usize, usize)>,
     quiet: bool,
     defs: &'a Defs,
+    binds: Vec<HashMap<String, String>>,
+    hide_br: bool,
+    tpl_depth: usize,
 }
 
 pub fn layout(
@@ -88,6 +93,9 @@ pub fn layout(
         sel,
         quiet: false,
         defs,
+        binds: Vec::new(),
+        hide_br: false,
+        tpl_depth: 0,
     };
     w.row(row, 0, Cont::Top);
     Layout {
@@ -176,6 +184,13 @@ pub fn glyph(name: &str) -> Option<&'static str> {
         "slash" => "/",
         "square" => "□",
         "circle" => "○",
+        "radical" => "√",
+        "lparen" => "(",
+        "rparen" => ")",
+        "lbrace" => "{",
+        "rbrace" => "}",
+        "lbracket" => "[",
+        "rbracket" => "]",
         _ => return None,
     })
 }
@@ -237,7 +252,21 @@ impl<'a> W<'a> {
             .first()
             .map(|u| u.span.start)
             .unwrap_or(row.span.start);
-        for u in &row.units {
+        let matches = if self.tpl_depth > 8 {
+            Vec::new()
+        } else {
+            self.defs.match_row(&row.units)
+        };
+        let mut next_match = matches.into_iter().peekable();
+        let mut idx = 0;
+        while idx < row.units.len() {
+            if next_match.peek().is_some_and(|m| m.start == idx) {
+                let m = next_match.next().unwrap();
+                self.group(row, &m, depth, cont, &mut before, &mut offset);
+                idx = m.end;
+                continue;
+            }
+            let u = &row.units[idx];
             let k = self.push(Stop {
                 offset,
                 depth,
@@ -249,6 +278,7 @@ impl<'a> W<'a> {
             self.unit(u, depth, k);
             before = Some(before_of(u));
             offset = u.span.end;
+            idx += 1;
         }
         self.push(Stop {
             offset: if row.units.is_empty() {
@@ -266,6 +296,103 @@ impl<'a> W<'a> {
         if self.want {
             self.html.push_str("</span>");
         }
+    }
+
+    fn group(
+        &mut self,
+        row: &Row,
+        m: &Match,
+        depth: usize,
+        cont: Cont,
+        before: &mut Option<Before>,
+        offset: &mut usize,
+    ) {
+        let mut captured: HashMap<String, String> = HashMap::new();
+        let mut pending = String::new();
+        let mut last: Option<String> = None;
+        for j in m.start..m.end {
+            let u = &row.units[j];
+            let saved = std::mem::take(&mut self.html);
+            let k = self.push(Stop {
+                offset: *offset,
+                depth,
+                cont,
+                row: row.span,
+                before: *before,
+                next: Some(u.span.start),
+            });
+            let marker = std::mem::take(&mut self.html);
+            let hole = m.binds.iter().find_map(|(n, b)| match b {
+                Bind::Unit(i, drop) if *i == j => Some((n.clone(), *drop)),
+                _ => None,
+            });
+            match hole {
+                Some((name, drop)) => {
+                    self.hide_br = drop;
+                    self.unit(u, depth, k);
+                    self.hide_br = false;
+                    let body = std::mem::take(&mut self.html);
+                    captured.insert(name.clone(), format!("{pending}{marker}{body}"));
+                    pending.clear();
+                    last = Some(name);
+                }
+                None => {
+                    for (n, b) in &m.binds {
+                        if let Bind::Slot(i, which) = b {
+                            if *i == j {
+                                let h = self.slot_html(u, *which, depth);
+                                captured.insert(n.clone(), h);
+                            }
+                        }
+                    }
+                    match last.as_ref().and_then(|l| captured.get_mut(l)) {
+                        Some(c) => c.push_str(&marker),
+                        None => pending.push_str(&marker),
+                    }
+                }
+            }
+            self.html = saved;
+            *before = Some(before_of(u));
+            *offset = u.span.end;
+        }
+        let span = Span {
+            start: row.units[m.start].span.start,
+            end: row.units[m.end - 1].span.end,
+        };
+        let rhs = respan_row(m.rhs, span);
+        if self.want {
+            self.html
+                .push_str(&format!("<span class=\"tpl\">{pending}"));
+        }
+        self.binds.push(captured);
+        let was = self.quiet;
+        self.quiet = true;
+        self.tpl_depth += 1;
+        self.row(&rhs, depth + 1, cont);
+        self.tpl_depth -= 1;
+        self.quiet = was;
+        self.binds.pop();
+        if self.want {
+            self.html.push_str("</span>");
+        }
+    }
+
+    fn slot_html(&mut self, u: &Unit, which: char, depth: usize) -> String {
+        let body = if which == '_' { &u.sub } else { &u.sup };
+        let Some(b) = body else { return String::new() };
+        let (mark, grouped, end) = self.slot_info(u, which);
+        let saved = std::mem::take(&mut self.html);
+        self.body(
+            b,
+            depth + 1,
+            Cont::Slot {
+                owner: u.span,
+                mark,
+                grouped,
+                end,
+            },
+        );
+        std::mem::replace(&mut self.html, saved)
     }
 
     fn body(&mut self, b: &Body, depth: usize, cont: Cont) {
@@ -303,6 +430,21 @@ impl<'a> W<'a> {
     }
 
     fn unit(&mut self, u: &Unit, depth: usize, kb: usize) {
+        let bound_hole = self.quiet
+            && matches!(&u.base, Base::Hole(h) if self.binds.last().is_some_and(|b| b.contains_key(h)));
+        let effs = self.defs.effective(u);
+        let grid_here = effs.iter().any(|e| e.op.name == "grid");
+        let hid_br = std::mem::take(&mut self.hide_br)
+            && u.chain.is_empty()
+            && !u.has_slots()
+            && matches!(
+                &u.base,
+                Base::Bracket {
+                    open: '(',
+                    body: Body::Row(_),
+                    ..
+                }
+            );
         let open = self.want;
         if open {
             let gap = if u.glued { "" } else { " gap" };
@@ -340,6 +482,11 @@ impl<'a> W<'a> {
                 if open {
                     self.html
                         .push_str("<span class=\"nil\" title=\"nil\"></span>");
+                }
+            }
+            Base::Name(n) if n == "rule" => {
+                if open {
+                    self.html.push_str("<span class=\"rule\"></span>");
                 }
             }
             Base::Name(n) => {
@@ -384,6 +531,13 @@ impl<'a> W<'a> {
                 if open {
                     self.html
                         .push_str(&format!("<span class=\"wd\">{}</span>", esc(wd)));
+                }
+            }
+            Base::Hole(h) if self.quiet && self.binds.last().is_some_and(|b| b.contains_key(h)) => {
+                if open {
+                    let got = self.binds.last_mut().unwrap().get_mut(h).unwrap();
+                    let html = std::mem::replace(got, strip_stops(got));
+                    self.html.push_str(&html);
                 }
             }
             Base::Hole(h) => {
@@ -448,9 +602,10 @@ impl<'a> W<'a> {
                 close: c,
                 body,
             } => {
+                let hid = if hid_br || grid_here { " hid" } else { "" };
                 if open {
                     self.html.push_str(&format!(
-                        "<span class=\"br\">{}</span>",
+                        "<span class=\"br{hid}\">{}</span>",
                         esc(&o.to_string())
                     ));
                 }
@@ -468,13 +623,12 @@ impl<'a> W<'a> {
                 );
                 if open {
                     self.html.push_str(&format!(
-                        "<span class=\"br\">{}</span>",
+                        "<span class=\"br{hid}\">{}</span>",
                         esc(&c.to_string())
                     ));
                 }
             }
         }
-        let effs = self.defs.effective(u);
         let eff_unit = Unit {
             chain: effs.iter().map(|e| e.op.clone()).collect(),
             ..u.clone()
@@ -601,6 +755,7 @@ impl<'a> W<'a> {
                         .collect();
                     format!("{cur}<span class=\"op cn\"><b>connect</b><span class=\"args\">{inner}</span></span>")
                 }
+                "grid" if parts.is_empty() => cur,
                 "grid" => format!("{cur}<span class=\"op\"><b>grid</b>{}</span>", args_html(&parts)),
                 g if functor_glyphs::is_glyph_op(g) => {
                     let bad = glyph_err.as_ref().filter(|e| e.op == k);
@@ -636,7 +791,7 @@ impl<'a> W<'a> {
         if open {
             self.html.push_str("</span>");
         }
-        if u.sub.is_some() || u.sup.is_some() {
+        if !bound_hole && (u.sub.is_some() || u.sup.is_some()) {
             if open {
                 self.html.push_str("<span class=\"sc\">");
             }
@@ -707,6 +862,22 @@ impl<'a> W<'a> {
         }
         (mark, grouped, end)
     }
+}
+
+fn strip_stops(h: &str) -> String {
+    let mut out = String::with_capacity(h.len());
+    let mut rest = h;
+    while let Some(i) = rest.find("<i class=\"s") {
+        out.push_str(&rest[..i]);
+        match rest[i..].find("</i>") {
+            Some(e) => rest = &rest[i + e + 4..],
+            None => {
+                rest = "";
+            }
+        }
+    }
+    out.push_str(rest);
+    out
 }
 
 fn base_end(u: &Unit) -> usize {
