@@ -2,7 +2,7 @@ mod layout;
 
 pub use layout::{glyph, layout, value_arg, Before, Cont, Kind, Layout, Stop, ANCHORS, ROLES};
 
-use functor_templates::Defs;
+use functor_templates::{Bind, Defs};
 use functor_units::{
     outline, parse, print, to_json, Base, Body, Diag, Names, Parsed, Row, Span, Unit,
 };
@@ -1304,7 +1304,13 @@ impl Editor {
             }
             Some(b) => match b.kind {
                 Kind::Open => {
-                    self.step(-1);
+                    if let Some([l, r]) = self.unwrap_cut(s.row, b.span) {
+                        self.splice(r.0, r.1, "");
+                        self.splice(l.0, l.1, "");
+                        self.go(r.0 - (l.1 - l.0), depth);
+                    } else {
+                        self.step(-1);
+                    }
                     false
                 }
                 Kind::ChainOp(op) => {
@@ -1318,6 +1324,12 @@ impl Editor {
                     self.run == Some(at)
                 }
                 Kind::Leaf => {
+                    if let Some([l, r]) = self.unwrap_cut(s.row, b.span) {
+                        self.splice(r.0, r.1, "");
+                        self.splice(l.0, l.1, "");
+                        self.go(r.0 - (l.1 - l.0), depth);
+                        return false;
+                    }
                     let was_run = self.run == Some(at) && b.letter;
                     self.remove(b.span.start, b.span.end, depth);
                     if was_run && self.prev_char(self.caret.offset).map(word).unwrap_or(false) {
@@ -1327,6 +1339,49 @@ impl Editor {
                     false
                 }
             },
+        }
+    }
+
+    fn unwrap_cut(&self, row: Span, span: Span) -> Option<[(usize, usize); 2]> {
+        let row = find_row(&self.parsed.row, row)?;
+        let i = row.units.iter().position(|u| u.span == span)?;
+        let u = &row.units[i];
+        let call =
+            i > 0 && u.glued && matches!(row.units[i - 1].base, Base::Name(_) | Base::Letter(_));
+        for m in self.defs.match_row(&row.units) {
+            if m.end != i + 1 && !(m.start..m.end).contains(&i) {
+                continue;
+            }
+            if m.binds
+                .iter()
+                .any(|(_, b)| matches!(b, Bind::Unit(k, true) if *k == i))
+            {
+                return None;
+            }
+            if m.end == i + 1 && m.binds.len() == 1 {
+                let (a, e) = match m.binds[0].1 {
+                    Bind::Unit(k, _) => (k, k + 1),
+                    Bind::Run(a, e) => (a, e),
+                    _ => return None,
+                };
+                if a > m.start && e < m.end {
+                    let left = (row.units[m.start].span.start, row.units[a].span.start);
+                    let right = (row.units[e - 1].span.end, row.units[m.end - 1].span.end);
+                    return Some([left, right]);
+                }
+            }
+        }
+        match &u.base {
+            Base::Bracket {
+                open: '(' | '[' | '{',
+                body: Body::Row(inner),
+                ..
+            } if !call && u.chain.is_empty() && !u.has_slots() && !inner.units.is_empty() => {
+                let first = inner.units.first()?.span.start;
+                let last = inner.units.last()?.span.end;
+                Some([(u.span.start, first), (last, u.span.end)])
+            }
+            _ => None,
         }
     }
 

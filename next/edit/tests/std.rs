@@ -206,3 +206,25 @@ fn a_template_needs_its_full_shape() {
         .view(functor_edit::VIEW_BOXES)
         .contains("op gx err"));
 }
+
+#[test]
+fn backspace_after_a_pair_removes_the_pair() {
+    for (src, out) in [
+        ("(b)", "b"),
+        ("a + (b + c)", "a + b + c"),
+        ("[a, b]", "a, b"),
+        ("|a|", "a"),
+        ("|a + b|", "a + b"),
+        ("||v||", "v"),
+        ("x + |sin(x)|", "x + sin(x)"),
+        ("sin(x)", "sin(x)"),
+        ("f(x)", "f(x)"),
+    ] {
+        let mut e = Editor::new(src);
+        e.key("End");
+        e.key("Backspace");
+        assert_eq!(e.text(), out, "{src}");
+        e.key("Undo");
+        assert_eq!(e.text(), src, "{src}");
+    }
+}
