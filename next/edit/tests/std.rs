@@ -15,11 +15,11 @@ const CORPUS: &[&str] = &[
     "Hom(X, Y) + End V + Aut G + GL_n + SL_2 + Spec R + Ext^1 + Tor_1 + id_X + im f + coker f + Re z + Im z",
     "a mod n",
     "(a + b)/c + 1/(1 + 1/x)",
-    "d y/d x + d^2 y/d x^2 + partial f/partial x + partial^2 f/partial x^2",
+    "(d y)/(d x) + (d^2 y)/(d x^2) + (partial f)/(partial x) + d/d + d/(d x)",
     "rt(x + 1) + rt_3 x",
     "(x + 1).paren + (x).brack + (x).brace + (u, v).angle",
     "x.abs + v.norm + x.fl + x.ce + |x| + ||v||",
-    "|a + b| + ||u - v|| + |a/b| + |sin x| + d f(x)/d x",
+    "|a + b| + ||u - v|| + |a/b| + |sin x|",
     "(a, b; c, d).mat + (a, b; c, d).bmat + (a, b; c, d).vmat",
     "(x, x > 0; -x, x <= 0).cases",
     "(n; k).ch",
@@ -112,7 +112,8 @@ fn typed_source_without_brackets_gets_a_warning() {
         ("sin(2x)/3", false),
         ("|sin x| + n!", false),
         ("x + (2y)/3", false),
-        ("d y/d x", false),
+        ("(d y)/(d x)", false),
+        ("d y/d x", true),
     ] {
         let e = Editor::new(src);
         let w = e

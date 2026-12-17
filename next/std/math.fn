@@ -57,10 +57,6 @@ type vec "a vector" = ?.arrow
 type est "an estimate" = ?.hat
 
 sym ?(a)/?(b) = (?a; ?b).grid.attach(center, rule, fit)
-sym d?f/d?x = (d ?f)/(d ?x)
-sym d^?n?f/d?x^?n = (d^?n ?f)/(d ?x^?n)
-sym partial?f/partial?x = (partial ?f)/(partial ?x)
-sym partial^?n?f/partial?x^?n = (partial^?n ?f)/(partial ?x^?n)
 sym rt?(a) = ?a.attach(left, radical, fit)
 sym rt_?n?(a) = ?a.attach(left, radical, fit).attach(presup, ?n)
 

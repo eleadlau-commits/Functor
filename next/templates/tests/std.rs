@@ -98,7 +98,6 @@ fn a_hole_between_two_anchors_takes_the_run() {
         ("|a + b|", 0, 5, "abs"),
         ("||u - v||", 0, 7, "norm"),
         ("|a| + |b|", 0, 3, "abs"),
-        ("d f(x)/d x", 0, 6, ""),
         ("f(x)/g(x)", 0, 5, "grid"),
         ("sin(x)/2", 0, 4, "grid"),
         ("f (x)/g (x)", 0, 5, "grid"),
