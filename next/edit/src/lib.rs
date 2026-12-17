@@ -29,6 +29,7 @@ pub struct Editor {
     stops: Vec<Stop>,
     defs: Defs,
     defs_text: String,
+    use_std: bool,
 }
 
 pub const VIEW_BOXES: u32 = 1;
@@ -94,6 +95,7 @@ impl Editor {
             stops: Vec::new(),
             defs,
             defs_text: String::new(),
+            use_std: true,
         };
         e.refresh();
         e.caret = e
@@ -141,7 +143,7 @@ impl Editor {
                 self.names.add(n);
             }
         }
-        self.defs = Defs::with_std(&self.defs_text, &self.names);
+        self.defs = self.make_defs();
         self.refresh();
         self.settle();
     }
@@ -151,9 +153,24 @@ impl Editor {
         for n in Defs::member_names(text) {
             self.names.add(&n);
         }
-        self.defs = Defs::with_std(text, &self.names);
+        self.defs = self.make_defs();
         self.refresh();
         self.settle();
+    }
+
+    pub fn set_std(&mut self, on: bool) {
+        self.use_std = on;
+        self.defs = self.make_defs();
+        self.refresh();
+        self.settle();
+    }
+
+    fn make_defs(&self) -> Defs {
+        if self.use_std {
+            Defs::with_std(&self.defs_text, &self.names)
+        } else {
+            Defs::parse(&self.defs_text, &self.names)
+        }
     }
 
     pub fn def_diags(&self) -> String {

@@ -313,7 +313,54 @@ impl<'a> W<'a> {
         let mut captured: HashMap<String, String> = HashMap::new();
         let mut pending = String::new();
         let mut last: Option<String> = None;
-        for j in m.start..m.end {
+        let mut j = m.start;
+        while j < m.end {
+            let run = m.binds.iter().find_map(|(n, b)| match *b {
+                Bind::Run(s, e) if s == j => Some((n.clone(), e)),
+                _ => None,
+            });
+            if let Some((name, e)) = run {
+                let saved = std::mem::take(&mut self.html);
+                let defs = self.defs;
+                let inner: Vec<_> = if self.tpl_depth > 8 {
+                    Vec::new()
+                } else {
+                    defs.match_row(&row.units[j..e])
+                        .iter()
+                        .map(|x| x.shifted(j))
+                        .collect()
+                };
+                let mut it = inner.into_iter().peekable();
+                let mut i = j;
+                while i < e {
+                    if it.peek().is_some_and(|x| x.start == i) {
+                        let x = it.next().unwrap();
+                        self.group(row, &x, depth, cont, before, offset);
+                        i = x.end;
+                        continue;
+                    }
+                    let u = &row.units[i];
+                    let k = self.push(Stop {
+                        offset: *offset,
+                        depth,
+                        cont,
+                        row: row.span,
+                        before: *before,
+                        next: Some(u.span.start),
+                    });
+                    self.has_next = i + 1 < e;
+                    self.unit(u, depth, k);
+                    *before = Some(before_of(u));
+                    *offset = u.span.end;
+                    i += 1;
+                }
+                let body = std::mem::replace(&mut self.html, saved);
+                captured.insert(name.clone(), format!("{pending}{body}"));
+                pending.clear();
+                last = Some(name);
+                j = e;
+                continue;
+            }
             let u = &row.units[j];
             let saved = std::mem::take(&mut self.html);
             let k = self.push(Stop {
@@ -357,6 +404,7 @@ impl<'a> W<'a> {
             self.html = saved;
             *before = Some(before_of(u));
             *offset = u.span.end;
+            j += 1;
         }
         let span = Span {
             start: row.units[m.start].span.start,

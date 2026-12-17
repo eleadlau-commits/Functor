@@ -520,8 +520,13 @@ fn patterns_keep_the_same_caret_places() {
         "d/d",
         "x + (a/b)/c",
         "x.hat/y",
+        "|a + b|",
+        "||u - v|| + |a/b|",
+        "|sin x|",
+        "a != b",
     ] {
-        let plain = Editor::new(src);
+        let mut plain = Editor::new(src);
+        plain.set_std(false);
         let mut e = Editor::new(src);
         e.set_defs(PATTERNS);
         let a: Vec<_> = plain.stops().iter().map(|s| (s.offset, s.depth)).collect();
@@ -550,6 +555,7 @@ fn random_keys_with_templates_never_break() {
     let pool = [
         "a",
         "d",
+        "|",
         "x",
         "y",
         "/",
@@ -575,7 +581,7 @@ fn random_keys_with_templates_never_break() {
         for _ in 0..(next() % 25) {
             e.key(pool[(next() % pool.len() as u64) as usize]);
             let mut p = Editor::new(e.text());
-            p.set_defs("");
+            p.set_std(false);
             let a: Vec<_> = p.stops().iter().map(|s| (s.offset, s.depth)).collect();
             let b: Vec<_> = e.stops().iter().map(|s| (s.offset, s.depth)).collect();
             assert_eq!(a, b, "{:?}", e.text());

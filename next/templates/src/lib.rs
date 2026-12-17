@@ -54,6 +54,7 @@ pub struct Pattern {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Bind {
     Unit(usize, bool),
+    Run(usize, usize),
     Nil,
     Slot(usize, char),
 }
@@ -64,6 +65,30 @@ pub struct Match<'a> {
     pub end: usize,
     pub binds: Vec<(String, Bind)>,
     pub rhs: &'a Row,
+}
+
+impl Match<'_> {
+    pub fn shifted(&self, by: usize) -> Self {
+        let binds = self
+            .binds
+            .iter()
+            .map(|(n, b)| {
+                let b = match *b {
+                    Bind::Unit(i, d) => Bind::Unit(i + by, d),
+                    Bind::Run(a, e) => Bind::Run(a + by, e + by),
+                    Bind::Slot(i, w) => Bind::Slot(i + by, w),
+                    Bind::Nil => Bind::Nil,
+                };
+                (n.clone(), b)
+            })
+            .collect();
+        Match {
+            start: self.start + by,
+            end: self.end + by,
+            binds,
+            rhs: self.rhs,
+        }
+    }
 }
 
 #[derive(Default)]
@@ -1159,6 +1184,23 @@ fn try_match<'a>(p: &'a Pattern, units: &[Unit], start: usize) -> Option<Match<'
                         !next_anchor.is_some_and(|a| anchor_eq(a, u, j, &mut binds.clone(), units))
                     }
                 };
+                let enclosed = slots.is_empty()
+                    && k > 0
+                    && matches!(p.items[k - 1], PItem::Anchor(_))
+                    && matches!(p.items.get(k + 1), Some(PItem::Anchor(_)));
+                if enclosed && take {
+                    let close = next_anchor?;
+                    let e = (j + 1..units.len())
+                        .find(|&e| anchor_eq(close, &units[e], e, &mut binds.clone(), units))?;
+                    if e - j > 1 {
+                        if binds.iter().any(|(n, _)| n == name) {
+                            return None;
+                        }
+                        binds.push((name.clone(), Bind::Run(j, e)));
+                        j = e;
+                        continue;
+                    }
+                }
                 if !slots.is_empty() {
                     if !take {
                         return None;

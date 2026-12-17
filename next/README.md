@@ -38,6 +38,8 @@ key ──▶ functor-edit ──▶ source text ──▶ functor-units parse �
 
 On a symbol (not a letter, digit or Greek letter), `alphabet` first looks for a drawn form of the symbol. If there is none, `bold` makes the outline heavier, `italic` slants it, `up` keeps it, and the other alphabets give an error. A diagonal stretch is `turn`, then `wide`, then `turn` back.
 
+A pattern hole between two fixed parts takes every unit up to the closing part: `|a + b|` is one abs, and `d f(x)/d x` is one derivative. Other holes take one unit.
+
 A template written `?(a).name`, such as `?(a).fl`, drops the round brackets of its unit: `(x + 1).fl` shows ⌊x + 1⌋. In a definition line, `=` with a space on each side splits the two sides, so `sym != = ne` works.
 
 A primitive takes a number only when no answer can be computed. Placement is automatic. To nudge a placed unit, move its glyph: `x.attach(top, hat.deform(move, 30, 0))`. `move` shifts the ink and keeps the box.

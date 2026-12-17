@@ -89,3 +89,24 @@ fn fences_drop_the_round_brackets() {
     let u = &functor_units::parse("(x + 1).hat", &n).row.units[0];
     assert!(!d.drops_brackets(u));
 }
+
+#[test]
+fn a_hole_between_two_anchors_takes_the_run() {
+    let n = names();
+    let d = Defs::with_std("", &n);
+    let cases = [
+        ("|a + b|", 0, 5, "abs"),
+        ("||u - v||", 0, 7, "norm"),
+        ("|a| + |b|", 0, 3, "abs"),
+        ("d f(x)/d x", 0, 6, ""),
+    ];
+    for (src, start, end, op) in cases {
+        let row = functor_units::parse(src, &n).row;
+        let m = d.match_row(&row.units);
+        assert!(!m.is_empty(), "{src}");
+        assert_eq!((m[0].start, m[0].end), (start, end), "{src}");
+        assert!(functor_units::print(m[0].rhs).contains(op), "{src}");
+    }
+    let row = functor_units::parse("|a + b", &n).row;
+    assert!(d.match_row(&row.units).is_empty());
+}

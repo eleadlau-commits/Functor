@@ -19,6 +19,7 @@ const CORPUS: &[&str] = &[
     "rt(x + 1) + rt_3 x",
     "(x + 1).paren + (x).brack + (x).brace + (u, v).angle",
     "x.abs + v.norm + x.fl + x.ce + |x| + ||v||",
+    "|a + b| + ||u - v|| + |a/b| + |sin x| + d f(x)/d x",
     "(a, b; c, d).mat + (a, b; c, d).bmat + (a, b; c, d).vmat",
     "(x, x > 0; -x, x <= 0).cases",
     "(n; k).ch",
