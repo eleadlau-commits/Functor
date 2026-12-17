@@ -47,6 +47,12 @@ large: sum, prod, coprod, integral, oint, bigcup, bigcap, bigoplus, bigotimes
 type name "an upright name" = ?.alphabet(up).role(func)
 name: Hom, End, Aut, Iso, Ext, Tor, GL, SL, SO, SU, Sp, PGL, Spec, Proj, Set, Grp, Ab, Ring, Top, Vect, Mod, Cat, id, im, coker, Im, Re, mod
 
+type rel "a relation" = ?.role(rel)
+rel: eq, lt, gt, le, ge, ne, to, in, approx, equiv, cong, sim, simeq, propto, subset, subseteq, supset, supseteq, mapsto, implies, iff, perp, parallel, prec, succ
+
+type bin "a binary operation" = ?.role(bin)
+bin: plus, minus, times, cdot, div, pm, mp, cup, cap, setminus, circ, wedge, vee
+
 type vec "a vector" = ?.arrow
 type est "an estimate" = ?.hat
 

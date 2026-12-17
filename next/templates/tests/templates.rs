@@ -189,10 +189,11 @@ fn patterns_find_their_units() {
         groups(&d, "d^2 y/d x^2"),
         vec![(0, 5, vec!["n=0^".into(), "f=1".into(), "x=4".into()])]
     );
-    assert_eq!(
-        groups(&d, "d^2 y/d x^3")[0].0,
-        1,
-        "H7: different powers are not a derivative"
+    let g = groups(&d, "d^2 y/d x^3");
+    assert_eq!(g[0].0, 0);
+    assert!(
+        !g[0].2.iter().any(|b| b.starts_with("f=")),
+        "H7: different powers are not a derivative: {g:?}"
     );
     assert!(groups(&d, "a + b").is_empty());
 }
@@ -235,6 +236,18 @@ fn functions_take_the_next_unit() {
         (
             "sin tan x",
             "sin.alphabet(up).role(func).attach(next, tan.alphabet(up).role(func).attach(next, x))",
+        ),
+        (
+            "sin 2 x + 1",
+            "sin.alphabet(up).role(func).attach(next, 2 x) + 1",
+        ),
+        (
+            "sin x tan x",
+            "sin.alphabet(up).role(func).attach(next, x) tan.alphabet(up).role(func).attach(next, x)",
+        ),
+        (
+            "sin(x) y",
+            "sin.alphabet(up).role(func).attach(next, (x)) y",
         ),
     ] {
         assert_eq!(expand_row(&d, src), out, "{src}");

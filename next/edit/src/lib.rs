@@ -126,7 +126,7 @@ impl Editor {
     }
 
     pub fn canonical(&self) -> String {
-        print(&self.parsed.row)
+        print(&self.defs.canonical(&self.parsed.row))
     }
 
     pub fn outline(&self) -> String {

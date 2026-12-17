@@ -73,3 +73,29 @@ fn std_costs_little() {
     drop(e);
     assert!(load.as_millis() < 200);
 }
+
+#[test]
+fn canonical_shows_the_grouping() {
+    for (src, out) in [
+        ("sin 2x", "sin(2x)"),
+        ("sin 2 pi x + 1", "sin(2 pi x) + 1"),
+        ("sin x/2", "(sin x)/2"),
+        ("sin x/sin y", "(sin x)/(sin y)"),
+        ("sin |x|", "sin(|x|)"),
+        ("sin x cos x", "sin x cos x"),
+        ("f (x)/g (x)", "f(x)/g(x)"),
+        ("2x/3", "(2x)/3"),
+        ("1/2 x", "1/(2 x)"),
+        ("x + 2y/3", "x + (2y)/3"),
+        ("|a + b|", "|(a + b)|"),
+        ("||u - v||", "||(u - v)||"),
+        ("rt 2x + 1", "rt(2x) + 1"),
+        ("lim_(x to 0) (sin x)/x", "lim_(x to 0) (sin x)/x"),
+        ("d y/d x + 1", "d y/d x + 1"),
+        ("a_45", "a_45"),
+    ] {
+        let c = Editor::new(src).canonical();
+        assert_eq!(c, out, "{src}");
+        assert_eq!(Editor::new(&c).canonical(), c, "{src} is not stable");
+    }
+}

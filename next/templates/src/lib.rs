@@ -64,6 +64,7 @@ pub struct Match<'a> {
     pub start: usize,
     pub end: usize,
     pub binds: Vec<(String, Bind)>,
+    pub nil_at: Vec<(String, usize)>,
     pub rhs: &'a Row,
 }
 
@@ -86,6 +87,11 @@ impl Match<'_> {
             start: self.start + by,
             end: self.end + by,
             binds,
+            nil_at: self
+                .nil_at
+                .iter()
+                .map(|(n, j)| (n.clone(), j + by))
+                .collect(),
             rhs: self.rhs,
         }
     }
@@ -660,11 +666,12 @@ impl Defs {
         if self.patterns.is_empty() {
             return out;
         }
+        let stops: Vec<bool> = units.iter().map(|u| self.is_stop(u)).collect();
         let mut i = 0;
         while i < units.len() {
             let mut best: Option<(Match, usize)> = None;
             for p in &self.patterns {
-                if let Some(m) = try_match(p, units, i) {
+                if let Some(m) = try_match(p, units, i, &stops) {
                     let fixed = p
                         .items
                         .iter()
@@ -1002,13 +1009,25 @@ impl Defs {
         if !self.takes_next(u) || i + 1 >= units.len() {
             return (e, i + 1);
         }
-        let (nx, j) = self.take(units, i + 1);
-        let span = units[i + 1].span;
+        let (nx, mut j) = self.take(units, i + 1);
+        let mut run = vec![nx];
+        let call = matches!(units[i + 1].base, Base::Bracket { open: '(', .. });
+        if !call {
+            while j < units.len() && !self.ends_input(&units[j]) {
+                let (x, k) = self.take(units, j);
+                run.push(x);
+                j = k;
+            }
+        }
+        let span = Span {
+            start: units[i + 1].span.start,
+            end: units[j - 1].span.end,
+        };
         for op in e.chain.iter_mut() {
             if is_next_attach(op) {
                 if let Some(a) = op.args.as_mut() {
                     a[1] = Row {
-                        units: vec![nx.clone()],
+                        units: run.clone(),
                         span,
                     };
                 }
@@ -1016,6 +1035,169 @@ impl Defs {
         }
         (e, j)
     }
+
+    fn input_end(&self, units: &[Unit], i: usize) -> (usize, usize) {
+        if !self.takes_next(&units[i]) || i + 1 >= units.len() {
+            return (i + 1, 0);
+        }
+        let (mut j, _) = self.input_end(units, i + 1);
+        let mut items = 1;
+        if matches!(units[i + 1].base, Base::Bracket { open: '(', .. }) {
+            return (j, items);
+        }
+        while j < units.len() && !self.ends_input(&units[j]) {
+            j = self.input_end(units, j).0;
+            items += 1;
+        }
+        (j, items)
+    }
+
+    pub fn canonical(&self, row: &Row) -> Row {
+        self.canon_row(row, 0)
+    }
+
+    fn canon_body(&self, b: &Body, depth: usize) -> Body {
+        match b {
+            Body::Row(r) => Body::Row(self.canon_row(r, depth + 1)),
+            Body::Grid(g) => Body::Grid(
+                g.iter()
+                    .map(|r| r.iter().map(|c| self.canon_row(c, depth + 1)).collect())
+                    .collect(),
+            ),
+        }
+    }
+
+    fn canon_unit(&self, u: &Unit, depth: usize) -> Unit {
+        let mut u = u.clone();
+        if let Base::Bracket { body, .. } = &mut u.base {
+            *body = self.canon_body(body, depth);
+        }
+        u.sub = u.sub.as_ref().map(|b| self.canon_body(b, depth));
+        u.sup = u.sup.as_ref().map(|b| self.canon_body(b, depth));
+        for op in u.chain.iter_mut() {
+            if let Some(a) = op.args.as_mut() {
+                for r in a.iter_mut() {
+                    *r = self.canon_row(r, depth + 1);
+                }
+            }
+        }
+        u
+    }
+
+    fn canon_row(&self, row: &Row, depth: usize) -> Row {
+        let mut units: Vec<Unit> = row
+            .units
+            .iter()
+            .map(|u| self.canon_unit(u, depth))
+            .collect();
+        if depth < 16 {
+            let mut runs: Vec<(usize, usize)> = self
+                .match_row(&units)
+                .iter()
+                .flat_map(|m| {
+                    m.binds.iter().filter_map(|(_, b)| match *b {
+                        Bind::Run(s, e) => Some((s, e)),
+                        _ => None,
+                    })
+                })
+                .collect();
+            runs.sort_by_key(|b| std::cmp::Reverse(b.0));
+            for (s, e) in runs {
+                if e == s + 2 && is_call(&units, s) {
+                    units[s + 1].glued = true;
+                } else {
+                    wrap(&mut units, s, e);
+                    if s > 0 && matches!(units[s - 1].base, Base::Name(_) | Base::Letter(_)) {
+                        units[s].glued = true;
+                    }
+                    units[s] = self.canon_unit(&units[s], depth);
+                }
+            }
+        }
+        let mut i = 0;
+        while i < units.len() {
+            if self.takes_next(&units[i]) && i + 1 < units.len() {
+                let (j, items) = self.input_end(&units, i);
+                if items > 1 {
+                    wrap(&mut units, i + 1, j);
+                    units[i + 1].glued = true;
+                } else if matches!(units[i + 1].base, Base::Bracket { open: '(', .. }) {
+                    units[i + 1].glued = true;
+                }
+            }
+            i += 1;
+        }
+        Row {
+            units,
+            span: row.span,
+        }
+    }
+
+    pub fn role_of(&self, u: &Unit) -> Option<String> {
+        if self.type_of(&u.base).is_none() && u.chain.is_empty() {
+            return None;
+        }
+        self.effective(u).iter().rev().find_map(|e| {
+            if e.op.name != "role" {
+                return None;
+            }
+            e.op.args
+                .as_ref()
+                .and_then(|a| a.first())
+                .and_then(single)
+                .and_then(|x| match &x.base {
+                    Base::Word(w) | Base::Name(w) => Some(w.clone()),
+                    _ => None,
+                })
+        })
+    }
+
+    pub fn is_stop(&self, u: &Unit) -> bool {
+        match self.role_of(u).as_deref() {
+            Some(r) => matches!(r, "bin" | "rel" | "punct" | "large"),
+            None => is_operator(u),
+        }
+    }
+
+    fn ends_input(&self, u: &Unit) -> bool {
+        self.takes_next(u) || self.is_stop(u)
+    }
+}
+
+fn is_operator(u: &Unit) -> bool {
+    match &u.base {
+        Base::Sign(c) => matches!(c, '+' | '-' | '=' | '<' | '>' | ',' | ';' | ':' | '/'),
+        _ => false,
+    }
+}
+
+fn wrap(units: &mut Vec<Unit>, s: usize, e: usize) {
+    let span = Span {
+        start: units[s].span.start,
+        end: units[e - 1].span.end,
+    };
+    let glued = units[s].glued;
+    let inner: Vec<Unit> = units.drain(s..e).collect();
+    let mut b = Unit::new(
+        Base::Bracket {
+            open: '(',
+            close: ')',
+            body: Body::Row(Row { units: inner, span }),
+        },
+        span,
+    );
+    b.glued = glued;
+    units.insert(s, b);
+}
+
+fn is_call(units: &[Unit], j: usize) -> bool {
+    let u = &units[j];
+    matches!(u.base, Base::Letter(_) | Base::Name(_))
+        && u.chain.is_empty()
+        && !u.has_slots()
+        && units
+            .get(j + 1)
+            .is_some_and(|b| matches!(b.base, Base::Bracket { open: '(', .. }))
 }
 
 fn is_next_attach(op: &Op) -> bool {
@@ -1161,9 +1343,15 @@ fn anchor_eq(
     true
 }
 
-fn try_match<'a>(p: &'a Pattern, units: &[Unit], start: usize) -> Option<Match<'a>> {
+fn try_match<'a>(
+    p: &'a Pattern,
+    units: &[Unit],
+    start: usize,
+    stops: &[bool],
+) -> Option<Match<'a>> {
     let mut j = start;
     let mut binds: Vec<(String, Bind)> = Vec::new();
+    let mut nil_at: Vec<(String, usize)> = Vec::new();
     for (k, item) in p.items.iter().enumerate() {
         match item {
             PItem::Anchor(a) => {
@@ -1225,6 +1413,25 @@ fn try_match<'a>(p: &'a Pattern, units: &[Unit], start: usize) -> Option<Match<'
                         }
                     }
                 }
+                let take = take && !(slots.is_empty() && !enclosed && stops[j]);
+                if take && slots.is_empty() && !enclosed {
+                    let e = (j..units.len())
+                        .find(|&e| {
+                            stops[e]
+                                || next_anchor.is_some_and(|a| {
+                                    anchor_eq(a, &units[e], e, &mut binds.clone(), units)
+                                })
+                        })
+                        .unwrap_or(units.len());
+                    if e - j > 1 {
+                        if binds.iter().any(|(n, _)| n == name) {
+                            return None;
+                        }
+                        binds.push((name.clone(), Bind::Run(j, e)));
+                        j = e;
+                        continue;
+                    }
+                }
                 let bind = if take {
                     Bind::Unit(j, *drop)
                 } else {
@@ -1240,6 +1447,9 @@ fn try_match<'a>(p: &'a Pattern, units: &[Unit], start: usize) -> Option<Match<'
                         return None;
                     }
                 } else {
+                    if !take {
+                        nil_at.push((name.clone(), j));
+                    }
                     binds.push((name.clone(), bind));
                 }
                 if take {
@@ -1252,6 +1462,7 @@ fn try_match<'a>(p: &'a Pattern, units: &[Unit], start: usize) -> Option<Match<'
         start,
         end: j,
         binds,
+        nil_at,
         rhs: &p.rhs,
     })
 }

@@ -72,6 +72,7 @@ struct W<'a> {
     binds: Vec<HashMap<String, String>>,
     hide_br: bool,
     has_next: bool,
+    into_hole: bool,
     tpl_depth: usize,
 }
 
@@ -97,9 +98,13 @@ pub fn layout(
         binds: Vec::new(),
         hide_br: false,
         has_next: false,
+        into_hole: false,
         tpl_depth: 0,
     };
     w.row(row, 0, Cont::Top);
+    if w.html.contains('\u{1}') {
+        w.html = w.html.replace('\u{1}', "");
+    }
     Layout {
         stops: w.stops,
         html: w.html,
@@ -198,6 +203,14 @@ pub fn glyph(name: &str) -> Option<&'static str> {
 }
 
 impl<'a> W<'a> {
+    fn move_into_hole(&mut self, at: usize) {
+        let mk = self.html.split_off(at);
+        match self.html.rfind('\u{1}') {
+            Some(p) => self.html.replace_range(p..p + 1, &mk),
+            None => self.html.push_str(&mk),
+        }
+    }
+
     fn push(&mut self, s: Stop) -> usize {
         if self.quiet {
             return usize::MAX;
@@ -260,15 +273,18 @@ impl<'a> W<'a> {
             self.defs.match_row(&row.units)
         };
         let mut next_match = matches.into_iter().peekable();
+        let mut into = false;
         let mut idx = 0;
         while idx < row.units.len() {
             if next_match.peek().is_some_and(|m| m.start == idx) {
                 let m = next_match.next().unwrap();
                 self.group(row, &m, depth, cont, &mut before, &mut offset);
+                into = std::mem::take(&mut self.into_hole);
                 idx = m.end;
                 continue;
             }
             let u = &row.units[idx];
+            let at = self.html.len();
             let k = self.push(Stop {
                 offset,
                 depth,
@@ -277,12 +293,16 @@ impl<'a> W<'a> {
                 before,
                 next: Some(u.span.start),
             });
+            if std::mem::take(&mut into) {
+                self.move_into_hole(at);
+            }
             self.has_next = idx + 1 < row.units.len();
             self.unit(u, depth, k);
             before = Some(before_of(u));
             offset = u.span.end;
             idx += 1;
         }
+        let at = self.html.len();
         self.push(Stop {
             offset: if row.units.is_empty() {
                 row.span.start
@@ -295,6 +315,9 @@ impl<'a> W<'a> {
             before,
             next: None,
         });
+        if into {
+            self.move_into_hole(at);
+        }
         let _ = first;
         if self.want {
             self.html.push_str("</span>");
@@ -386,6 +409,14 @@ impl<'a> W<'a> {
                     pending.clear();
                     last = Some(name);
                 }
+                None if m
+                    .nil_at
+                    .iter()
+                    .any(|(n, i)| *i == j && !captured.contains_key(n)) =>
+                {
+                    let (n, _) = m.nil_at.iter().find(|(_, i)| *i == j).unwrap();
+                    captured.insert(n.clone(), hole_box(n, &marker));
+                }
                 None => {
                     for (n, b) in &m.binds {
                         if let Bind::Slot(i, which) = b {
@@ -405,6 +436,14 @@ impl<'a> W<'a> {
             *before = Some(before_of(u));
             *offset = u.span.end;
             j += 1;
+        }
+        if let Some((n, _)) = m
+            .nil_at
+            .iter()
+            .find(|(n, i)| *i == m.end && !captured.contains_key(n))
+        {
+            captured.insert(n.clone(), hole_box(n, "\u{1}"));
+            self.into_hole = true;
         }
         let span = Span {
             start: row.units[m.start].span.start,
@@ -543,8 +582,15 @@ impl<'a> W<'a> {
             }
             Base::Name(n) => {
                 if open {
-                    let member = self.defs.type_of(&u.base).is_some();
-                    let drawn = if member {
+                    let word = self.defs.type_of(&u.base).is_some_and(|_| {
+                        self.defs.effective(u).iter().any(|e| {
+                            e.op.name == "alphabet"
+                                && e.op.args.as_ref().is_some_and(|a| {
+                                    a.first().is_some_and(|r| functor_units::print(r) == "up")
+                                })
+                        })
+                    });
+                    let drawn = if word {
                         None
                     } else {
                         functor_glyphs::symbol(n)
@@ -944,6 +990,13 @@ impl<'a> W<'a> {
         }
         (mark, grouped, end)
     }
+}
+
+fn hole_box(name: &str, inner: &str) -> String {
+    format!(
+        "<span class=\"hole\" title=\"?{0}\">{inner}<span>{0}</span></span>",
+        esc(name)
+    )
 }
 
 fn strip_stops(h: &str) -> String {

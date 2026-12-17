@@ -38,7 +38,7 @@ key ──▶ functor-edit ──▶ source text ──▶ functor-units parse �
 
 On a symbol (not a letter, digit or Greek letter), `alphabet` first looks for a drawn form of the symbol. If there is none, `bold` makes the outline heavier, `italic` slants it, `up` keeps it, and the other alphabets give an error. A diagonal stretch is `turn`, then `wide`, then `turn` back.
 
-A pattern hole between two fixed parts takes every unit up to the closing part: `|a + b|` is one abs, and `d f(x)/d x` is one derivative. Other holes take one unit.
+Grouping without brackets follows one ladder, from tight to loose: a unit with its scripts and operations; a product run (units next to each other, such as `2x`, `f(x)` or `sin x`); `/`; operators. A unit is an operator when its role is `bin`, `rel`, `punct` or `large` (the std gives `le`, `in`, `times`, `sum` … these roles), or when it is one of the signs `+ - = < > , ; : /`. A pattern hole and a function input take a product run: `2x/3` is (2x)/3, `sin 2x` is sin(2x), `sin x/2` is (sin x)/2. A hole between two fixed parts, as in `|a + b|`, takes every unit up to the closing part. The canonical print adds the brackets, so it shows the grouping: `(2x)/3`, `sin(2x)`, `|(a + b)|`. Brackets always win. An empty template hole holds the caret, as in `a/`.
 
 A template written `?(a).name`, such as `?(a).fl`, drops the round brackets of its unit: `(x + 1).fl` shows ⌊x + 1⌋. In a definition line, `=` with a space on each side splits the two sides, so `sym != = ne` works.
 

@@ -524,6 +524,8 @@ fn patterns_keep_the_same_caret_places() {
         "||u - v|| + |a/b|",
         "|sin x|",
         "a != b",
+        "f(x)/g(x)",
+        "sin(x)/2 + d f(x)/d x",
     ] {
         let mut plain = Editor::new(src);
         plain.set_std(false);
