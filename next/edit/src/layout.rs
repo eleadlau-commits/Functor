@@ -463,7 +463,28 @@ impl<'a> W<'a> {
                 }
             }
         }
-        for op in &u.chain {
+        let mut drawn = 0;
+        let mut glyph_err = None;
+        if open
+            && u.chain
+                .first()
+                .is_some_and(|o| functor_glyphs::is_glyph_op(&o.name))
+        {
+            match functor_glyphs::build(u) {
+                Ok(Some(b)) => {
+                    drawn = b.used;
+                    self.html.truncate(base_mark);
+                    self.html.push_str(&format!(
+                        "<span class=\"gl\" style=\"vertical-align:{:.3}em\">{}</span>",
+                        -(b.glyph.d + 20.0) / 1000.0,
+                        functor_glyphs::svg(&b.glyph, 1.0)
+                    ));
+                }
+                Ok(None) => {}
+                Err(e) => glyph_err = Some(e),
+            }
+        }
+        for (k, op) in u.chain.iter().enumerate() {
             let cur = if open {
                 self.html.split_off(base_mark)
             } else {
@@ -559,8 +580,32 @@ impl<'a> W<'a> {
                     format!("{cur}<span class=\"op cn\"><b>connect</b><span class=\"args\">{inner}</span></span>")
                 }
                 "grid" => format!("{cur}<span class=\"op\"><b>grid</b>{}</span>", args_html(&parts)),
+                g if functor_glyphs::is_glyph_op(g) => {
+                    let bad = glyph_err.as_ref().filter(|e| e.op == k);
+                    let inner: Vec<String> = parts
+                        .iter()
+                        .enumerate()
+                        .map(|(i, p)| match value_arg(&op.name, i) {
+                            Some(fam) => format!(
+                                "<span class=\"vtag\" data-op=\"{}\" data-arg=\"{i}\" data-fam=\"{fam}\">{p}</span>",
+                                op.span.start
+                            ),
+                            None => p.clone(),
+                        })
+                        .collect();
+                    format!(
+                        "{cur}<span class=\"op gx{}\" title=\"{}\"><b>{name}</b>{}</span>",
+                        if bad.is_some() { " err" } else if k < drawn { "" } else { " late" },
+                        bad.map(|e| esc(&e.message)).unwrap_or_else(|| if k < drawn {
+                            "A glyph operation".into()
+                        } else {
+                            "A glyph operation after a placement: put it first to draw it".into()
+                        }),
+                        args_html(&inner)
+                    )
+                }
                 _ => format!(
-                    "{cur}<span class=\"op glyph\" title=\"A glyph operation: drawn when glyphs come\"><b>{name}</b>{}</span>",
+                    "{cur}<span class=\"op glyph\" title=\"A template: drawn when templates come\"><b>{name}</b>{}</span>",
                     args_html(&parts)
                 ),
             };
@@ -761,7 +806,7 @@ pub fn value_arg(op: &str, i: usize) -> Option<&'static str> {
         ("attach", 0) => Some("anchor"),
         ("attach", n) if n >= 2 => Some("fit"),
         ("role", 0) => Some("role"),
-        _ => None,
+        _ => functor_glyphs::value_family(op, i),
     }
 }
 

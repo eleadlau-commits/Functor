@@ -64,6 +64,11 @@ main{display:grid;gap:12px;padding:12px 16px;grid-template-columns:repeat(var(--
 #menu button:hover{background:#eef2f6}
 .tag,.rtag{cursor:pointer}
 .op.glyph{background:#fff;border:1px dashed #b5c0cc}
+.gl{display:inline-block;line-height:0}.gl svg{display:block}
+.op.gx{font-size:9px;padding:0 2px;opacity:.75;vertical-align:.9em}.op.gx .args{font-size:12px}
+.op.gx.err{background:#fdeaea;color:var(--err);opacity:1}.op.gx.late{border:1px dashed #b5c0cc;background:#fff}
+.vtag{font:9px ui-monospace,Menlo,monospace;color:#56657a;cursor:pointer;border-bottom:1px dotted #8b97a6}
+.vtag .wd{border:0;font:inherit}.vtag .row{font:inherit}
 .op.cn{background:#eef5ee}
 
 .args{display:inline-flex;align-items:baseline;font-family:var(--math);font-size:17px;color:var(--ink);margin-left:3px;gap:2px}
@@ -135,7 +140,7 @@ i.s.on::after{content:"";position:absolute;left:-1px;top:.08em;bottom:-.08em;wid
 </main>
 <script>
 const WASM_B64 = "__WASM__";
-const EXAMPLES = ["x.attach(top, arrow)", "A.attach(presub, n).attach(sup, 2)", "lim.attach(under, x to 0)", "(a + b).group^2", "f.role(func)(x)", "x.alphabet(frak)", "(A, B; C, D).connect(1.1, 1.2, f)", "integral_0^1 f(x) d x", "I_\"st\"", "x.hat_1^2", "a_(12) + b^(n+1)", "?a + ?b", "6+#", "nil_(?i)^(?j)", "(a, b; c, d).mat", "d?f/d?x", "m.frak()", "sum_(i=1)^n i^2", "e^(i pi) + 1 = 0", "integraltx"];
+const EXAMPLES = ["R.alphabet(bb)", "g.alphabet(frak).alphabet(bold)", "square.fill", "to.clip(bottom, 50)", "to.deform(wide, 3)", "x.deform(turn, 45).deform(wide, 1.5).deform(turn, -45)", "integral.join(integral, integral)", "a.join(e)", "integral.deform(tall, 2)_0^1", "to.alphabet(frak)", "x.attach(top, arrow)", "A.attach(presub, n).attach(sup, 2)", "lim.attach(under, x to 0)", "(a + b).group^2", "f.role(func)(x)", "x.alphabet(frak)", "(A, B; C, D).connect(1.1, 1.2, f)", "integral_0^1 f(x) d x", "I_\"st\"", "x.hat_1^2", "a_(12) + b^(n+1)", "?a + ?b", "6+#", "nil_(?i)^(?j)", "(a, b; c, d).mat", "d?f/d?x", "m.frak()", "sum_(i=1)^n i^2", "e^(i pi) + 1 = 0", "integraltx"];
 let ex, mem, enc = new TextEncoder(), dec = new TextDecoder();
 const panes = [...document.querySelectorAll(".pane")];
 const field = document.getElementById("field"), src = document.getElementById("src");
@@ -169,7 +174,7 @@ function esc(s) { return s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", 
 function key(k) { put("key", k); render(); }
 function out(n) { return dec.decode(new Uint8Array(ex.memory.buffer, ex.out_ptr(), n)); }
 let caretK = 0;
-const FAMS = { anchor: ["top", "bottom", "over", "under", "sup", "sub", "presup", "presub", "left", "right", "next", "center", "around", "mid"], role: ["ord", "large", "bin", "rel", "open", "close", "punct", "func"], fit: ["fit", ""] };
+const FAMS = { anchor: ["top", "bottom", "over", "under", "sup", "sub", "presup", "presub", "left", "right", "next", "center", "around", "mid"], role: ["ord", "large", "bin", "rel", "open", "close", "punct", "func"], fit: ["fit", ""], alphabet: ["up", "italic", "bold", "frak", "script", "cal", "bb", "sans", "mono"], deform: ["scale", "wide", "tall", "flip", "turn", "slant", "bend", "taper", "weight"], side: ["left", "right", "top", "bottom"] };
 const menu = document.createElement("div");
 menu.id = "menu"; menu.hidden = true; document.body.append(menu);
 function openMenu(tag) {
@@ -243,7 +248,7 @@ field.addEventListener("paste", e => {
 });
 let dragging = false, lastK = null;
 field.addEventListener("mousedown", e => {
-  const tg = e.target.closest(".tag, .rtag");
+  const tg = e.target.closest(".tag, .rtag, .vtag");
   if (tg) { e.preventDefault(); openMenu(tg); return; }
   const k = stopAt(e);
   if (k !== null && !Number.isNaN(k)) {

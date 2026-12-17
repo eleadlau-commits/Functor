@@ -1,0 +1,10 @@
+[package]
+name = "functor-glyphs"
+description = "Glyph primitives for the Functor remake: alphabet, deform, join, clip, fill"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+functor-units = { path = "../units" }
+functor-symbols = { path = "../../crates/functor-symbols" }

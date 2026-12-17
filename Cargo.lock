@@ -40,6 +40,7 @@ dependencies = [
 name = "functor-edit"
 version = "0.1.15"
 dependencies = [
+ "functor-glyphs",
  "functor-units",
 ]
 
@@ -48,6 +49,14 @@ name = "functor-edit-wasm"
 version = "0.1.15"
 dependencies = [
  "functor-edit",
+]
+
+[[package]]
+name = "functor-glyphs"
+version = "0.1.15"
+dependencies = [
+ "functor-symbols",
+ "functor-units",
 ]
 
 [[package]]

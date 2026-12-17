@@ -1,6 +1,6 @@
 # Functor, new core
 
-This folder holds the remake of Functor. It is written from the start. It does not copy code from `crates/`.
+This folder holds the remake of Functor. It is written from the start. Only `glyphs` borrows from `crates/`: it uses the glyph engine of `functor-symbols` (font outlines, stretch, bend, taper, cut).
 
 The design is in two documents:
 
@@ -15,6 +15,7 @@ The log of decisions and the development sequence: https://claude.ai/artifact/6W
 |:--|:--|
 | `units` (`functor-units`) | Reads math text into the unit tree, and prints the tree back as canonical text. No glyphs. |
 | `edit` (`functor-edit`) | The editor. It keeps the source text, the caret and the undo list. It finds the caret places from the unit tree, and applies the editor rules R1 to R7 of the unit spec. Each key changes the text, and the one parser reads it again, so the editor and the compiler cannot disagree. |
+| `glyphs` (`functor-glyphs`) | The five glyph primitives: `alphabet`, `deform`, `join`, `clip`, `fill`. It makes one glyph from a unit base and the glyph operations at the start of its chain. Each glyph is kept in a cache by its canonical text. |
 | `edit-wasm` (`functor-edit-wasm`) | WebAssembly entry points for `functor-edit`. |
 
 ```text
@@ -22,6 +23,18 @@ key ──▶ functor-edit ──▶ source text ──▶ functor-units parse �
                 ▲                                                  │
                 └──── caret places + box view (HTML) ◀─────────────┘
 ```
+
+## Glyph values
+
+| Primitive | Values |
+|:--|:--|
+| `alphabet(a)` | up, italic, bold, frak, script, cal, bb, sans, mono |
+| `deform(kind, n)` | scale, wide, tall, flip (`x` or `y`), turn (degrees), slant, bend, taper, weight |
+| `join(u1, …, un)` | any units with glyphs |
+| `clip(side, n)` | left, right, top, bottom; `n` is the percent to remove |
+| `fill` | no input |
+
+On a symbol (not a letter, digit or Greek letter), `alphabet` first looks for a drawn form of the symbol. If there is none, `bold` makes the outline heavier, `italic` slants it, `up` keeps it, and the other alphabets give an error. A diagonal stretch is `turn`, then `wide`, then `turn` back.
 
 ## Editor test page
 
@@ -37,5 +50,7 @@ cargo run -p functor-units -- "(a, b; c, d).mat" --json
 ## Tests
 
 `cargo test -p functor-edit` checks the editor rules R1 to R7, and runs 3,000 random key sequences. Each sequence must keep the caret on a caret place, and Undo must return the first text.
+
+`cargo test -p functor-glyphs` checks that every value draws ink, that flip twice and turn back give the first shape, and that bad values give clear errors.
 
 `cargo test -p functor-units` checks that every example of the unit spec round-trips, and that 10,000 random inputs round-trip. Set `FUNCTOR_FUZZ` and `FUNCTOR_SEED` for a longer run.
