@@ -94,6 +94,22 @@ fn find_unit(row: &Row, span: Span) -> Option<&Unit> {
     None
 }
 
+fn is_call_at(units: &[Unit], i: usize) -> bool {
+    matches!(units[i].base, Base::Name(_) | Base::Letter(_))
+        && units[i].chain.is_empty()
+        && units.get(i + 1).is_some_and(|b| {
+            b.glued
+                && matches!(
+                    b.base,
+                    Base::Bracket {
+                        open: '(',
+                        body: Body::Row(_),
+                        ..
+                    }
+                )
+        })
+}
+
 fn find_row(row: &Row, span: Span) -> Option<&Row> {
     if row.span == span {
         return Some(row);
@@ -796,6 +812,28 @@ impl Editor {
                 return;
             }
         }
+        let whole = find_row(&self.parsed.row, s.row).and_then(|r| {
+            let i = r.units.iter().position(|u| u.span == b.span)?;
+            let u = &r.units[i];
+            let call = is_call_at(&r.units, i);
+            (call || !u.chain.is_empty() || u.has_slots()).then(|| Span {
+                start: u.span.start,
+                end: if call {
+                    r.units[i + 1].span.end
+                } else {
+                    u.span.end
+                },
+            })
+        });
+        if let Some(w) = whole {
+            if self.unwrap_cut(s.row, b.span).is_none() {
+                self.select_unit(w, s.depth);
+                if let Some(a) = self.anchor.as_mut() {
+                    std::mem::swap(&mut self.caret, a);
+                }
+                return;
+            }
+        }
         if b.kind == Kind::Leaf {
             self.snap();
             if self.erase_leaf(s.row, b.span, s.depth) {
@@ -1341,7 +1379,20 @@ impl Editor {
                         self.splice(l.0, l.1, "");
                         self.go(r.0 - (l.1 - l.0), depth);
                     } else {
-                        self.select_unit(b.span, depth);
+                        let start = find_row(&self.parsed.row, s.row)
+                            .and_then(|r| {
+                                let i = r.units.iter().position(|u| u.span == b.span)?;
+                                (i > 0 && is_call_at(&r.units, i - 1))
+                                    .then(|| r.units[i - 1].span.start)
+                            })
+                            .unwrap_or(b.span.start);
+                        self.select_unit(
+                            Span {
+                                start,
+                                end: b.span.end,
+                            },
+                            depth,
+                        );
                     }
                     false
                 }

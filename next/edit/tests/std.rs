@@ -295,3 +295,20 @@ fn deleting_the_last_unit_of_a_hole_leaves_its_box() {
         assert_eq!(e.text(), out, "{src}");
     }
 }
+
+#[test]
+fn units_with_parts_or_ops_are_selected_first_from_both_sides() {
+    for u in ["x.hat", "R.bb", "x^2", "sin(x)", "f(x)", "sin^2(x)"] {
+        let src = format!("{u} + 1");
+        let mut e = Editor::new(&src);
+        e.key("Home");
+        e.key("Delete");
+        assert_eq!(e.selected_text(), u, "Delete {u}");
+        let src = format!("1 + {u}");
+        let mut e = Editor::new(&src);
+        e.key("End");
+        e.key("Backspace");
+        let want = if u.contains('.') { "" } else { u };
+        assert_eq!(e.selected_text(), want, "Backspace {u}");
+    }
+}
