@@ -655,21 +655,14 @@ impl Editor {
             && s.before
                 .map(|b| b.number && b.span.end == at)
                 .unwrap_or(false);
-        if !textual
-            && !joins
-            && self
-                .prev_char(at)
-                .map(|p| word(p) || p == '?')
-                .unwrap_or(false)
-            && (word(first) || first == '?')
-        {
+        if !textual && !joins && self.prev_char(at).map(word).unwrap_or(false) && word(first) {
             ins.push(' ');
         }
         ins.push_str(&body);
         if !textual
             && self
                 .next_char(at)
-                .map(|n| word(n) || n == '?' || n == '"')
+                .map(|n| word(n) || n == '"')
                 .unwrap_or(false)
             && word(last)
         {
@@ -862,9 +855,7 @@ impl Editor {
         match s.next {
             Some(n) => {
                 let t = &self.text[n..];
-                t.starts_with('?')
-                    || (t.starts_with("nil")
-                        && !t[3..].starts_with(|c: char| c.is_ascii_alphanumeric()))
+                t.starts_with("nil") && !t[3..].starts_with(|c: char| c.is_ascii_alphanumeric())
             }
             None => false,
         }
@@ -1181,7 +1172,7 @@ impl Editor {
         if word(c) && s.next == Some(at) {
             let t = &self.text[at..];
             if t.starts_with("nil") && !t[3..].starts_with(|x: char| x.is_ascii_alphanumeric()) {
-                let pre = if p.map(|p| word(p) || p == '?').unwrap_or(false) {
+                let pre = if p.map(word).unwrap_or(false) {
                     " "
                 } else {
                     ""
@@ -1195,19 +1186,13 @@ impl Editor {
         }
         if word(c) {
             if let Some(p) = p {
-                if (word(p) || p == '?') && !open_run && !digit_joins {
+                if word(p) && !open_run && !digit_joins {
                     pre.push(' ');
                 }
             }
             if let Some(n) = n {
-                if word(n) || n == '?' || n == '"' {
+                if word(n) || n == '"' {
                     post.push(' ');
-                }
-            }
-        } else if c == '?' || c == '"' || matches!(c, '(' | '[' | '{') {
-            if let Some(p) = p {
-                if c == '?' && (word(p) || p == '?') {
-                    pre.push(' ');
                 }
             }
         }
@@ -1234,7 +1219,7 @@ impl Editor {
             '(' | '[' | '{' | '"' | '_' | '^' => self.go(land, depth + 1),
             _ => self.go(land, depth),
         }
-        if word(c) || c == '?' || c == '.' {
+        if word(c) || c == '.' {
             self.run = Some(self.caret.offset);
             true
         } else {
@@ -1540,7 +1525,7 @@ impl Editor {
         let p = self.prev_char(start);
         let joint = match (p, after) {
             (Some(p), Some(n)) => {
-                (word(p) || p == '?') && (word(n) || n == '?')
+                word(p) && word(n)
                     || (!p.is_whitespace()
                         && !matches!(p, '(' | '[' | '{' | ',' | ';')
                         && matches!(n, '.' | '_' | '^'))

@@ -302,14 +302,14 @@ fn a_matrix_can_be_deleted() {
 
 #[test]
 fn ctrl_arrows_jump_between_empty_boxes() {
-    let mut e = Editor::new("x_^ + ?a + nil + ()");
+    let mut e = Editor::new("x_^ + () + nil + ()");
     e.key("Home");
     let mut seen = Vec::new();
     for _ in 0..6 {
         e.key("CtrlArrowRight");
         seen.push(e.caret().offset);
     }
-    assert_eq!(seen, vec![2, 3, 5, 10, 18, 18]);
+    assert_eq!(seen, vec![2, 3, 7, 10, 18, 18]);
     e.key("CtrlArrowLeft");
     assert_eq!(e.caret().offset, 10);
 }
