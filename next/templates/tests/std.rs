@@ -81,13 +81,25 @@ fn sign_pairs_become_one_sign() {
 }
 
 #[test]
-fn fences_drop_the_round_brackets() {
+fn brackets_before_an_operation_are_syntax() {
     let n = names();
     let d = Defs::with_std("", &n);
-    let u = &functor_units::parse("(x + 1).paren", &n).row.units[0];
-    assert!(d.drops_brackets(u));
-    let u = &functor_units::parse("(x + 1).hat", &n).row.units[0];
-    assert!(!d.drops_brackets(u));
+    for (src, drop) in [
+        ("(x + 1).paren", true),
+        ("(x + 1).hat", true),
+        ("(lim).role(ord)", true),
+        ("(x + 1)^2", false),
+        ("(x + 1)", false),
+    ] {
+        let u = &functor_units::parse(src, &n).row.units[0];
+        assert_eq!(d.drops_brackets(u), drop, "{src}");
+    }
+    let canon = |s: &str| functor_units::print(&d.canonical(&functor_units::parse(s, &n).row));
+    assert_eq!(canon("(x).hat"), "x.hat");
+    assert_eq!(canon("(x.bb).hat^2"), "x.bb.hat^2");
+    assert_eq!(canon("((x y)).hat"), "((x y)).hat");
+    assert_eq!(canon("(x y).hat"), "(x y).hat");
+    assert_eq!(canon("a(x).hat"), "a(x).hat");
 }
 
 #[test]

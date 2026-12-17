@@ -1061,11 +1061,38 @@ impl Defs {
                 body: Body::Row(_),
                 ..
             }
-        ) && u
-            .chain
-            .first()
-            .and_then(|o| self.templates.get(&o.name))
-            .is_some_and(|t| t.drop)
+        ) && !u.chain.is_empty()
+    }
+
+    fn base_pairs(&self, units: &[Unit]) -> Vec<usize> {
+        (0..units.len())
+            .filter(|&i| {
+                let u = &units[i];
+                let Base::Bracket {
+                    open: '(',
+                    body: Body::Row(r),
+                    ..
+                } = &u.base
+                else {
+                    return false;
+                };
+                let joins = i > 0
+                    && u.glued
+                    && matches!(
+                        units[i - 1].base,
+                        Base::Name(_) | Base::Letter(_) | Base::Number(_)
+                    );
+                !u.chain.is_empty()
+                    && !joins
+                    && single(r).is_some_and(|x| {
+                        !x.has_slots()
+                            && matches!(
+                                x.base,
+                                Base::Name(_) | Base::Letter(_) | Base::Sign(_) | Base::Nil | Base::Text(_)
+                            )
+                    })
+            })
+            .collect()
     }
 
     pub fn rebase(&self, u: &Unit) -> Option<&Base> {
@@ -1343,18 +1370,28 @@ impl Defs {
         out
     }
 
-    pub fn redundant_brackets(&self, row: &Row) -> Vec<Span> {
+    pub fn redundant_brackets(&self, row: &Row) -> Vec<(Span, Span)> {
         let mut out = Vec::new();
         self.redundant_in(row, &mut out, 0);
         out
     }
 
-    fn redundant_in(&self, row: &Row, out: &mut Vec<Span>, depth: usize) {
+    fn redundant_in(&self, row: &Row, out: &mut Vec<(Span, Span)>, depth: usize) {
         if depth > 16 {
             return;
         }
         for i in self.loose_brackets(&row.units) {
-            out.push(row.units[i].span);
+            out.push((row.units[i].span, row.units[i].span));
+        }
+        for i in self.base_pairs(&row.units) {
+            let u = &row.units[i];
+            out.push((
+                u.span,
+                Span {
+                    start: u.span.start,
+                    end: u.chain[0].span.start,
+                },
+            ));
         }
         for u in &row.units {
             let mut bodies: Vec<&Body> = Vec::new();
@@ -1463,6 +1500,21 @@ impl Defs {
                     let mut inner = r.units;
                     inner[0].glued = glued;
                     units.splice(i..i + 1, inner);
+                }
+            }
+            for i in self.base_pairs(&units) {
+                let outer = units[i].clone();
+                if let Base::Bracket {
+                    body: Body::Row(r), ..
+                } = &outer.base
+                {
+                    let mut inner = r.units[0].clone();
+                    inner.chain.extend(outer.chain.iter().cloned());
+                    inner.sub = outer.sub.clone();
+                    inner.sup = outer.sup.clone();
+                    inner.glued = outer.glued;
+                    inner.span = outer.span;
+                    units[i] = inner;
                 }
             }
         }
@@ -1611,7 +1663,6 @@ pub fn is_primitive(name: &str) -> bool {
             | "fill"
             | "attach"
             | "connect"
-            | "group"
             | "grid"
             | "role"
     )

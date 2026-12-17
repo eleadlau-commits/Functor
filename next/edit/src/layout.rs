@@ -834,10 +834,6 @@ impl<'a> W<'a> {
                         parts[1]
                     )
                 }
-                "group" => {
-                    let extra: String = (0..parts.len()).map(|i| tag(i, &parts)).collect();
-                    format!("<span class=\"grp\">{cur}{extra}</span>")
-                }
                 "role" => format!(
                     "<span class=\"role r-{}\">{cur}<span class=\"rtag\" data-op=\"{}\" data-arg=\"0\" data-fam=\"role\">{}</span></span>",
                     word(0).map(|w| esc(&w)).unwrap_or_default(),

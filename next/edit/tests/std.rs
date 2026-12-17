@@ -379,3 +379,20 @@ fn cd_draws_arrows_between_named_cells() {
     let ok = Editor::new("(A, A; B, C).cd(1.1 -> 1.2, 1.1 mapsto B, B = C)").view(functor_edit::VIEW_BOXES);
     assert!(!ok.contains("cn err"));
 }
+
+#[test]
+fn brackets_before_an_operation_go_when_the_caret_leaves() {
+    let mut e = Editor::new("");
+    for k in ["(", "x", "ArrowRight", ".", "h", "a", "t"] {
+        e.key(k);
+    }
+    assert_eq!(e.text(), "(x).hat");
+    e.key("Home");
+    assert_eq!(e.text(), "x.hat");
+    e.key("Undo");
+    assert_eq!(e.text(), "(x).hat");
+    let html = Editor::new("(a + b).hat").view(functor_edit::VIEW_BOXES);
+    assert!(html.contains("br hid"));
+    let html = Editor::new("((a + b)).hat").view(functor_edit::VIEW_BOXES);
+    assert_eq!(html.matches("br hid").count(), 2);
+}

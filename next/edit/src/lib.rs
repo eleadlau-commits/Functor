@@ -1014,11 +1014,11 @@ impl Editor {
         let mut snapped = false;
         for _ in 0..64 {
             let c = self.caret.offset;
-            let Some(sp) = self
+            let Some((_, sp)) = self
                 .defs
                 .redundant_brackets(&self.parsed.row)
                 .into_iter()
-                .find(|sp| c <= sp.start || c >= sp.end)
+                .find(|(g, _)| c <= g.start || c >= g.end)
             else {
                 break;
             };

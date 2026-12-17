@@ -85,13 +85,13 @@ fn bad_lines_say_why() {
         ("sym ?a/?b = ?c", "not on the left"),
         ("sym ?a ?b = ?a", "at least one fixed"),
         ("sym ?/?b = ?b", "bare `?`"),
-        ("sym ?a.attach = ?a.group", "is a primitive"),
+        ("sym ?a.attach = ?a.alphabet(bold)", "is a primitive"),
         (
-            "sym ?a.h = ?a.group\nsym ?a.h = ?a.group",
+            "sym ?a.h = ?a.alphabet(bold)\nsym ?a.h = ?a.alphabet(bold)",
             "already defined",
         ),
         ("vec: v", "no type `vec`"),
-        ("sym ?a.h = ?a.group\nh: v", "not a type"),
+        ("sym ?a.h = ?a.alphabet(bold)\nh: v", "not a type"),
         ("hello", "starts with"),
         ("type t = x.hat", "must start with `?`"),
     ] {
