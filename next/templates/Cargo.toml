@@ -1,0 +1,9 @@
+[package]
+name = "functor-templates"
+description = "Templates for the Functor remake: sym, type, members and holes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+functor-units = { path = "../units" }

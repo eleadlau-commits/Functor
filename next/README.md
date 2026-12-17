@@ -16,6 +16,7 @@ The log of decisions and the development sequence: https://claude.ai/artifact/6W
 | `units` (`functor-units`) | Reads math text into the unit tree, and prints the tree back as canonical text. No glyphs. |
 | `edit` (`functor-edit`) | The editor. It keeps the source text, the caret and the undo list. It finds the caret places from the unit tree, and applies the editor rules R1 to R7 of the unit spec. Each key changes the text, and the one parser reads it again, so the editor and the compiler cannot disagree. |
 | `glyphs` (`functor-glyphs`) | The five glyph primitives: `alphabet`, `deform`, `join`, `clip`, `fill`. It makes one glyph from a unit base and the glyph operations at the start of its chain. Each glyph is kept in a cache by its canonical text. |
+| `templates` (`functor-templates`) | Reads `sym` and `type` lines and member lists. It finds each template's primitive operations once, when the line is read, and checks that no template uses itself. A unit's text does not change: the template only changes how the unit is drawn. |
 | `edit-wasm` (`functor-edit-wasm`) | WebAssembly entry points for `functor-edit`. |
 
 ```text
@@ -54,5 +55,7 @@ cargo run -p functor-units -- "(a, b; c, d).mat" --json
 `cargo test -p functor-edit` checks the editor rules R1 to R7, and runs 3,000 random key sequences. Each sequence must keep the caret on a caret place, and Undo must return the first text.
 
 `cargo test -p functor-glyphs` checks that every value draws ink, that flip twice and turn back give the first shape, and that bad values give clear errors.
+
+`cargo test -p functor-templates` checks op templates, types, members, filled holes, bad lines and speed.
 
 `cargo test -p functor-units` checks that every example of the unit spec round-trips, and that 10,000 random inputs round-trip. Set `FUNCTOR_FUZZ` and `FUNCTOR_SEED` for a longer run.

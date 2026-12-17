@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Functor unit editor test</title>
-<meta name="claude:search" content="A test bench for the Functor math editor. Type math into a box view and see the source text and the unit tree change at the same time. Empty parts and holes show as dashed boxes, names as grey boxes. Three panes can be closed and opened.">
+<meta name="claude:search" content="A test bench for the Functor math editor. Type math into a box view and see the source text and the unit tree change at the same time. Write sym and type templates in a Definitions pane. Empty parts and holes show as dashed boxes, names as grey boxes. Three panes can be closed and opened.">
 <style>
 :root{color-scheme:light;--ink:#1d2430;--mute:#6b7685;--line:#e3e7ec;--soft:#f5f7f9;--acc:#7091AC;--err:#c2453b;--warn:#c08a1e;--math:"STIX Two Math","Cambria Math","Latin Modern Math","Times New Roman",serif}
 *{box-sizing:border-box}
@@ -96,8 +96,9 @@ i.s.on::after{content:"";position:absolute;left:-1px;top:.08em;bottom:-.08em;wid
 #diags .e{border-left:3px solid var(--err)}
 #diags .w{border-left:3px solid var(--warn)}
 #diags code,.help code{font:12px ui-monospace,Menlo,monospace;background:#eef1f4;padding:0 3px;border-radius:3px}
-#src{width:100%;min-height:120px;font:15px/1.5 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-radius:6px;padding:10px;resize:vertical;outline:none}
-#src:focus{border-color:var(--acc)}
+#src,#defs{width:100%;min-height:120px;font:15px/1.5 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-radius:6px;padding:10px;resize:vertical;outline:none}
+#src:focus,#defs:focus{border-color:var(--acc)}
+#defs{font-size:12px;min-height:220px}#defdiags .dg{font-size:12px;color:var(--err);margin-top:4px}
 .lab{font-size:12px;color:var(--mute);margin:12px 0 4px}
 #canon{font:14px ui-monospace,Menlo,monospace;background:var(--soft);padding:8px 10px;border-radius:6px;white-space:pre-wrap;word-break:break-all}
 #tree{margin:0;font:12.5px/1.5 ui-monospace,Menlo,monospace;white-space:pre}
@@ -123,7 +124,7 @@ i.s.on::after{content:"";position:absolute;left:-1px;top:.08em;bottom:-.08em;wid
     <div class="body">
       <div id="field" tabindex="0"></div>
       <div id="diags"></div>
-      <div class="help">Type as in the source. <code>(</code> <code>[</code> <code>{</code> and <code>"</code> add their pair. <code>_</code> and <code>^</code> open a script. A script with one unit takes no brackets; the second unit adds them. <code>→</code> leaves a script or bracket. Ctrl+← and Ctrl+→ jump to the previous or next empty box. Alt+← and Alt+→ jump over one whole unit. Backspace deletes one whole unit, or goes into a unit that has parts. Ctrl+Z undoes one change, Ctrl+Y redoes it. Shift with any move selects whole units; Ctrl+A selects the part, then the part around it. ↑ and ↓ move between scripts and matrix rows. Click in the Source pane to move the caret there. Tags (anchor, role, fit) are hidden; tick "show all tags" to see them and click one to choose another value. Dashed boxes are empty rows, <code>nil</code> and holes <code>?a</code>. Grey boxes are names. A gap means a product. <code>attach</code>, <code>group</code>, <code>role</code> and <code>connect</code> are drawn as structure; glyph operations such as <code>alphabet</code> or <code>hat</code> are dashed chips until glyphs come.</div>
+      <div class="help">Type as in the source. <code>(</code> <code>[</code> <code>{</code> and <code>"</code> add their pair. <code>_</code> and <code>^</code> open a script. A script with one unit takes no brackets; the second unit adds them. <code>→</code> leaves a script or bracket. Ctrl+← and Ctrl+→ jump to the previous or next empty box. Alt+← and Alt+→ jump over one whole unit. Backspace deletes one whole unit, or goes into a unit that has parts. Ctrl+Z undoes one change, Ctrl+Y redoes it. Shift with any move selects whole units; Ctrl+A selects the part, then the part around it. ↑ and ↓ move between scripts and matrix rows. Click in the Source pane to move the caret there. Tags (anchor, role, fit) are hidden; tick "show all tags" to see them and click one to choose another value. Dashed boxes are empty rows, <code>nil</code> and holes <code>?a</code>. Grey boxes are names. A gap means a product. <code>attach</code>, <code>group</code>, <code>role</code> and <code>connect</code> are drawn as structure; glyph operations are drawn as glyphs. Templates from the Definitions pane are drawn as what they mean; the text does not change.</div>
     </div>
   </section>
   <section class="pane" data-pane="source" data-flag="2">
@@ -134,6 +135,14 @@ i.s.on::after{content:"";position:absolute;left:-1px;top:.08em;bottom:-.08em;wid
       <div id="canon"></div>
     </div>
   </section>
+  <section class="pane" data-pane="defs" data-flag="0">
+    <h2><span>Definitions</span><button title="Close">×</button></h2>
+    <div class="body">
+      <textarea id="defs" spellcheck="false"></textarea>
+      <div id="defdiags"></div>
+      <div class="help">One definition per line. <code>sym ?a.name = ?a.ops</code> makes an operation. <code>sym ?a.name(?b) = …</code> takes input. <code>type name "words" = ?.ops</code> makes a type, and <code>name: v, F</code> makes members. A hole of a type that is not <code>?</code> shows as an empty box on each member; write <code>p.marked(dot)</code> to fill it.</div>
+    </div>
+  </section>
   <section class="pane" data-pane="tree" data-flag="4">
     <h2><span>Tree</span><button title="Close and freeze">×</button></h2>
     <div class="body"><pre id="tree"></pre></div>
@@ -141,7 +150,20 @@ i.s.on::after{content:"";position:absolute;left:-1px;top:.08em;bottom:-.08em;wid
 </main>
 <script>
 const WASM_B64 = "__WASM__";
-const EXAMPLES = ["R.alphabet(bb)", "x.attach(top, hat.deform(move, 150, 0))", "g.alphabet(frak).alphabet(bold)", "square.fill", "to.clip(bottom, 50)", "to.deform(wide, 3)", "x.deform(turn, 45).deform(wide, 1.5).deform(turn, -45)", "integral.join(integral, integral)", "a.join(e)", "integral.deform(tall, 2)_0^1", "to.alphabet(frak)", "x.attach(top, arrow)", "A.attach(presub, n).attach(sup, 2)", "lim.attach(under, x to 0)", "(a + b).group^2", "f.role(func)(x)", "x.alphabet(frak)", "(A, B; C, D).connect(1.1, 1.2, f)", "integral_0^1 f(x) d x", "I_\"st\"", "x.hat_1^2", "a_(12) + b^(n+1)", "?a + ?b", "6+#", "nil_(?i)^(?j)", "(a, b; c, d).mat", "d?f/d?x", "m.frak()", "sum_(i=1)^n i^2", "e^(i pi) + 1 = 0", "integraltx"];
+const DEFS = `sym ?a.hat = ?a.attach(top, hat)
+sym ?a.bar = ?a.attach(top, bar)
+sym ?a.ac(?b) = ?a.attach(top, ?b)
+sym ?a.not = ?a.attach(center, slash)
+sym ?a.bb = ?a.alphabet(bb)
+sym ?a.sq = ?a.attach(top, square.deform(scale, 0.5))
+type vec "a vector" = ?.attach(top, arrow, fit)
+type est "an estimate" = ?.hat
+type frame "a frame" = ?.alphabet(frak).alphabet(bold)
+type marked "a marked point" = ?.ac(?m)
+vec: v, F
+frame: g
+marked: p`;
+const EXAMPLES = ["x.hat + v + g", "x.ac(dot) + y.sq", "p + p.marked(dot)", "R.bb^n", "theta.est", "in.not", "R.alphabet(bb)", "x.attach(top, hat.deform(move, 150, 0))", "g.alphabet(frak).alphabet(bold)", "square.fill", "to.clip(bottom, 50)", "to.deform(wide, 3)", "x.deform(turn, 45).deform(wide, 1.5).deform(turn, -45)", "integral.join(integral, integral)", "a.join(e)", "integral.deform(tall, 2)_0^1", "to.alphabet(frak)", "x.attach(top, arrow)", "A.attach(presub, n).attach(sup, 2)", "lim.attach(under, x to 0)", "(a + b).group^2", "f.role(func)(x)", "x.alphabet(frak)", "(A, B; C, D).connect(1.1, 1.2, f)", "integral_0^1 f(x) d x", "I_\"st\"", "x.hat_1^2", "a_(12) + b^(n+1)", "?a + ?b", "6+#", "nil_(?i)^(?j)", "(a, b; c, d).mat", "d?f/d?x", "m.frak()", "sum_(i=1)^n i^2", "e^(i pi) + 1 = 0", "integraltx"];
 let ex, mem, enc = new TextEncoder(), dec = new TextDecoder();
 const panes = [...document.querySelectorAll(".pane")];
 const field = document.getElementById("field"), src = document.getElementById("src");
@@ -157,6 +179,7 @@ function render(from) {
   const n = ex.view(flags());
   const v = JSON.parse(dec.decode(new Uint8Array(ex.memory.buffer, ex.out_ptr(), n)));
   const t1 = performance.now();
+  document.getElementById("defdiags").innerHTML = (v.defdiags || []).map(d => `<div class="dg err">line ${d.line + 1}: ${esc(d.text)}</div>`).join("");
   caretK = v.caret.index;
   if (v.html !== undefined) {
     field.innerHTML = v.html || "";
@@ -270,6 +293,8 @@ document.getElementById("tags").addEventListener("change", e => field.classList.
 src.addEventListener("click", () => { ex.seek(src.selectionStart); render("source"); });
 src.addEventListener("keyup", e => { if (e.key.startsWith("Arrow") || e.key === "Home" || e.key === "End") { ex.seek(src.selectionStart); render("source"); } });
 src.addEventListener("input", () => { put("set_text", src.value); render("source"); });
+const defsBox = document.getElementById("defs");
+defsBox.addEventListener("input", () => { put("set_defs", defsBox.value); render(); });
 document.getElementById("names").addEventListener("change", e => { put("add_names", e.target.value); render(); });
 for (const p of panes) p.querySelector("h2 button").onclick = () => { p.hidden = true; layout(); };
 function layout() {
@@ -300,8 +325,8 @@ exBox.append(clear);
   const { instance } = await WebAssembly.instantiate(bin, {});
   ex = instance.exports;
   const hot = window.claude?.hot;
-  hot?.snapshot?.(() => ({ t: src.value }));
-  const start = d => { put("set_text", d && typeof d.t === "string" ? d.t : EXAMPLES[0]); put("key", "End"); layout(); render(); field.focus(); };
+  hot?.snapshot?.(() => ({ t: src.value, d: defsBox.value }));
+  const start = d => { defsBox.value = d && typeof d.d === "string" ? d.d : DEFS; put("set_defs", defsBox.value); put("set_text", d && typeof d.t === "string" ? d.t : EXAMPLES[0]); put("key", "End"); layout(); render(); field.focus(); };
   if (hot?.ready) { hot.ready(start); return; }
   start(hot?.data);
 })();

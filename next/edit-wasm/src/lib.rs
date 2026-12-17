@@ -38,6 +38,12 @@ pub unsafe extern "C" fn add_names(ptr: *const u8, len: usize) {
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn set_defs(ptr: *const u8, len: usize) {
+    let s = input(ptr, len);
+    ED.with(|e| e.borrow_mut().set_defs(&s));
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn key(ptr: *const u8, len: usize) {
     let s = input(ptr, len);
     ED.with(|e| e.borrow_mut().key(&s));

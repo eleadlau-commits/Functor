@@ -1,3 +1,4 @@
+use functor_templates::Defs;
 use functor_units::{Base, Body, Diag, Level, Row, Span, Unit};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -65,10 +66,12 @@ struct W<'a> {
     caret: Option<(usize, usize)>,
     sel: Option<(usize, usize, usize)>,
     quiet: bool,
+    defs: &'a Defs,
 }
 
 pub fn layout(
     src: &str,
+    defs: &Defs,
     row: &Row,
     diags: &[Diag],
     want_html: bool,
@@ -84,6 +87,7 @@ pub fn layout(
         caret,
         sel,
         quiet: false,
+        defs,
     };
     w.row(row, 0, Cont::Top);
     Layout {
@@ -165,6 +169,13 @@ pub fn glyph(name: &str) -> Option<&'static str> {
         "iff" => "⇔",
         "forall" => "∀",
         "exists" => "∃",
+        "hat" => "ˆ",
+        "bar" => "¯",
+        "dot" => "˙",
+        "tilde" => "˜",
+        "slash" => "/",
+        "square" => "□",
+        "circle" => "○",
         _ => return None,
     })
 }
@@ -463,13 +474,19 @@ impl<'a> W<'a> {
                 }
             }
         }
+        let effs = self.defs.effective(u);
+        let eff_unit = Unit {
+            chain: effs.iter().map(|e| e.op.clone()).collect(),
+            ..u.clone()
+        };
         let mut drawn = 0;
         let mut glyph_err = None;
-        if u.chain
+        if eff_unit
+            .chain
             .first()
             .is_some_and(|o| functor_glyphs::is_glyph_op(&o.name))
         {
-            match functor_glyphs::build(u) {
+            match functor_glyphs::build(&eff_unit) {
                 Ok(Some(b)) => {
                     drawn = b.used;
                     if open {
@@ -485,7 +502,8 @@ impl<'a> W<'a> {
                 Err(e) => glyph_err = Some(e),
             }
         }
-        for (k, op) in u.chain.iter().enumerate() {
+        for (k, eff) in effs.iter().enumerate() {
+            let op = &eff.op;
             let cur = if open {
                 self.html.split_off(base_mark)
             } else {
@@ -497,7 +515,10 @@ impl<'a> W<'a> {
                 for (i, a) in args.iter().enumerate() {
                     let saved = std::mem::take(&mut self.html);
                     let was = self.quiet;
-                    if k < drawn || value_arg(&op.name, i).is_some() {
+                    if k < drawn
+                        || value_arg(&op.name, i).is_some()
+                        || !eff.from_source.get(i).copied().unwrap_or(true)
+                    {
                         self.quiet = true;
                     }
                     self.row(

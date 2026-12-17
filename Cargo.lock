@@ -41,6 +41,7 @@ name = "functor-edit"
 version = "0.1.15"
 dependencies = [
  "functor-glyphs",
+ "functor-templates",
  "functor-units",
 ]
 
@@ -88,6 +89,13 @@ dependencies = [
 [[package]]
 name = "functor-symbols"
 version = "0.1.15"
+
+[[package]]
+name = "functor-templates"
+version = "0.1.15"
+dependencies = [
+ "functor-units",
+]
 
 [[package]]
 name = "functor-units"

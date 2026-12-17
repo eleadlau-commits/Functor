@@ -469,12 +469,39 @@ fn digits_join_a_number_and_letters_fill_nil() {
 #[test]
 fn drawn_glyphs_are_one_unit() {
     let e = Editor::new("a + to.deform(wide, 3)");
-    assert!(e.stops().iter().all(|s| s.depth == 0), "no caret place inside a drawn glyph");
+    assert!(
+        e.stops().iter().all(|s| s.depth == 0),
+        "no caret place inside a drawn glyph"
+    );
     let mut e = Editor::new("a + to.deform(wide, 3)");
     keys(&mut e, &["End", "Backspace"]);
     assert_eq!(e.text(), "a +");
     let e = Editor::new("to.deform(zap, 3)");
-    assert!(e.stops().iter().any(|s| s.depth > 0), "a bad glyph stays open to fix");
+    assert!(
+        e.stops().iter().any(|s| s.depth > 0),
+        "a bad glyph stays open to fix"
+    );
     let e = Editor::new("x.attach(top, y).deform(scale, 2)");
     assert!(e.stops().iter().any(|s| s.depth > 0));
+}
+
+#[test]
+fn templates_draw_but_keep_the_text() {
+    let defs = "sym ?a.hat = ?a.attach(top, hat)\nsym ?a.ac(?b) = ?a.attach(top, ?b)\ntype vec \"a vector\" = ?.attach(top, arrow, fit)\nvec: v";
+    let mut e = Editor::new("x.ac(dot) + v");
+    e.set_defs(defs);
+    assert!(
+        e.stops().iter().any(|s| s.depth == 1 && s.offset == 5),
+        "caret inside the filled hole"
+    );
+    let html = e.view(functor_edit::VIEW_BOXES);
+    assert!(html.contains("att"), "drawn as attach");
+    let mut e = Editor::new("x.hat");
+    e.set_defs(defs);
+    assert!(e.stops().iter().all(|s| s.depth == 0));
+    keys(&mut e, &["End", "Backspace"]);
+    assert_eq!(e.text(), "x");
+    let mut e = Editor::new("a");
+    e.set_defs("sym ?a.loop = ?a.loop");
+    assert!(e.view(0).contains("cannot use itself"));
 }

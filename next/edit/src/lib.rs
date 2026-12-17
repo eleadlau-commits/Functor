@@ -2,6 +2,7 @@ mod layout;
 
 pub use layout::{glyph, layout, value_arg, Before, Cont, Kind, Layout, Stop, ANCHORS, ROLES};
 
+use functor_templates::Defs;
 use functor_units::{outline, parse, print, to_json, Diag, Names, Parsed};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -26,6 +27,8 @@ pub struct Editor {
     redo: Vec<Snap>,
     parsed: Parsed,
     stops: Vec<Stop>,
+    defs: Defs,
+    defs_text: String,
 }
 
 pub const VIEW_BOXES: u32 = 1;
@@ -82,6 +85,8 @@ impl Editor {
             redo: Vec::new(),
             parsed,
             stops: Vec::new(),
+            defs: Defs::empty(),
+            defs_text: String::new(),
         };
         e.refresh();
         e.caret = e
@@ -129,14 +134,33 @@ impl Editor {
                 self.names.add(n);
             }
         }
+        self.defs = Defs::parse(&self.defs_text, &self.names);
         self.refresh();
         self.settle();
+    }
+
+    pub fn set_defs(&mut self, text: &str) {
+        self.defs_text = text.to_string();
+        self.defs = Defs::parse(text, &self.names);
+        self.refresh();
+        self.settle();
+    }
+
+    pub fn def_diags(&self) -> String {
+        let items: Vec<String> = self
+            .defs
+            .diags
+            .iter()
+            .map(|d| format!("{{\"line\":{},\"text\":{}}}", d.line, jstr(&d.message)))
+            .collect();
+        format!("[{}]", items.join(","))
     }
 
     fn refresh(&mut self) {
         self.parsed = parse(&self.text, &self.names);
         self.stops = layout(
             &self.text,
+            &self.defs,
             &self.parsed.row,
             &self.parsed.diags,
             false,
@@ -1162,10 +1186,12 @@ impl Editor {
             self.undo.len(),
             self.redo.len()
         ));
+        o.push_str(&format!(",\"defdiags\":{}", self.def_diags()));
         if flags & VIEW_BOXES != 0 {
             let sel = self.selection();
             let l = layout(
                 &self.text,
+                &self.defs,
                 &self.parsed.row,
                 &self.parsed.diags,
                 true,
