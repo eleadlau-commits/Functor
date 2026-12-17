@@ -5,6 +5,7 @@ use crate::tree::{Base, Body, Op, Row, Span, Unit};
 pub enum Level {
     Error,
     Warning,
+    Info,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -21,12 +22,21 @@ pub struct Parsed {
 }
 
 pub fn parse(src: &str, names: &Names) -> Parsed {
+    run(src, names, false)
+}
+
+pub fn parse_def(src: &str, names: &Names) -> Parsed {
+    run(src, names, true)
+}
+
+fn run(src: &str, names: &Names, holes: bool) -> Parsed {
     let mut p = Parser {
         chars: src.char_indices().collect(),
         len: src.len(),
         at: 0,
         names,
         diags: Vec::new(),
+        holes,
     };
     let row = p.row(Ctx::Top);
     Parsed {
@@ -66,6 +76,7 @@ struct Parser<'a> {
     at: usize,
     names: &'a Names,
     diags: Vec<Diag>,
+    holes: bool,
 }
 
 impl<'a> Parser<'a> {
@@ -244,7 +255,7 @@ impl<'a> Parser<'a> {
     fn base_other(&mut self, ctx: Ctx) -> Base {
         let start = self.pos();
         let c = self.peek().unwrap();
-        if c == '?' {
+        if c == '?' && self.holes {
             self.bump();
             let mut name = String::new();
             while let Some(c) = self.peek() {

@@ -71,9 +71,6 @@ fn needs_space(p: &Unit, ps: &str, cur: &str) -> bool {
     if a.is_ascii_digit() && b.is_ascii_digit() {
         return true;
     }
-    if a == '?' && b.is_ascii_alphanumeric() {
-        return true;
-    }
     if a == '.' && b.is_ascii_alphanumeric() {
         return true;
     }

@@ -44,7 +44,8 @@ fn op_templates_expand() {
         ("x.hat.bb", "x.attach(top, hat).alphabet(bb)"),
         ("x.hat_1^2", "x.attach(top, hat)_1^2"),
         ("x.sq", "x.attach(top, square.deform(scale, 0.5))"),
-        ("x.ac", "x.attach(top, ?b)"),
+        ("x.ac", "x.ac"),
+        ("x.hat()", "x.hat()"),
         ("x.attach(top, y.hat)", "x.attach(top, y.hat)"),
     ] {
         assert_eq!(expand(&d, src), out, "{src}");
@@ -58,7 +59,7 @@ fn members_get_their_type() {
         ("v", "v.attach(top, arrow, fit)"),
         ("g", "g.alphabet(frak).alphabet(bold)"),
         ("x.est", "x.attach(top, hat)"),
-        ("p", "p.attach(top, ?m)"),
+        ("p", "p"),
         ("p.marked(dot)", "p.attach(top, dot)"),
         ("x.marked(dot)", "x.attach(top, dot)"),
         ("v_1", "v.attach(top, arrow, fit)_1"),
@@ -147,7 +148,6 @@ fn groups(d: &Defs, src: &str) -> Vec<(usize, usize, Vec<String>)> {
                     functor_templates::Bind::Unit(k, drop) => {
                         format!("{n}={}{}", k, if *drop { "!" } else { "" })
                     }
-                    functor_templates::Bind::Nil => format!("{n}=nil"),
                     functor_templates::Bind::Slot(k, w) => format!("{n}={k}{w}"),
                     functor_templates::Bind::Run(a, e) => format!("{n}={a}..{e}"),
                 })
@@ -169,13 +169,11 @@ fn patterns_find_their_units() {
         groups(&d, "x + (a+b)/c"),
         vec![(2, 5, vec!["a=2!".into(), "b=4!".into()])]
     );
+    assert_eq!(groups(&d, "/b"), vec![]);
+    assert_eq!(groups(&d, "a/"), vec![]);
     assert_eq!(
-        groups(&d, "/b"),
-        vec![(0, 2, vec!["a=nil".into(), "b=1!".into()])]
-    );
-    assert_eq!(
-        groups(&d, "a/"),
-        vec![(0, 2, vec!["a=0!".into(), "b=nil".into()])]
+        groups(&d, "a/()"),
+        vec![(0, 3, vec!["a=0!".into(), "b=2!".into()])]
     );
     assert_eq!(
         groups(&d, "d y/d x"),
@@ -183,7 +181,7 @@ fn patterns_find_their_units() {
     );
     assert_eq!(
         groups(&d, "d/d"),
-        vec![(0, 3, vec!["f=nil".into(), "x=nil".into()])]
+        vec![(0, 3, vec!["a=0!".into(), "b=2!".into()])]
     );
     assert_eq!(
         groups(&d, "d^2 y/d x^2"),
@@ -235,11 +233,12 @@ fn functions_take_a_bracket_input() {
             "tan.alphabet(up).role(func).attach(next, (x + 1))",
         ),
         ("tan^2(x)", "tan.alphabet(up).role(func).attach(next, x)^2"),
-        ("tan", "tan.alphabet(up).role(func).attach(next, ?x)"),
-        ("tan x", "tan.alphabet(up).role(func).attach(next, ?x) x"),
+        ("tan", "tan.alphabet(up).role(func)"),
+        ("tan x", "tan.alphabet(up).role(func) x"),
+        ("tan (x)", "tan.alphabet(up).role(func) (x)"),
         (
-            "tan (x)",
-            "tan.alphabet(up).role(func).attach(next, ?x) (x)",
+            "sin(x, y)",
+            "sin.alphabet(up).role(func).attach(next, x, y)",
         ),
         (
             "sin(tan(x))",
@@ -253,8 +252,8 @@ fn functions_take_a_bracket_input() {
     let u = &p.row.units[0];
     assert!(d.takes_next(u));
     assert!(d.input_bracket(&p.row.units, 0));
-    assert_eq!(d.effective_ctx(u, true).len(), 2);
-    assert_eq!(d.effective_ctx(u, false).len(), 3);
+    assert_eq!(d.effective_ctx(u, false).len(), 2);
+    assert_eq!(d.effective_ctx(u, true).len(), 3);
 }
 
 #[test]

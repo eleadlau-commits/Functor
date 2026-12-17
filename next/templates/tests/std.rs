@@ -77,7 +77,7 @@ fn sign_pairs_become_one_sign() {
     let m = d.match_row(&row.units);
     assert_eq!(m.len(), 1);
     assert_eq!((m[0].start, m[0].end), (1, 3));
-    assert_eq!(functor_units::print(&m[0].rhs), "ne");
+    assert_eq!(functor_units::print(m[0].rhs), "ne");
 }
 
 #[test]

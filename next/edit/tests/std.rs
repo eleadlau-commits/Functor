@@ -90,7 +90,9 @@ fn the_editor_writes_the_brackets() {
         ("a = b c/d>", "a = (b c)/d"),
         ("f(x)/g(x)>", "f(x)/g(x)"),
         ("a/b>/c>", "(a/b)/c"),
-        ("/b>", "/b"),
+        ("/b>", "b/()"),
+        ("/a>>b>", "a/b"),
+        ("x = /", "x = ()/()"),
     ] {
         let mut e = Editor::new("");
         for c in keys.chars() {
@@ -102,12 +104,17 @@ fn the_editor_writes_the_brackets() {
         }
         assert_eq!(e.text(), out, "{keys}");
         assert_eq!(e.canonical(), out, "{keys}");
-        assert!(e.diags().is_empty(), "{keys}");
+        assert!(
+            e.diags()
+                .iter()
+                .all(|d| d.level == functor_units::Level::Info),
+            "{keys}"
+        );
     }
 }
 
 #[test]
-fn typed_source_without_brackets_gets_a_warning() {
+fn typed_source_without_brackets_gets_a_note() {
     for (src, warns) in [
         ("sin 2x", true),
         ("2x/3", true),
@@ -126,7 +133,7 @@ fn typed_source_without_brackets_gets_a_warning() {
         let w = e
             .diags()
             .iter()
-            .any(|d| d.level == functor_units::Level::Warning);
+            .any(|d| d.level != functor_units::Level::Error);
         assert_eq!(w, warns, "{src}");
     }
 }
@@ -141,4 +148,45 @@ fn canonical_drops_brackets_a_hole_does_not_need() {
     ] {
         assert_eq!(Editor::new(src).canonical(), out, "{src}");
     }
+}
+
+#[test]
+fn a_template_needs_its_full_shape() {
+    let e = Editor::new("?a + b");
+    assert!(!e.view(functor_edit::VIEW_BOXES).contains("class=\"hole\""));
+    let e = Editor::new("sin");
+    assert!(e
+        .diags()
+        .iter()
+        .all(|d| d.level == functor_units::Level::Info));
+    assert_eq!(e.diags().len(), 1);
+    assert!(!e.view(functor_edit::VIEW_BOXES).contains("class=\"hole\""));
+    let e = Editor::new("sin(x)");
+    assert!(e.diags().is_empty());
+    for src in ["a/", "/b", "x.ac", "x.hat()"] {
+        let e = Editor::new(src);
+        let html = e.view(functor_edit::VIEW_BOXES);
+        assert!(!html.contains("class=\"hole\""), "{src}");
+    }
+    for src in ["x.ac", "x.hat()", "x.turn"] {
+        let html = Editor::new(src).view(functor_edit::VIEW_BOXES);
+        assert!(html.contains("op gx err"), "{src}");
+        assert!(
+            Editor::new(src)
+                .diags()
+                .iter()
+                .any(|d| d.level == functor_units::Level::Error),
+            "{src}"
+        );
+    }
+    for (src, top) in [("p", false), ("p.marked(dot)", true)] {
+        let mut e = Editor::new(src);
+        e.set_defs("type marked = ?.attach(top, ?m)\nmarked: p");
+        let html = e.view(functor_edit::VIEW_BOXES);
+        assert!(!html.contains("class=\"hole\""), "{src}");
+        assert_eq!(html.contains("top"), top, "{src}");
+    }
+    assert!(!Editor::new("a/b")
+        .view(functor_edit::VIEW_BOXES)
+        .contains("op gx err"));
 }

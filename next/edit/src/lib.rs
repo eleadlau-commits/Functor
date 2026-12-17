@@ -4,7 +4,7 @@ pub use layout::{glyph, layout, value_arg, Before, Cont, Kind, Layout, Stop, ANC
 
 use functor_templates::Defs;
 use functor_units::{
-    outline, parse, print, to_json, Base, Body, Diag, Level, Names, Parsed, Row, Span, Unit,
+    outline, parse, print, to_json, Base, Body, Diag, Names, Parsed, Row, Span, Unit,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -253,10 +253,10 @@ impl Editor {
 
     fn refresh(&mut self) {
         self.parsed = parse(&self.text, &self.names);
-        for (span, text) in self.defs.lint(&self.parsed.row) {
+        for (span, level, text) in self.defs.lint(&self.parsed.row) {
             self.parsed.diags.push(Diag {
                 span,
-                level: Level::Warning,
+                level,
                 text,
                 hint: None,
             });
@@ -993,6 +993,13 @@ impl Editor {
         if c == '\n' || c == '\t' {
             return false;
         }
+        if (word(c) || c.is_ascii_digit())
+            && s.next == Some(at)
+            && self.text[at..].starts_with("()")
+        {
+            self.go(at + 1, depth + 1);
+            return self.insert(c);
+        }
         if let Cont::Slot {
             owner,
             grouped: false,
@@ -1110,6 +1117,11 @@ impl Editor {
                 }
             }
             let mut at = at;
+            if count == 0 {
+                self.splice(at, at, "()/()");
+                self.go(at + 1, depth + 1);
+                return false;
+            }
             if count >= 2 {
                 self.splice(at, at, ")");
                 self.splice(start, start, "(");
@@ -1394,10 +1406,10 @@ impl Editor {
                 }
                 d.push_str(&format!(
                     "{{\"level\":{},\"start\":{},\"end\":{},\"text\":{},\"hint\":{}}}",
-                    jstr(if g.level == functor_units::Level::Error {
-                        "error"
-                    } else {
-                        "warning"
+                    jstr(match g.level {
+                        functor_units::Level::Error => "error",
+                        functor_units::Level::Warning => "warning",
+                        functor_units::Level::Info => "info",
                     }),
                     g.span.start,
                     g.span.end,

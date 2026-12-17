@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use functor_units::{parse, Base, Body, Level, Names, Op, Row, Span, Unit};
+use functor_units::{parse_def as parse, Base, Body, Level, Names, Op, Row, Span, Unit};
 
 #[derive(Clone, Debug)]
 pub enum Arg {
@@ -55,7 +55,6 @@ pub struct Pattern {
 pub enum Bind {
     Unit(usize, bool),
     Run(usize, usize),
-    Nil,
     Slot(usize, char),
 }
 
@@ -64,7 +63,6 @@ pub struct Match<'a> {
     pub start: usize,
     pub end: usize,
     pub binds: Vec<(String, Bind)>,
-    pub nil_at: Vec<(String, usize)>,
     pub rhs: &'a Row,
 }
 
@@ -78,7 +76,6 @@ impl Match<'_> {
                     Bind::Unit(i, d) => Bind::Unit(i + by, d),
                     Bind::Run(a, e) => Bind::Run(a + by, e + by),
                     Bind::Slot(i, w) => Bind::Slot(i + by, w),
-                    Bind::Nil => Bind::Nil,
                 };
                 (n.clone(), b)
             })
@@ -87,11 +84,6 @@ impl Match<'_> {
             start: self.start + by,
             end: self.end + by,
             binds,
-            nil_at: self
-                .nil_at
-                .iter()
-                .map(|(n, j)| (n.clone(), j + by))
-                .collect(),
             rhs: self.rhs,
         }
     }
@@ -860,24 +852,44 @@ impl Defs {
         span: Span,
         source: Option<usize>,
         me: Option<Row>,
-        has_next: bool,
+        keep_next: bool,
     ) -> Vec<Eff> {
         let mut map: HashMap<String, Row> = HashMap::new();
         if let Some(r) = me {
             map.insert(t.me.clone(), r);
         }
-        let skip = if has_next { next_step(t) } else { None };
+        let next = next_step(t);
+        let mut missing: Vec<String> = Vec::new();
         for (k, p) in t.params.iter().enumerate() {
             let row = match args.and_then(|a| a.get(k)) {
                 Some(r) => r.clone(),
-                None => respan_row(&hole_row(p), span),
+                None => {
+                    missing.push(p.clone());
+                    respan_row(&hole_row(p), span)
+                }
             };
             map.insert(p.clone(), row);
         }
+        let empty = |st: &Step| {
+            st.args.iter().flatten().any(|a| match a {
+                Arg::Param(k) => missing.contains(&t.params[*k]),
+                Arg::Fixed(r) => {
+                    let mut hs = Vec::new();
+                    holes_in_row(r, &mut hs);
+                    hs.iter().any(|h| missing.contains(h))
+                }
+            })
+        };
         t.steps
             .iter()
             .enumerate()
-            .filter(|(i, _)| Some(*i) != skip)
+            .filter(|(i, st)| {
+                if Some(*i) == next {
+                    keep_next
+                } else {
+                    !empty(st)
+                }
+            })
             .map(|(_, st)| {
                 let mut from = Vec::new();
                 let args = st.args.as_ref().map(|a| {
@@ -941,7 +953,7 @@ impl Defs {
             .any(|t| next_step(t).is_some())
     }
 
-    pub fn effective_ctx(&self, u: &Unit, has_next: bool) -> Vec<Eff> {
+    pub fn effective_ctx(&self, u: &Unit, keep_next: bool) -> Vec<Eff> {
         let mut out = Vec::new();
         let member = self.type_of(&u.base);
         let fill = member.and_then(|t| u.chain.iter().position(|o| o.name == t.name));
@@ -950,21 +962,35 @@ impl Defs {
                 Some(k) => (u.chain[k].args.as_ref(), u.chain[k].span),
                 None => (None, u.span),
             };
-            out.extend(self.apply_with(t, args, span, fill, None, has_next));
+            out.extend(self.apply_with(t, args, span, fill, None, keep_next));
         }
         let typed = out.len();
         for (k, op) in u.chain.iter().enumerate() {
             if Some(k) == fill {
                 continue;
             }
-            let fits = |t: &&Template| op.args.as_ref().map_or(0, |a| a.len()) <= t.params.len();
+            let given = op.args.as_ref().map_or(0, |a| a.len());
+            let fits = |t: &&Template| {
+                if t.is_type {
+                    given <= t.params.len() - usize::from(next_step(t).is_some())
+                } else {
+                    given == t.params.len()
+                }
+            };
             match self.templates.get(&op.name).filter(fits) {
                 Some(t) => {
                     let me = (k == 0 && t.rebase.is_some()).then(|| Row {
                         units: vec![Unit::new(u.base.clone(), u.span)],
                         span: u.span,
                     });
-                    out.extend(self.apply_with(t, op.args.as_ref(), op.span, Some(k), me, has_next))
+                    out.extend(self.apply_with(
+                        t,
+                        op.args.as_ref(),
+                        op.span,
+                        Some(k),
+                        me,
+                        keep_next,
+                    ))
                 }
                 None => out.push(Eff {
                     op: op.clone(),
@@ -1005,10 +1031,18 @@ impl Defs {
 
     fn take(&self, units: &[Unit], i: usize) -> (Unit, usize) {
         let u = &units[i];
-        let mut e = self.expand_unit(u);
         if !self.input_bracket(units, i) {
-            return (e, i + 1);
+            return (self.expand_unit(u), i + 1);
         }
+        let mut e = Unit {
+            base: self.rebase(u).cloned().unwrap_or_else(|| u.base.clone()),
+            chain: self
+                .effective_ctx(u, true)
+                .into_iter()
+                .map(|e| e.op)
+                .collect(),
+            ..u.clone()
+        };
         let Base::Bracket {
             body: Body::Row(inner),
             ..
@@ -1070,13 +1104,13 @@ impl Defs {
         (i, items)
     }
 
-    pub fn lint(&self, row: &Row) -> Vec<(Span, String)> {
+    pub fn lint(&self, row: &Row) -> Vec<(Span, Level, String)> {
         let mut out = Vec::new();
         self.lint_row(row, &mut out, 0);
         out
     }
 
-    fn lint_row(&self, row: &Row, out: &mut Vec<(Span, String)>, depth: usize) {
+    fn lint_row(&self, row: &Row, out: &mut Vec<(Span, Level, String)>, depth: usize) {
         let units = &row.units;
         let loose = |k: usize| {
             units.get(k).is_some_and(|u| {
@@ -1084,14 +1118,12 @@ impl Defs {
             })
         };
         for i in 0..units.len() {
-            if self.takes_next(&units[i]) && !self.input_bracket(units, i) && i + 1 < units.len() {
-                let n = &units[i + 1];
-                if !matches!(n.base, Base::Sign(_)) && !self.is_stop(n) {
-                    out.push((
-                        Span { start: units[i].span.start, end: n.span.end },
-                        "A function takes its input in brackets with no space before them, as in `sin(x)`.".into(),
-                    ));
-                }
+            if self.takes_next(&units[i]) && !self.input_bracket(units, i) {
+                out.push((
+                    units[i].span,
+                    Level::Info,
+                    "This is the name only. To apply the function, put its input in brackets with no space before them, as in `sin(x)`.".into(),
+                ));
             }
         }
         if depth < 16 {
@@ -1100,12 +1132,31 @@ impl Defs {
                 if one && ((m.start > 0 && loose(m.start - 1)) || loose(m.end)) {
                     out.push((
                         Span { start: units[m.start].span.start, end: units[m.end - 1].span.end },
+                        Level::Warning,
                         "A hole takes one unit, so the units next to it are not part of it. Use brackets, as in `(2 x)/3`.".into(),
                     ));
                 }
             }
         }
         for u in units {
+            for op in &u.chain {
+                let given = op.args.as_ref().map_or(0, |a| a.len());
+                if let Some(t) = self.templates.get(&op.name) {
+                    if !t.is_type && !t.params.is_empty() && given != t.params.len() {
+                        out.push((
+                            op.span,
+                            Level::Error,
+                            format!(
+                                "`.{}` takes {} input(s), as in `x.{}({})`.",
+                                op.name,
+                                t.params.len(),
+                                op.name,
+                                vec!["…"; t.params.len()].join(", ")
+                            ),
+                        ));
+                    }
+                }
+            }
             let mut bodies: Vec<&Body> = Vec::new();
             if let Base::Bracket { body, .. } = &u.base {
                 bodies.push(body);
@@ -1497,7 +1548,6 @@ fn try_match<'a>(
 ) -> Option<Match<'a>> {
     let mut j = start;
     let mut binds: Vec<(String, Bind)> = Vec::new();
-    let mut nil_at: Vec<(String, usize)> = Vec::new();
     for (k, item) in p.items.iter().enumerate() {
         match item {
             PItem::Anchor(a) => {
@@ -1568,29 +1618,22 @@ fn try_match<'a>(
                     j += 2;
                     continue;
                 }
-                let bind = if take {
-                    Bind::Unit(j, *drop)
-                } else {
-                    Bind::Nil
-                };
+                if !take {
+                    return None;
+                }
+                let bind = Bind::Unit(j, *drop);
                 if let Some((_, old)) = binds.iter().find(|(n, _)| n == name) {
                     let same = match (old, &bind) {
                         (Bind::Unit(a, _), Bind::Unit(b, _)) => same_unit(&units[*a], &units[*b]),
-                        (Bind::Nil, Bind::Nil) => true,
                         _ => false,
                     };
                     if !same {
                         return None;
                     }
                 } else {
-                    if !take {
-                        nil_at.push((name.clone(), j));
-                    }
                     binds.push((name.clone(), bind));
                 }
-                if take {
-                    j += 1;
-                }
+                j += 1;
             }
         }
     }
@@ -1598,7 +1641,6 @@ fn try_match<'a>(
         start,
         end: j,
         binds,
-        nil_at,
         rhs: &p.rhs,
     })
 }
