@@ -845,12 +845,38 @@ impl<'a> W<'a> {
                     parts.first().cloned().unwrap_or_default()
                 ),
                 "connect" => {
+                    let grid: &[Vec<Row>] = match &eff_unit.base {
+                        Base::Bracket { body: Body::Grid(g), .. } => g,
+                        _ => &[],
+                    };
+                    let cols = grid.iter().map(|r| r.len()).max().unwrap_or(1).max(1);
+                    let found = self.defs.arrows(grid, op.args.as_deref().unwrap_or(&[]));
+                    let label = |b: &Option<Body>| match b {
+                        Some(Body::Row(r)) => esc(&functor_units::print(&functor_units::plain(r)))
+                            .replace('"', "&quot;"),
+                        _ => String::new(),
+                    };
+                    let mut spec = Vec::new();
+                    let mut errs = Vec::new();
+                    for a in &found {
+                        match a {
+                            Ok(a) => spec.push(format!(
+                                "{{&quot;f&quot;:[{},{}],&quot;t&quot;:[{},{}],&quot;k&quot;:&quot;{}&quot;,&quot;a&quot;:&quot;{}&quot;,&quot;b&quot;:&quot;{}&quot;}}",
+                                a.from.0, a.from.1, a.to.0, a.to.1, esc(&a.kind), label(&a.above), label(&a.below)
+                            )),
+                            Err(e) => errs.push(esc(e)),
+                        }
+                    }
                     let inner: String = parts
                         .iter()
                         .enumerate()
-                        .map(|(i, p)| if i == 0 { p.clone() } else { format!("<span class=\"sep\">→</span>{p}") })
+                        .map(|(i, p)| if i == 0 { p.clone() } else { format!("<span class=\"sep\">,</span>{p}") })
                         .collect();
-                    format!("{cur}<span class=\"op cn\"><b>connect</b><span class=\"args\">{inner}</span></span>")
+                    let bad = if errs.is_empty() { String::new() } else { format!(" err\" title=\"{}", errs.join(" ")) };
+                    format!(
+                        "<span class=\"cdg\" data-cols=\"{cols}\" data-arrows=\"[{}]\">{cur}</span><span class=\"op cn{bad}\"><b>arrows</b><span class=\"args\">{inner}</span></span>",
+                        spec.join(",")
+                    )
                 }
                 "grid" if parts.is_empty() => cur,
                 "grid" => format!("{cur}<span class=\"op\"><b>grid</b>{}</span>", args_html(&parts)),

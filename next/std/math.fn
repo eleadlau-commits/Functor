@@ -78,6 +78,7 @@ sym ?a.vmat = ?a.grid.attach(left, vbar, fit).attach(right, vbar, fit)
 sym ?a.cases = ?a.grid.attach(left, lbrace, fit)
 sym ?a.ch = ?a.grid.paren
 sym ?a.ip = ?a.angle
+sym ?a.cd(?b) = ?a.grid.connect(?b)
 
 sym != = ne
 sym <= = le

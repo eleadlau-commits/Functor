@@ -117,6 +117,125 @@ fn hole_name(u: &Unit) -> Option<&str> {
     }
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct Arrow {
+    pub from: (usize, usize),
+    pub to: (usize, usize),
+    pub kind: String,
+    pub above: Option<Body>,
+    pub below: Option<Body>,
+}
+
+fn row_of(units: &[Unit]) -> Row {
+    Row {
+        units: units.to_vec(),
+        span: Span::default(),
+    }
+}
+
+fn key(units: &[Unit]) -> String {
+    functor_units::print(&functor_units::plain(&row_of(units)))
+}
+
+impl Defs {
+    pub fn arrows(&self, grid: &[Vec<Row>], args: &[Row]) -> Vec<Result<Arrow, String>> {
+        let mut out = Vec::new();
+        for a in args {
+            for piece in a.units.split(|u| matches!(u.base, Base::Sign(',')) && !u.has_slots()) {
+                if piece.is_empty() {
+                    continue;
+                }
+                out.push(self.arrow(grid, piece));
+            }
+        }
+        out
+    }
+
+    fn arrow(&self, grid: &[Vec<Row>], units: &[Unit]) -> Result<Arrow, String> {
+        let mut found = None;
+        for (i, u) in units.iter().enumerate() {
+            if let (Base::Sign('-'), Some(n)) = (&u.base, units.get(i + 1)) {
+                if matches!(n.base, Base::Sign('>')) && n.glued && !u.has_slots() && n.chain.is_empty() {
+                    found = Some((i, i + 1, "to".to_string()));
+                    break;
+                }
+            }
+            if self.role_of(u).as_deref() == Some("rel") && u.chain.iter().all(|o| o.name != "role") {
+                if let Base::Name(n) = &u.base {
+                    found = Some((i, i, n.clone()));
+                    break;
+                }
+            }
+            if matches!(u.base, Base::Sign('=')) {
+                found = Some((i, i, "eq".to_string()));
+                break;
+            }
+        }
+        let Some((s, e, kind)) = found else {
+            return Err(format!("`{}` has no arrow, as in `A ->^f B`.", key(units)));
+        };
+        let from = self.cell(grid, &units[..s])?;
+        let to = self.cell(grid, &units[e + 1..])?;
+        let sign = &units[e];
+        Ok(Arrow {
+            from,
+            to,
+            kind,
+            above: sign.sup.clone(),
+            below: sign.sub.clone(),
+        })
+    }
+
+    fn cell(&self, grid: &[Vec<Row>], units: &[Unit]) -> Result<(usize, usize), String> {
+        if units.is_empty() {
+            return Err("An arrow needs a cell on each side.".into());
+        }
+        if let [u] = units {
+            if let Base::Number(n) = &u.base {
+                if let Some((r, c)) = n.split_once('.') {
+                    if let (Ok(r), Ok(c)) = (r.parse::<usize>(), c.parse::<usize>()) {
+                        if r >= 1 && c >= 1 && grid.get(r - 1).is_some_and(|row| c <= row.len()) {
+                            return Ok((r - 1, c - 1));
+                        }
+                        return Err(format!("The diagram has no cell {n}."));
+                    }
+                }
+            }
+        }
+        let want = key(units);
+        let hits: Vec<(usize, usize)> = grid
+            .iter()
+            .enumerate()
+            .flat_map(|(r, row)| row.iter().enumerate().map(move |(c, cell)| (r, c, cell)))
+            .filter(|(_, _, cell)| key(&cell.units) == want)
+            .map(|(r, c, _)| (r, c))
+            .collect();
+        match hits.as_slice() {
+            [one] => Ok(*one),
+            [] => Err(format!("No cell holds `{want}`.")),
+            _ => Err(format!("`{want}` is in more than one cell. Write its place, as in `1.2`.")),
+        }
+    }
+}
+
+fn join_args(args: &[Row]) -> Row {
+    let mut units = Vec::new();
+    for (i, r) in args.iter().enumerate() {
+        if i > 0 {
+            let at = args[i - 1].span.end;
+            units.push(Unit::new(Base::Sign(','), Span { start: at, end: at + 1 }));
+        }
+        units.extend(r.units.iter().cloned());
+    }
+    Row {
+        units,
+        span: Span {
+            start: args.first().map_or(0, |r| r.span.start),
+            end: args.last().map_or(0, |r| r.span.end),
+        },
+    }
+}
+
 fn single(r: &Row) -> Option<&Unit> {
     match r.units.as_slice() {
         [u] => Some(u),
@@ -984,18 +1103,20 @@ impl Defs {
                 if t.is_type {
                     given <= t.params.len() - usize::from(next_step(t).is_some())
                 } else {
-                    given == t.params.len()
+                    given == t.params.len() || (t.params.len() == 1 && given > 1)
                 }
             };
             match self.templates.get(&op.name).filter(fits) {
                 Some(t) => {
+                    let joined = (!t.is_type && t.params.len() == 1 && given > 1)
+                        .then(|| vec![join_args(op.args.as_ref().unwrap())]);
                     let me = (k == 0 && t.rebase.is_some()).then(|| Row {
                         units: vec![Unit::new(u.base.clone(), u.span)],
                         span: u.span,
                     });
                     out.extend(self.apply_with(
                         t,
-                        op.args.as_ref(),
+                        joined.as_ref().or(op.args.as_ref()),
                         op.span,
                         Some(k),
                         me,
@@ -1152,7 +1273,7 @@ impl Defs {
             for op in &u.chain {
                 let given = op.args.as_ref().map_or(0, |a| a.len());
                 if let Some(t) = self.templates.get(&op.name) {
-                    if !t.is_type && !t.params.is_empty() && given != t.params.len() {
+                    if !t.is_type && !t.params.is_empty() && given != t.params.len() && !(t.params.len() == 1 && given > 1) {
                         out.push((
                             op.span,
                             Level::Error,

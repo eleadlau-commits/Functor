@@ -77,7 +77,7 @@ details.std{margin:6px 0}details.std pre{max-height:240px;overflow:auto;font-siz
 .op.gx.err{background:#fdeaea;color:var(--err);opacity:1}.op.gx.late{border:1px dashed #b5c0cc;background:#fff}
 .vtag{font:9px ui-monospace,Menlo,monospace;color:#56657a;cursor:pointer;border-bottom:1px dotted #8b97a6}
 .vtag .wd{border:0;font:inherit}.vtag .row{font:inherit}
-.op.cn{background:#eef5ee}
+.op.cn{background:#eef5ee}.cdg{position:relative;display:inline-block;padding:4px}.cdg .grid{gap:34px 56px}.cdsvg{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;stroke:currentColor;stroke-width:1.2;fill:none}.cdsvg text{stroke:none;fill:currentColor;font:italic 13px serif}
 
 .args{display:inline-flex;align-items:baseline;font-family:var(--math);font-size:17px;color:var(--ink);margin-left:3px;gap:2px}
 .args .sep{color:var(--mute)}
@@ -165,7 +165,7 @@ type frame "a frame" = ?.frak.bold
 frame: g
 type marked "a marked point" = ?.ac(?m)
 marked: p`;
-const EXAMPLES = ["lim_(x to 0) sin(x)/x = 1", "(d^2 y)/(d x^2) + d/d", "rt_3(x + 1) + abs(x) + norm(v)", "(a, b; c, d).mat + (n; k).ch", "(x, x > 0; -x, x <= 0).cases", "Hom(X, Y) + GL_n + a mod n", "a != b + f: A -> B", "x.ddot + x.check + v.harpoon + z.circle", "approx + equiv + subset + mapsto + emptyset", "sum_(i=1)^n i^2 + oint_C f + bigcup_i A_i", "x.sf + x.tt + R.bb + g.frak + F.script", "R.flip + x.turn(45) + 1.half(2)", "fl(x + 1) + ce(x/2) + (u, v).angle", "x.foo + x.hat(2)", "abc", "tan(x) + sin((x + 1)) + f(x)", "tan^2(x)", "tan", "sin(cos(x))", "1.half(2) + 3.half(4)", "(a + b)/c", "d y/d x", "d^2 y/d x^2", "d/d", "1/(1 + 1/x)", "rt(x + 1)", "rt_n((a)/(b)) + rt(x^2 + 1)", "lim.role(large, side)_n + lim_n", "x.hat + v + g", "x.ac(dot) + y.sq", "p + p.marked(dot)", "R.bb^n", "theta.est", "in.not", "R.alphabet(bb)", "x.attach(top, hat.deform(move, 150, 0))", "g.alphabet(frak).alphabet(bold)", "square.fill", "to.clip(bottom, 50)", "to.deform(wide, 3)", "x.deform(turn, 45).deform(wide, 1.5).deform(turn, -45)", "integral.join(integral, integral)", "a.join(e)", "integral.deform(tall, 2)_0^1", "to.alphabet(frak)", "x.attach(top, arrow)", "A.attach(presub, n).attach(sup, 2)", "lim.attach(under, x to 0)", "(a + b).group^2", "f.role(func)(x)", "x.alphabet(frak)", "(A, B; C, D).connect(1.1, 1.2, f)", "integral_0^1 f(x) d x", "I_\"st\"", "x.hat_1^2", "a_(12) + b^(n+1)", "() + ()", "6+#", "nil_()^()", "(a, b; c, d).mat", "a/ + /b + a/() + a | b", "sin(x, y) + sin((x, y))", "x.ac + x.hat()", "m.frak()", "sum_(i=1)^n i^2", "e^(i pi) + 1 = 0", "integraltx"];
+const EXAMPLES = ["lim_(x to 0) sin(x)/x = 1", "(d^2 y)/(d x^2) + d/d", "rt_3(x + 1) + abs(x) + norm(v)", "(a, b; c, d).mat + (n; k).ch", "(x, x > 0; -x, x <= 0).cases", "Hom(X, Y) + GL_n + a mod n", "a != b + f: A -> B", "x.ddot + x.check + v.harpoon + z.circle", "approx + equiv + subset + mapsto + emptyset", "sum_(i=1)^n i^2 + oint_C f + bigcup_i A_i", "x.sf + x.tt + R.bb + g.frak + F.script", "R.flip + x.turn(45) + 1.half(2)", "fl(x + 1) + ce(x/2) + (u, v).angle", "x.foo + x.hat(2)", "abc", "tan(x) + sin((x + 1)) + f(x)", "tan^2(x)", "tan", "sin(cos(x))", "1.half(2) + 3.half(4)", "(a + b)/c", "d y/d x", "d^2 y/d x^2", "d/d", "1/(1 + 1/x)", "rt(x + 1)", "rt_n((a)/(b)) + rt(x^2 + 1)", "lim.role(large, side)_n + lim_n", "x.hat + v + g", "x.ac(dot) + y.sq", "p + p.marked(dot)", "R.bb^n", "theta.est", "in.not", "R.alphabet(bb)", "x.attach(top, hat.deform(move, 150, 0))", "g.alphabet(frak).alphabet(bold)", "square.fill", "to.clip(bottom, 50)", "to.deform(wide, 3)", "x.deform(turn, 45).deform(wide, 1.5).deform(turn, -45)", "integral.join(integral, integral)", "a.join(e)", "integral.deform(tall, 2)_0^1", "to.alphabet(frak)", "x.attach(top, arrow)", "A.attach(presub, n).attach(sup, 2)", "lim.attach(under, x to 0)", "(a + b).group^2", "f.role(func)(x)", "x.alphabet(frak)", "(A, B; C, D).cd(A ->^f B, A ->_g C, B ->^h D, C ->_k D)", "(A, B; C, D).cd(A ->^f D, A = C, B mapsto D)", "(A, A; B, C).cd(1.1 -> 1.2, A -> B)", "integral_0^1 f(x) d x", "I_\"st\"", "x.hat_1^2", "a_(12) + b^(n+1)", "() + ()", "6+#", "nil_()^()", "(a, b; c, d).mat", "a/ + /b + a/() + a | b", "sin(x, y) + sin((x, y))", "x.ac + x.hat()", "m.frak()", "sum_(i=1)^n i^2", "e^(i pi) + 1 = 0", "integraltx"];
 let ex, mem, enc = new TextEncoder(), dec = new TextDecoder();
 const panes = [...document.querySelectorAll(".pane")];
 const field = document.getElementById("field"), src = document.getElementById("src");
@@ -185,6 +185,7 @@ function render(from) {
   caretK = v.caret.index;
   if (v.html !== undefined) {
     field.innerHTML = v.html || "";
+    drawCd();
     document.getElementById("diags").innerHTML = v.diags.map(d =>
       `<div class="${d.level[0]}">${esc(d.text).replace(/`([^`]*)`/g, "<code>$1</code>")}${d.hint ? "<br>" + esc(d.hint).replace(/`([^`]*)`/g, "<code>$1</code>") : ""}</div>`).join("");
   }
@@ -195,6 +196,51 @@ function render(from) {
   if (v.outline !== undefined) document.getElementById("tree").textContent = v.outline || "(empty row)";
   const t2 = performance.now();
   document.getElementById("stat").textContent = `engine ${(t1 - t0).toFixed(2)} ms · draw ${(t2 - t1).toFixed(2)} ms · undo ${v.undo}`;
+}
+function drawCd() {
+  const NS = "http://www.w3.org/2000/svg";
+  for (const el of field.querySelectorAll(".cdg")) {
+    const grid = el.querySelector(".grid");
+    if (!grid) continue;
+    const cols = +el.dataset.cols, cells = [...grid.children];
+    const box = el.getBoundingClientRect();
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("class", "cdsvg");
+    svg.setAttribute("width", box.width); svg.setAttribute("height", box.height);
+    let arrows = [];
+    try { arrows = JSON.parse(el.dataset.arrows); } catch (e) {}
+    for (const a of arrows) {
+      const A = cells[a.f[0] * cols + a.f[1]], B = cells[a.t[0] * cols + a.t[1]];
+      if (!A || !B) continue;
+      const ra = A.getBoundingClientRect(), rb = B.getBoundingClientRect();
+      const ca = [ra.left + ra.width / 2 - box.left, ra.top + ra.height / 2 - box.top];
+      const cb = [rb.left + rb.width / 2 - box.left, rb.top + rb.height / 2 - box.top];
+      let dx = cb[0] - ca[0], dy = cb[1] - ca[1];
+      const len = Math.hypot(dx, dy) || 1; dx /= len; dy /= len;
+      const out = (r, s) => { const hx = r.width / 2 + 4, hy = r.height / 2 + 3; return Math.min(Math.abs(dx) > 1e-6 ? hx / Math.abs(dx) : 1e9, Math.abs(dy) > 1e-6 ? hy / Math.abs(dy) : 1e9) * s; };
+      const sa = out(ra, 1), sb = out(rb, 1);
+      const p = [ca[0] + dx * sa, ca[1] + dy * sa], q = [cb[0] - dx * sb, cb[1] - dy * sb];
+      const nx = dy, ny = -dx;
+      const line = (o) => { const l = document.createElementNS(NS, "line"); l.setAttribute("x1", p[0] + nx * o); l.setAttribute("y1", p[1] + ny * o); l.setAttribute("x2", q[0] + nx * o); l.setAttribute("y2", q[1] + ny * o); svg.appendChild(l); };
+      if (a.k === "eq") { line(1.5); line(-1.5); } else {
+        line(0);
+        const head = document.createElementNS(NS, "path");
+        head.setAttribute("d", `M${q[0] - dx * 7 + nx * 4},${q[1] - dy * 7 + ny * 4} L${q[0]},${q[1]} L${q[0] - dx * 7 - nx * 4},${q[1] - dy * 7 - ny * 4}`);
+        svg.appendChild(head);
+        if (a.k === "mapsto") { const tl = document.createElementNS(NS, "line"); tl.setAttribute("x1", p[0] + nx * 4); tl.setAttribute("y1", p[1] + ny * 4); tl.setAttribute("x2", p[0] - nx * 4); tl.setAttribute("y2", p[1] - ny * 4); svg.appendChild(tl); }
+      }
+      const mid = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+      for (const [txt, s] of [[a.a, 1], [a.b, -1]]) {
+        if (!txt) continue;
+        const tx = document.createElementNS(NS, "text");
+        tx.setAttribute("x", mid[0] + nx * 9 * s); tx.setAttribute("y", mid[1] + ny * 9 * s);
+        tx.setAttribute("text-anchor", Math.abs(nx) < 0.3 ? "middle" : (nx * s > 0 ? "start" : "end"));
+        tx.setAttribute("dominant-baseline", Math.abs(ny) < 0.3 ? "middle" : (ny * s > 0 ? "hanging" : "auto"));
+        tx.textContent = txt; svg.appendChild(tx);
+      }
+    }
+    el.appendChild(svg);
+  }
 }
 function esc(s) { return s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]); }
 function key(k) { put("key", k); render(); }

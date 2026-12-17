@@ -364,3 +364,18 @@ fn a_root_index_sits_on_the_radical() {
     let plain = Editor::new("rt(x)").view(functor_edit::VIEW_BOXES);
     assert!(plain.contains("att rad"));
 }
+
+#[test]
+fn cd_draws_arrows_between_named_cells() {
+    let src = "(A, B; C, D).cd(A ->^f B, A ->_g C, B ->^h D, C ->_k D)";
+    let html = Editor::new(src).view(functor_edit::VIEW_BOXES);
+    assert!(html.contains("cdg"), "{html}");
+    assert!(!html.contains("cn err"), "{html}");
+    assert!(html.contains("&quot;f&quot;:[0,0],&quot;t&quot;:[0,1],&quot;k&quot;:&quot;to&quot;,&quot;a&quot;:&quot;f&quot;"), "{html}");
+    for bad in ["(A, A; B, C).cd(A -> B)", "(A, B).cd(A -> Z)", "(A, B).cd(A B)"] {
+        let html = Editor::new(bad).view(functor_edit::VIEW_BOXES);
+        assert!(html.contains("cn err"), "{bad}");
+    }
+    let ok = Editor::new("(A, A; B, C).cd(1.1 -> 1.2, 1.1 mapsto B, B = C)").view(functor_edit::VIEW_BOXES);
+    assert!(!ok.contains("cn err"));
+}
