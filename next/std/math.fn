@@ -42,7 +42,10 @@ type op "an operator with limits below" = ?.alphabet(up).role(large)
 op: lim, limsup, liminf, max, min, sup, inf, det, gcd, lcm, argmax, argmin, colim, Pr
 
 type large "a big operator" = ?.role(large)
-large: sum, prod, coprod, integral, oint, bigcup, bigcap, bigoplus, bigotimes
+large: sum, prod, coprod, bigcup, bigcap, bigoplus, bigotimes
+
+type int "an integral" = ?.role(large, side)
+int: integral, oint
 
 type name "an upright name" = ?.alphabet(up).role(func)
 name: Hom, End, Aut, Iso, Ext, Tor, GL, SL, SO, SU, Sp, PGL, Spec, Proj, Set, Grp, Ab, Ring, Top, Vect, Mod, Cat, id, im, coker, Im, Re, mod
@@ -58,7 +61,7 @@ type est "an estimate" = ?.hat
 
 sym ?(a)/?(b) = (?a; ?b).grid.attach(center, rule, fit)
 sym rt?(a) = ?a.attach(left, radical, fit)
-sym rt_?n?(a) = ?a.attach(left, radical, fit).attach(presup, ?n)
+sym rt_?n?(a) = ?a.attach(left, radical.attach(presup, ?n), fit)
 
 sym ?(a).paren = ?a.attach(left, lparen, fit).attach(right, rparen, fit)
 sym ?(a).brack = ?a.attach(left, lbracket, fit).attach(right, rbracket, fit)

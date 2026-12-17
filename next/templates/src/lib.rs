@@ -1385,6 +1385,26 @@ impl Defs {
         })
     }
 
+    pub fn limits_under(&self, u: &Unit) -> bool {
+        if self.type_of(&u.base).is_none() && u.chain.is_empty() {
+            return false;
+        }
+        let word = |r: Option<&Row>| {
+            r.and_then(single).and_then(|x| match &x.base {
+                Base::Word(w) | Base::Name(w) => Some(w.clone()),
+                _ => None,
+            })
+        };
+        self.effective(u)
+            .iter()
+            .rev()
+            .find(|e| e.op.name == "role")
+            .and_then(|e| e.op.args.as_ref())
+            .is_some_and(|a| {
+                word(a.first()).as_deref() == Some("large") && word(a.get(1)).as_deref() != Some("side")
+            })
+    }
+
     pub fn is_stop(&self, u: &Unit) -> bool {
         match self.role_of(u).as_deref() {
             Some(r) => matches!(r, "bin" | "rel" | "punct" | "large"),

@@ -1,6 +1,6 @@
 mod layout;
 
-pub use layout::{glyph, layout, value_arg, Before, Cont, Kind, Layout, Stop, ANCHORS, ROLES};
+pub use layout::{glyph, layout, value_arg, Before, Cont, Kind, Layout, Stop, ANCHORS, LIMITS, ROLES};
 
 use functor_templates::{Bind, Defs};
 use functor_units::{

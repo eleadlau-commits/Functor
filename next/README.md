@@ -17,7 +17,7 @@ The log of decisions and the development sequence: https://claude.ai/artifact/6W
 | `edit` (`functor-edit`) | The editor. It keeps the source text, the caret and the undo list. It finds the caret places from the unit tree, and applies the editor rules R1 to R7 of the unit spec. Each key changes the text, and the one parser reads it again, so the editor and the compiler cannot disagree. |
 | `glyphs` (`functor-glyphs`) | The five glyph primitives: `alphabet`, `deform`, `join`, `clip`, `fill`. It makes one glyph from a unit base and the glyph operations at the start of its chain. Each glyph is kept in a cache by its canonical text. |
 | `templates` (`functor-templates`) | Reads `sym` and `type` lines and member lists. It finds each template's primitive operations once, when the line is read, and checks that no template uses itself. Pattern templates such as `?(a)/?(b)` and `|?(a)|` group units of a row; the caret places stay the same as without the template. A type with `attach(next, ?x)`, such as `fn`, takes a bracket glued to the name: `tan(x)`, `tan(x + 1)`, `tan^2(x)`. A template may start with a glyph, such as `nil`, to build a new symbol from its inputs: `1.half(2)`. A unit's text does not change: the template only changes how the unit is drawn. |
-| `std` | `math.fn`: the standard maths package, written in Functor. It has marks (`hat`, `ddot`, `harpoon` …), alphabets (`bb`, `frak`, `sf` …), deform short forms, the types `fn`, `op`, `large` and `name` with their members, fractions, derivatives, roots, fences, matrices, cases and sign pairs (`!=`, `<=`, `->`). `functor-templates` loads it under the user's lines. A user line with the same name replaces the std line. |
+| `std` | `math.fn`: the standard maths package, written in Functor. It has marks (`hat`, `ddot`, `harpoon` …), alphabets (`bb`, `frak`, `sf` …), deform short forms, the types `fn`, `op`, `large`, `int` and `name` with their members, fractions, roots, fences, matrices, cases and sign pairs (`!=`, `<=`, `->`). `functor-templates` loads it under the user's lines. A user line with the same name replaces the std line. |
 | `edit-wasm` (`functor-edit-wasm`) | WebAssembly entry points for `functor-edit`. |
 
 ```text
@@ -74,3 +74,9 @@ cargo run -p functor-units -- "(a, b; c, d).mat" --json
 `cargo test -p functor-edit --test std` writes 24 groups of the old app's constructs in the new syntax. Each must read with no error and no unknown operation.
 
 `cargo test -p functor-units` checks that every example of the unit spec round-trips, and that 10,000 random inputs round-trip. Set `FUNCTOR_FUZZ` and `FUNCTOR_SEED` for a longer run.
+
+## Big operators and roots
+
+- `role(large)` puts the scripts of a unit under and over it: `lim_(x -> 0)`, `sum_(i=1)^n`. `role(large, side)` keeps them at the side. The std type `int` uses it for `integral` and `oint`. The second value of `role` comes from the fixed family `under`, `side`.
+- Inline text (phase 6) will put the limits at the side. For now the box view draws them as in display.
+- `rt_n(x)` puts the index on the radical sign: `?a.attach(left, radical.attach(presup, ?n), fit)`. The box view stretches the radical to the height of its content and draws the bar over it.

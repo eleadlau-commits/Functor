@@ -502,8 +502,13 @@ impl<'a> W<'a> {
         let open = self.want;
         if open {
             let gap = if u.glued { "" } else { " gap" };
+            let lim = if (u.sub.is_some() || u.sup.is_some()) && self.defs.limits_under(u) {
+                " limu"
+            } else {
+                ""
+            };
             self.html.push_str(&format!(
-                "<span class=\"u{gap}{}{}\" data-b=\"{kb}\" data-s=\"{}\" data-e=\"{}\">",
+                "<span class=\"u{gap}{lim}{}{}\" data-b=\"{kb}\" data-s=\"{}\" data-e=\"{}\">",
                 self.mark(u.span),
                 if self
                     .sel
@@ -815,8 +820,16 @@ impl<'a> W<'a> {
                         _ => "x",
                     };
                     let extra: String = (2..parts.len()).map(|i| tag(i, &parts)).collect();
+                    let mut parts = parts;
+                    if cell == "l" {
+                        parts[1] = parts[1].replace(
+                            "<span class=\"nm\" title=\"radical\">√</span>",
+                            "<span class=\"radsign\" title=\"radical\"><svg viewBox=\"0 0 10 30\" preserveAspectRatio=\"none\"><path d=\"M0.5 18 L3 16 L6.5 29 L10 0.75\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" vector-effect=\"non-scaling-stroke\"/></svg></span>",
+                        );
+                    }
+                    let rad = if cell == "l" && parts[1].contains("class=\"radsign\"") { " rad" } else { "" };
                     format!(
-                        "<span class=\"att\"><span class=\"core\">{cur}</span><span class=\"pl {cell}\">{}{}{extra}</span></span>",
+                        "<span class=\"att{rad}\"><span class=\"core\">{cur}</span><span class=\"pl {cell}\">{}{}{extra}</span></span>",
                         tag(0, &parts),
                         parts[1]
                     )
@@ -1099,6 +1112,7 @@ pub fn value_arg(op: &str, i: usize) -> Option<&'static str> {
         ("attach", 0) => Some("anchor"),
         ("attach", n) if n >= 2 => Some("fit"),
         ("role", 0) => Some("role"),
+        ("role", 1) => Some("limits"),
         _ => functor_glyphs::value_family(op, i),
     }
 }
@@ -1107,6 +1121,8 @@ pub const ANCHORS: &[&str] = &[
     "top", "bottom", "center", "around", "sup", "sub", "presup", "presub", "over", "under", "left",
     "right", "next", "mid",
 ];
+
+pub const LIMITS: &[&str] = &["under", "side"];
 
 pub const ROLES: &[&str] = &[
     "ord", "large", "bin", "rel", "open", "close", "punct", "func",

@@ -338,3 +338,29 @@ fn fences_are_calls_and_bars_are_signs() {
         assert_eq!(html.contains("tpl"), tpl, "{src}");
     }
 }
+
+#[test]
+fn large_operators_put_limits_under_and_integrals_at_the_side() {
+    for (src, under) in [
+        ("lim_(x -> 0) f(x)", true),
+        ("sum_(i=1)^n i", true),
+        ("bigcup_i A_i", true),
+        ("integral_0^1 f", false),
+        ("oint_C f", false),
+        ("lim.role(large, side)_n", false),
+        ("x_1", false),
+        ("sin^2(x)", false),
+    ] {
+        let html = Editor::new(src).view(functor_edit::VIEW_BOXES);
+        assert_eq!(html.contains("limu"), under, "{src}");
+    }
+}
+
+#[test]
+fn a_root_index_sits_on_the_radical() {
+    let html = Editor::new("rt_3(x + 1)").view(functor_edit::VIEW_BOXES);
+    assert!(html.contains("radsign"));
+    assert!(html.contains("att rad"));
+    let plain = Editor::new("rt(x)").view(functor_edit::VIEW_BOXES);
+    assert!(plain.contains("att rad"));
+}
