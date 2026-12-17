@@ -296,7 +296,8 @@ impl<'a> W<'a> {
             if std::mem::take(&mut into) {
                 self.move_into_hole(at);
             }
-            self.has_next = idx + 1 < row.units.len();
+            self.has_next = self.defs.input_bracket(&row.units, idx);
+            self.hide_br = idx > 0 && self.defs.input_bracket(&row.units, idx - 1);
             self.unit(u, depth, k);
             before = Some(before_of(u));
             offset = u.span.end;
@@ -371,7 +372,8 @@ impl<'a> W<'a> {
                         before: *before,
                         next: Some(u.span.start),
                     });
-                    self.has_next = i + 1 < e;
+                    self.has_next = i + 1 < e && self.defs.input_bracket(&row.units, i);
+                    self.hide_br = i > j && self.defs.input_bracket(&row.units, i - 1);
                     self.unit(u, depth, k);
                     *before = Some(before_of(u));
                     *offset = u.span.end;

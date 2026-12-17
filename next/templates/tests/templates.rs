@@ -221,39 +221,38 @@ fn expand_row(d: &Defs, src: &str) -> String {
 }
 
 #[test]
-fn functions_take_the_next_unit() {
+fn functions_take_a_bracket_input() {
     let d = defs(FN);
     assert!(d.diags.is_empty(), "{:?}", d.diags);
     for (src, out) in [
-        ("tan x", "tan.alphabet(up).role(func).attach(next, x)"),
+        ("tan(x)", "tan.alphabet(up).role(func).attach(next, x)"),
         (
             "tan(x + 1)",
+            "tan.alphabet(up).role(func).attach(next, x + 1)",
+        ),
+        (
+            "tan((x + 1))",
             "tan.alphabet(up).role(func).attach(next, (x + 1))",
         ),
-        ("tan^2 x", "tan.alphabet(up).role(func).attach(next, x)^2"),
+        ("tan^2(x)", "tan.alphabet(up).role(func).attach(next, x)^2"),
         ("tan", "tan.alphabet(up).role(func).attach(next, ?x)"),
+        ("tan x", "tan.alphabet(up).role(func).attach(next, ?x) x"),
         (
-            "sin tan x",
+            "tan (x)",
+            "tan.alphabet(up).role(func).attach(next, ?x) (x)",
+        ),
+        (
+            "sin(tan(x))",
             "sin.alphabet(up).role(func).attach(next, tan.alphabet(up).role(func).attach(next, x))",
         ),
-        (
-            "sin 2 x + 1",
-            "sin.alphabet(up).role(func).attach(next, 2) x + 1",
-        ),
-        (
-            "sin x tan x",
-            "sin.alphabet(up).role(func).attach(next, x) tan.alphabet(up).role(func).attach(next, x)",
-        ),
-        (
-            "sin(x) y",
-            "sin.alphabet(up).role(func).attach(next, (x)) y",
-        ),
+        ("sin(x) y", "sin.alphabet(up).role(func).attach(next, x) y"),
     ] {
         assert_eq!(expand_row(&d, src), out, "{src}");
     }
-    let p = parse("tan x", &Names::basic());
+    let p = parse("tan(x)", &Names::basic());
     let u = &p.row.units[0];
     assert!(d.takes_next(u));
+    assert!(d.input_bracket(&p.row.units, 0));
     assert_eq!(d.effective_ctx(u, true).len(), 2);
     assert_eq!(d.effective_ctx(u, false).len(), 3);
 }

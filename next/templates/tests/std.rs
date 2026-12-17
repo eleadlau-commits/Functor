@@ -100,7 +100,7 @@ fn a_hole_between_two_anchors_takes_the_run() {
         ("|a| + |b|", 0, 3, "abs"),
         ("f(x)/g(x)", 0, 5, "grid"),
         ("sin(x)/2", 0, 4, "grid"),
-        ("f (x)/g (x)", 0, 5, "grid"),
+        ("f (x)/g (x)", 1, 4, "grid"),
     ];
     for (src, start, end, op) in cases {
         let row = functor_units::parse(src, &n).row;

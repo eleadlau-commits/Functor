@@ -1006,22 +1006,19 @@ impl Defs {
     fn take(&self, units: &[Unit], i: usize) -> (Unit, usize) {
         let u = &units[i];
         let mut e = self.expand_unit(u);
-        if !self.takes_next(u) || i + 1 >= units.len() {
+        if !self.input_bracket(units, i) {
             return (e, i + 1);
         }
-        let (nx, j) = self.take(units, i + 1);
-        let mut run = vec![nx];
-        let j = if is_call(units, i + 1) {
-            let (b, k) = self.take(units, j);
-            run.push(b);
-            k
-        } else {
-            j
+        let Base::Bracket {
+            body: Body::Row(inner),
+            ..
+        } = &units[i + 1].base
+        else {
+            return (e, i + 1);
         };
-        let span = Span {
-            start: units[i + 1].span.start,
-            end: units[j - 1].span.end,
-        };
+        let run = self.expand_row(inner).units;
+        let j = i + 2;
+        let span = inner.span;
         for op in e.chain.iter_mut() {
             if is_next_attach(op) {
                 if let Some(a) = op.args.as_mut() {
@@ -1035,16 +1032,19 @@ impl Defs {
         (e, j)
     }
 
-    fn input_end(&self, units: &[Unit], i: usize) -> usize {
-        if !self.takes_next(&units[i]) || i + 1 >= units.len() {
-            return i + 1;
-        }
-        let j = self.input_end(units, i + 1);
-        if is_call(units, i + 1) {
-            j + 1
-        } else {
-            j
-        }
+    pub fn input_bracket(&self, units: &[Unit], i: usize) -> bool {
+        self.takes_next(&units[i])
+            && units.get(i + 1).is_some_and(|b| {
+                b.glued
+                    && matches!(
+                        b.base,
+                        Base::Bracket {
+                            open: '(',
+                            body: Body::Row(_),
+                            ..
+                        }
+                    )
+            })
     }
 
     pub fn run_start(&self, units: &[Unit], end: usize) -> usize {
@@ -1077,16 +1077,12 @@ impl Defs {
             })
         };
         for i in 0..units.len() {
-            if self.takes_next(&units[i]) && i + 1 < units.len() {
-                let j = self.input_end(units, i);
-                if loose(j) {
+            if self.takes_next(&units[i]) && !self.input_bracket(units, i) && i + 1 < units.len() {
+                let n = &units[i + 1];
+                if !matches!(n.base, Base::Sign(_)) && !self.is_stop(n) {
                     out.push((
-                        Span {
-                            start: units[i].span.start,
-                            end: units[j].span.end,
-                        },
-                        "A function takes one unit. Put its input in brackets, as in `sin(2 x)`."
-                            .into(),
+                        Span { start: units[i].span.start, end: n.span.end },
+                        "A function takes its input in brackets with no space before them, as in `sin(x)`.".into(),
                     ));
                 }
             }
@@ -1274,15 +1270,6 @@ impl Defs {
                 }
             }
         }
-        for i in 0..units.len() {
-            if self.takes_next(&units[i])
-                && units
-                    .get(i + 1)
-                    .is_some_and(|b| matches!(b.base, Base::Bracket { open: '(', .. }))
-            {
-                units[i + 1].glued = true;
-            }
-        }
         Row {
             units,
             span: row.span,
@@ -1349,7 +1336,7 @@ fn is_call(units: &[Unit], j: usize) -> bool {
         && !u.has_slots()
         && units
             .get(j + 1)
-            .is_some_and(|b| matches!(b.base, Base::Bracket { open: '(', .. }))
+            .is_some_and(|b| b.glued && matches!(b.base, Base::Bracket { open: '(', .. }))
 }
 
 fn is_next_attach(op: &Op) -> bool {
