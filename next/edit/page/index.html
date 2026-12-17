@@ -4,8 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Functor unit editor test</title>
+<meta name="claude:search" content="A test bench for the Functor math editor. Type math into a box view and see the source text and the unit tree change at the same time. Empty parts and holes show as dashed boxes, names as grey boxes. Three panes can be closed and opened.">
 <style>
-:root{--ink:#1d2430;--mute:#6b7685;--line:#e3e7ec;--soft:#f5f7f9;--acc:#7091AC;--err:#c2453b;--warn:#c08a1e;--math:"STIX Two Math","Cambria Math","Latin Modern Math","Times New Roman",serif}
+:root{color-scheme:light;--ink:#1d2430;--mute:#6b7685;--line:#e3e7ec;--soft:#f5f7f9;--acc:#7091AC;--err:#c2453b;--warn:#c08a1e;--math:"STIX Two Math","Cambria Math","Latin Modern Math","Times New Roman",serif}
 *{box-sizing:border-box}
 body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:#fbfcfd}
 header{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);background:#fff;flex-wrap:wrap}
@@ -207,8 +208,11 @@ exBox.append(clear);
   const bin = Uint8Array.from(atob(WASM_B64), c => c.charCodeAt(0));
   const { instance } = await WebAssembly.instantiate(bin, {});
   ex = instance.exports;
-  put("set_text", EXAMPLES[0]);
-  layout(); render(); field.focus();
+  const hot = window.claude?.hot;
+  hot?.snapshot?.(() => ({ t: src.value }));
+  const start = d => { put("set_text", d && typeof d.t === "string" ? d.t : EXAMPLES[0]); put("key", "End"); layout(); render(); field.focus(); };
+  if (hot?.ready) { hot.ready(start); return; }
+  start(hot?.data);
 })();
 </script>
 </body>
