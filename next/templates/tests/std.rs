@@ -84,7 +84,7 @@ fn sign_pairs_become_one_sign() {
 fn fences_drop_the_round_brackets() {
     let n = names();
     let d = Defs::with_std("", &n);
-    let u = &functor_units::parse("(x + 1).fl", &n).row.units[0];
+    let u = &functor_units::parse("(x + 1).paren", &n).row.units[0];
     assert!(d.drops_brackets(u));
     let u = &functor_units::parse("(x + 1).hat", &n).row.units[0];
     assert!(!d.drops_brackets(u));
@@ -93,7 +93,7 @@ fn fences_drop_the_round_brackets() {
 #[test]
 fn a_hole_between_two_anchors_takes_the_run() {
     let n = names();
-    let d = Defs::with_std("", &n);
+    let d = Defs::with_std("sym |?(a)| = ?a.abs\nsym ||?(a)|| = ?a.norm", &n);
     let cases = [
         ("|a + b|", 0, 5, "abs"),
         ("||u - v||", 0, 7, "norm"),
@@ -110,5 +110,8 @@ fn a_hole_between_two_anchors_takes_the_run() {
         assert!(functor_units::print(m[0].rhs).contains(op), "{src}");
     }
     let row = functor_units::parse("|a + b", &n).row;
+    assert!(d.match_row(&row.units).is_empty());
+    let d = Defs::with_std("", &n);
+    let row = functor_units::parse("|a + b|", &n).row;
     assert!(d.match_row(&row.units).is_empty());
 }

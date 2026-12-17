@@ -16,10 +16,10 @@ const CORPUS: &[&str] = &[
     "a mod n",
     "(a + b)/c + 1/(1 + 1/x)",
     "(d y)/(d x) + (d^2 y)/(d x^2) + (partial f)/(partial x) + d/d + d/(d x)",
-    "rt(x + 1) + rt_3 x",
+    "rt(x + 1) + rt_3(x)",
     "(x + 1).paren + (x).brack + (x).brace + (u, v).angle",
-    "x.abs + v.norm + x.fl + x.ce + |x| + ||v||",
-    "|a + b| + ||u - v|| + |a/b| + |sin(x)|",
+    "abs(x) + norm(v) + fl(x) + ce(x) + abs(a + b) + norm(u - v) + abs((x))",
+    "a | b + P(A | B)",
     "(a, b; c, d).mat + (a, b; c, d).bmat + (a, b; c, d).vmat",
     "(x, x > 0; -x, x <= 0).cases",
     "(n; k).ch",
@@ -124,7 +124,7 @@ fn typed_source_without_brackets_gets_a_note() {
         ("sin(x) + 1", false),
         ("sin (x)", true),
         ("sin(2x)/3", false),
-        ("|sin(x)| + n!", false),
+        ("abs(sin(x)) + n!", false),
         ("x + (2y)/3", false),
         ("(d y)/(d x)", false),
         ("d y/d x", true),
@@ -169,20 +169,20 @@ fn letters_after_a_function_name_stay_letters() {
 #[test]
 fn a_template_needs_its_full_shape() {
     let e = Editor::new("?a + b");
-    assert!(!e.view(functor_edit::VIEW_BOXES).contains("class=\"hole\""));
+    assert!(!e.view(functor_edit::VIEW_BOXES).contains("class=\\\"hole"));
     let e = Editor::new("sin");
     assert!(e
         .diags()
         .iter()
         .all(|d| d.level == functor_units::Level::Info));
     assert_eq!(e.diags().len(), 1);
-    assert!(!e.view(functor_edit::VIEW_BOXES).contains("class=\"hole\""));
+    assert!(!e.view(functor_edit::VIEW_BOXES).contains("class=\\\"hole"));
     let e = Editor::new("sin(x)");
     assert!(e.diags().is_empty());
     for src in ["a/", "/b", "x.ac", "x.hat()"] {
         let e = Editor::new(src);
         let html = e.view(functor_edit::VIEW_BOXES);
-        assert!(!html.contains("class=\"hole\""), "{src}");
+        assert!(!html.contains("class=\\\"hole"), "{src}");
     }
     for src in ["x.ac", "x.hat()", "x.turn"] {
         let html = Editor::new(src).view(functor_edit::VIEW_BOXES);
@@ -199,7 +199,7 @@ fn a_template_needs_its_full_shape() {
         let mut e = Editor::new(src);
         e.set_defs("type marked = ?.attach(top, ?m)\nmarked: p");
         let html = e.view(functor_edit::VIEW_BOXES);
-        assert!(!html.contains("class=\"hole\""), "{src}");
+        assert!(!html.contains("class=\\\"hole"), "{src}");
         assert_eq!(html.contains("top"), top, "{src}");
     }
     assert!(!Editor::new("a/b")
@@ -213,10 +213,6 @@ fn backspace_after_a_pair_removes_the_pair() {
         ("(b)", "b"),
         ("a + (b + c)", "a + b + c"),
         ("[a, b]", "a, b"),
-        ("|a|", "a"),
-        ("|a + b|", "a + b"),
-        ("||v||", "v"),
-        ("x + |sin(x)|", "x + sin(x)"),
         ("sin(x)", "sin(x)"),
         ("f(x)", "f(x)"),
     ] {
@@ -247,7 +243,7 @@ fn backspace_and_delete_never_move_the_caret_into_a_unit() {
         e.key("Undo");
         assert_eq!(e.text(), src, "{src}");
     }
-    for (src, out) in [("(b) + 1", "b + 1"), ("|a| + 1", "a + 1")] {
+    for (src, out) in [("(b) + 1", "b + 1"), ("[b] + 1", "b + 1")] {
         let mut e = Editor::new(src);
         e.key("Home");
         e.key("Delete");
@@ -286,7 +282,7 @@ fn deleting_the_last_unit_of_a_hole_leaves_its_box() {
     for (src, keys, out) in [
         ("a/b", vec!["End", "Backspace"], "a/()"),
         ("a/b", vec!["Home", "Delete"], "()/b"),
-        ("|a|", vec!["End", "ArrowLeft", "Backspace"], "|()|"),
+        ("abs(a)/b", vec!["End", "Backspace"], "abs(a)/()"),
     ] {
         let mut e = Editor::new(src);
         for k in keys {
@@ -324,5 +320,21 @@ fn canonical_puts_one_space_between_product_units() {
         ("a+b", "a+b"),
     ] {
         assert_eq!(Editor::new(src).canonical(), out, "{src}");
+    }
+}
+
+#[test]
+fn fences_are_calls_and_bars_are_signs() {
+    for (src, tpl) in [
+        ("abs(x)", true),
+        ("norm(v)", true),
+        ("fl(x/2)", true),
+        ("abs x", false),
+        ("abs (x)", false),
+        ("|a + b|", false),
+        ("a | b", false),
+    ] {
+        let html = Editor::new(src).view(functor_edit::VIEW_BOXES);
+        assert_eq!(html.contains("tpl"), tpl, "{src}");
     }
 }

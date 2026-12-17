@@ -329,7 +329,17 @@ impl Defs {
     pub fn member_names(text: &str) -> Vec<String> {
         let mut v = Vec::new();
         for line in text.lines().map(str::trim) {
-            if line.starts_with("sym ") || line.starts_with("type ") {
+            if let Some(rest) = line.strip_prefix("sym ") {
+                let w: String = rest
+                    .chars()
+                    .take_while(|c| c.is_ascii_alphabetic())
+                    .collect();
+                if w.len() > 1 && rest[w.len()..].starts_with(['?', '_']) {
+                    v.push(w);
+                }
+                continue;
+            }
+            if line.starts_with("type ") {
                 continue;
             }
             if let Some((_, list)) = line.split_once(':') {
@@ -1632,6 +1642,16 @@ fn try_match<'a>(
                     }
                 }
                 let take = take && !(slots.is_empty() && !enclosed && stops[j]);
+                let after_name = k > 0
+                    && matches!(&p.items[k - 1], PItem::Anchor(a) if matches!(a.base, Base::Name(_)));
+                if after_name
+                    && slots.is_empty()
+                    && !units.get(j).is_some_and(|u| {
+                        u.glued && matches!(u.base, Base::Bracket { open: '(', .. })
+                    })
+                {
+                    return None;
+                }
                 if take && slots.is_empty() && is_call(units, j) {
                     if binds.iter().any(|(n, _)| n == name) {
                         return None;

@@ -522,9 +522,7 @@ fn patterns_keep_the_same_caret_places() {
         "d/d",
         "x + (a/b)/c",
         "x.hat/y",
-        "|a + b|",
-        "||u - v|| + |a/b|",
-        "|sin x|",
+        "abs(a + b)/c",
         "f(x)/g(x)",
         "sin(x)/2 + d f(x)/d x",
     ] {
