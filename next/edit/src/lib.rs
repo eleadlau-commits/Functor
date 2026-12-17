@@ -772,18 +772,48 @@ impl Editor {
             self.backspace();
             return;
         }
-        let i = self.index();
-        let after = self.stops.get(i + 1).copied();
-        match (s.next, after) {
-            (Some(_), Some(t)) if Self::same_row(&t, &s) => match t.before {
-                Some(b) if b.kind != Kind::Open => {
-                    self.snap();
-                    self.remove(b.span.start, b.span.end, s.depth);
-                    self.run = None;
+        let Some(n) = s.next else {
+            self.select_owner();
+            return;
+        };
+        let end = self
+            .stops
+            .iter()
+            .find(|t| t.depth == s.depth && t.before.is_some_and(|b| b.span.start == n))
+            .copied();
+        let Some(b) = end.and_then(|t| t.before) else {
+            return;
+        };
+        if b.kind == Kind::Leaf {
+            if let Some([l, r]) = self.unwrap_cut(s.row, b.span) {
+                self.snap();
+                self.splice(r.0, r.1, "");
+                self.splice(l.0, l.1, "");
+                self.go(l.0, s.depth);
+                self.run = None;
+                return;
+            }
+        }
+        if b.kind != Kind::Open {
+            self.snap();
+            self.remove(b.span.start, b.span.end, s.depth);
+            self.run = None;
+            return;
+        }
+        match self.unwrap_cut(s.row, b.span) {
+            Some([l, r]) if l.0 == b.span.start => {
+                self.snap();
+                self.splice(r.0, r.1, "");
+                self.splice(l.0, l.1, "");
+                self.go(l.0, s.depth);
+                self.run = None;
+            }
+            _ => {
+                self.select_unit(b.span, s.depth);
+                if let Some(a) = self.anchor.as_mut() {
+                    std::mem::swap(&mut self.caret, a);
                 }
-                _ => self.step(1),
-            },
-            _ => self.step(1),
+            }
         }
     }
 
@@ -1231,7 +1261,7 @@ impl Editor {
             } else if unit.end == unit.start + 2 {
                 self.remove(unit.start, unit.end, depth - 1);
             } else {
-                self.go(unit.start, depth - 1);
+                self.select_unit(unit, depth - 1);
             }
             return false;
         }
@@ -1298,7 +1328,7 @@ impl Editor {
                         self.go(open, depth - 1);
                     }
                     Cont::Top => {}
-                    _ => self.step(-1),
+                    _ => self.select_owner(),
                 }
                 false
             }
@@ -1309,7 +1339,7 @@ impl Editor {
                         self.splice(l.0, l.1, "");
                         self.go(r.0 - (l.1 - l.0), depth);
                     } else {
-                        self.step(-1);
+                        self.select_unit(b.span, depth);
                     }
                     false
                 }
@@ -1358,7 +1388,7 @@ impl Editor {
             {
                 return None;
             }
-            if m.end == i + 1 && m.binds.len() == 1 {
+            if (m.end == i + 1 || m.start == i) && m.binds.len() == 1 {
                 let (a, e) = match m.binds[0].1 {
                     Bind::Unit(k, _) => (k, k + 1),
                     Bind::Run(a, e) => (a, e),
@@ -1382,6 +1412,44 @@ impl Editor {
                 Some([(u.span.start, first), (last, u.span.end)])
             }
             _ => None,
+        }
+    }
+
+    fn select_unit(&mut self, span: Span, depth: usize) {
+        let from = self
+            .stops
+            .iter()
+            .find(|t| t.depth == depth && t.next == Some(span.start));
+        let to = self
+            .stops
+            .iter()
+            .find(|t| t.depth == depth && t.offset == span.end);
+        if let (Some(from), Some(to)) = (from.copied(), to.copied()) {
+            self.anchor = Some(Caret {
+                offset: to.offset,
+                depth: to.depth,
+            });
+            self.caret = Caret {
+                offset: from.offset,
+                depth: from.depth,
+            };
+        }
+    }
+
+    fn select_owner(&mut self) {
+        let Some(k) = self.find(self.caret) else {
+            return;
+        };
+        if let (Some(a), Some(b)) = (self.lift(k, true), self.lift(k, false)) {
+            let (a, b) = (self.stops[a], self.stops[b]);
+            self.anchor = Some(Caret {
+                offset: a.offset,
+                depth: a.depth,
+            });
+            self.caret = Caret {
+                offset: b.offset,
+                depth: b.depth,
+            };
         }
     }
 

@@ -134,10 +134,12 @@ fn backspace_deletes_whole_units() {
     let mut e = Editor::new("x_1");
     e.key("Backspace");
     assert_eq!(e.text(), "x_1");
+    assert_eq!(e.selected_text(), "x_1");
     e.key("Backspace");
+    assert_eq!(e.text(), "");
+    let mut e = Editor::new("x_1");
+    keys(&mut e, &["ArrowLeft", "Backspace"]);
     assert_eq!(e.text(), "x_");
-    e.key("Backspace");
-    assert_eq!(e.text(), "x");
     let mut e = Editor::new("\"\"");
     keys(&mut e, &["ArrowLeft", "Backspace"]);
     assert_eq!(e.text(), "");

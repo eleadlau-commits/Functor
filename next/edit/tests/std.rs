@@ -228,3 +228,29 @@ fn backspace_after_a_pair_removes_the_pair() {
         assert_eq!(e.text(), src, "{src}");
     }
 }
+
+#[test]
+fn backspace_and_delete_never_move_the_caret_into_a_unit() {
+    for (src, start, key, sel) in [
+        ("x^2", false, "Backspace", "x^2"),
+        ("x.ac(dot)", false, "Backspace", "x.ac(dot)"),
+        ("x^2", true, "Delete", "x^2"),
+        ("x^2 + 1", true, "Delete", "x^2"),
+    ] {
+        let mut e = Editor::new(src);
+        e.key(if start { "Home" } else { "End" });
+        e.key(key);
+        assert_eq!(e.text(), src, "{src}");
+        assert_eq!(e.selected_text(), sel, "{src}");
+        e.key(key);
+        assert!(!e.text().contains(sel), "{src}");
+        e.key("Undo");
+        assert_eq!(e.text(), src, "{src}");
+    }
+    for (src, out) in [("(b) + 1", "b + 1"), ("|a| + 1", "a + 1")] {
+        let mut e = Editor::new(src);
+        e.key("Home");
+        e.key("Delete");
+        assert_eq!(e.text(), out, "{src}");
+    }
+}
