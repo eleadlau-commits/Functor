@@ -3,7 +3,9 @@ mod layout;
 pub use layout::{glyph, layout, value_arg, Before, Cont, Kind, Layout, Stop, ANCHORS, ROLES};
 
 use functor_templates::Defs;
-use functor_units::{outline, parse, print, to_json, Diag, Names, Parsed};
+use functor_units::{
+    outline, parse, print, to_json, Base, Body, Diag, Level, Names, Parsed, Row, Span, Unit,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Caret {
@@ -61,6 +63,72 @@ fn jstr(s: &str) -> String {
     }
     o.push('"');
     o
+}
+
+fn find_unit(row: &Row, span: Span) -> Option<&Unit> {
+    for u in &row.units {
+        if u.span == span {
+            return Some(u);
+        }
+        if u.span.start <= span.start && span.end <= u.span.end {
+            let mut rows: Vec<&Row> = Vec::new();
+            if let Base::Bracket { body, .. } = &u.base {
+                push_rows(body, &mut rows);
+            }
+            if let Some(b) = &u.sub {
+                push_rows(b, &mut rows);
+            }
+            if let Some(b) = &u.sup {
+                push_rows(b, &mut rows);
+            }
+            for a in u.chain.iter().filter_map(|o| o.args.as_ref()) {
+                rows.extend(a.iter());
+            }
+            for r in rows {
+                if let Some(x) = find_unit(r, span) {
+                    return Some(x);
+                }
+            }
+        }
+    }
+    None
+}
+
+fn find_row(row: &Row, span: Span) -> Option<&Row> {
+    if row.span == span {
+        return Some(row);
+    }
+    for u in &row.units {
+        if u.span.start > span.end || u.span.end < span.start {
+            continue;
+        }
+        let mut rows: Vec<&Row> = Vec::new();
+        if let Base::Bracket { body, .. } = &u.base {
+            push_rows(body, &mut rows);
+        }
+        if let Some(b) = &u.sub {
+            push_rows(b, &mut rows);
+        }
+        if let Some(b) = &u.sup {
+            push_rows(b, &mut rows);
+        }
+        for a in u.chain.iter().filter_map(|o| o.args.as_ref()) {
+            rows.extend(a.iter());
+        }
+        for r in rows {
+            if let Some(x) = find_row(r, span) {
+                return Some(x);
+            }
+        }
+    }
+    None
+}
+
+fn push_rows<'a>(b: &'a Body, rows: &mut Vec<&'a Row>) {
+    match b {
+        Body::Row(r) => rows.push(r),
+        Body::Grid(g) => rows.extend(g.iter().flatten()),
+    }
 }
 
 impl Default for Editor {
@@ -185,6 +253,14 @@ impl Editor {
 
     fn refresh(&mut self) {
         self.parsed = parse(&self.text, &self.names);
+        for (span, text) in self.defs.lint(&self.parsed.row) {
+            self.parsed.diags.push(Diag {
+                span,
+                level: Level::Warning,
+                text,
+                hint: None,
+            });
+        }
         self.stops = layout(
             &self.text,
             &self.defs,
@@ -273,6 +349,7 @@ impl Editor {
             };
             self.run = None;
             self.anchor = None;
+            self.tidy();
         }
     }
 
@@ -395,6 +472,7 @@ impl Editor {
         if self.motion_key(key) {
             self.anchor = None;
             self.motion(key);
+            self.tidy();
             return;
         }
         match key {
@@ -856,6 +934,31 @@ impl Editor {
         self.text[at..].chars().next()
     }
 
+    fn tidy(&mut self) {
+        let mut snapped = false;
+        for _ in 0..64 {
+            let c = self.caret.offset;
+            let Some(sp) = self
+                .defs
+                .redundant_brackets(&self.parsed.row)
+                .into_iter()
+                .find(|sp| c <= sp.start || c >= sp.end)
+            else {
+                break;
+            };
+            if !snapped {
+                self.snap();
+                snapped = true;
+            }
+            self.text.replace_range(sp.end - 1..sp.end, "");
+            self.text.replace_range(sp.start..sp.start + 1, "");
+            let off = if c >= sp.end { c - 2 } else { c };
+            self.run = None;
+            self.refresh();
+            self.go(off, self.caret.depth);
+        }
+    }
+
     fn type_char(&mut self, c: char) {
         let before = self.text.clone();
         let merge = word(c) && self.run == Some(self.caret.offset) && !self.undo.is_empty();
@@ -958,8 +1061,39 @@ impl Editor {
         let n = self.next_char(at);
         let open_run = self.run == Some(at);
         if c == ' ' {
+            let func = s
+                .before
+                .filter(|b| b.span.end == at)
+                .and_then(|b| find_unit(&self.parsed.row, b.span))
+                .is_some_and(|u| self.defs.takes_next(u));
+            if func && n != Some('(') {
+                self.splice(at, at, "()");
+                self.go(at + 1, depth + 1);
+                return false;
+            }
             self.splice(at, at, " ");
             self.go(at + 1, depth);
+            return false;
+        }
+        if c == '/' {
+            let mut start = at;
+            let mut count = 0;
+            if let Some(row) = find_row(&self.parsed.row, s.row) {
+                let end = row.units.iter().take_while(|u| u.span.end <= at).count();
+                let first = self.defs.run_start(&row.units, end);
+                count = end - first;
+                if count > 0 {
+                    start = row.units[first].span.start;
+                }
+            }
+            let mut at = at;
+            if count >= 2 {
+                self.splice(at, at, ")");
+                self.splice(start, start, "(");
+                at += 2;
+            }
+            self.splice(at, at, "/()");
+            self.go(at + 2, depth + 1);
             return false;
         }
         let digit_joins = c.is_ascii_digit()

@@ -75,27 +75,63 @@ fn std_costs_little() {
 }
 
 #[test]
-fn canonical_shows_the_grouping() {
-    for (src, out) in [
-        ("sin 2x", "sin(2x)"),
-        ("sin 2 pi x + 1", "sin(2 pi x) + 1"),
-        ("sin x/2", "(sin x)/2"),
-        ("sin x/sin y", "(sin x)/(sin y)"),
-        ("sin |x|", "sin(|x|)"),
-        ("sin x cos x", "sin x cos x"),
-        ("f (x)/g (x)", "f(x)/g(x)"),
-        ("2x/3", "(2x)/3"),
-        ("1/2 x", "1/(2 x)"),
-        ("x + 2y/3", "x + (2y)/3"),
-        ("|a + b|", "|(a + b)|"),
-        ("||u - v||", "||(u - v)||"),
-        ("rt 2x + 1", "rt(2x) + 1"),
-        ("lim_(x to 0) (sin x)/x", "lim_(x to 0) (sin x)/x"),
-        ("d y/d x + 1", "d y/d x + 1"),
-        ("a_45", "a_45"),
+fn the_editor_writes_the_brackets() {
+    for (keys, out) in [
+        ("2x/3>", "(2x)/3"),
+        ("a/b>", "a/b"),
+        ("x+2y/3>+1", "x+(2y)/3+1"),
+        ("sin 2x>", "sin(2x)"),
+        ("sin x>/2>", "sin(x)/2"),
+        ("a = b c/d>", "a = (b c)/d"),
+        ("f(x)/g(x)>", "f(x)/g(x)"),
+        ("a/b>/c>", "(a/b)/c"),
+        ("/b>", "/b"),
     ] {
-        let c = Editor::new(src).canonical();
-        assert_eq!(c, out, "{src}");
-        assert_eq!(Editor::new(&c).canonical(), c, "{src} is not stable");
+        let mut e = Editor::new("");
+        for c in keys.chars() {
+            if c == '>' {
+                e.key("ArrowRight");
+            } else {
+                e.type_str(&c.to_string());
+            }
+        }
+        assert_eq!(e.text(), out, "{keys}");
+        assert_eq!(e.canonical(), out, "{keys}");
+        assert!(e.diags().is_empty(), "{keys}");
+    }
+}
+
+#[test]
+fn typed_source_without_brackets_gets_a_warning() {
+    for (src, warns) in [
+        ("sin 2x", true),
+        ("2x/3", true),
+        ("a b/c", true),
+        ("1/2 x", true),
+        ("sin x + 1", false),
+        ("sin(2x)/3", false),
+        ("|sin x| + n!", false),
+        ("x + (2y)/3", false),
+        ("d y/d x", false),
+    ] {
+        let e = Editor::new(src);
+        let w = e
+            .diags()
+            .iter()
+            .any(|d| d.level == functor_units::Level::Warning);
+        assert_eq!(w, warns, "{src}");
+    }
+}
+
+#[test]
+fn canonical_drops_brackets_a_hole_does_not_need() {
+    for (src, out) in [
+        ("a/(b)", "a/b"),
+        ("(x)/(y)", "x/y"),
+        ("(sin(x))/2", "sin(x)/2"),
+        ("(2x)/3", "(2x)/3"),
+        ("sin (x)", "sin(x)"),
+    ] {
+        assert_eq!(Editor::new(src).canonical(), out, "{src}");
     }
 }

@@ -1009,16 +1009,15 @@ impl Defs {
         if !self.takes_next(u) || i + 1 >= units.len() {
             return (e, i + 1);
         }
-        let (nx, mut j) = self.take(units, i + 1);
+        let (nx, j) = self.take(units, i + 1);
         let mut run = vec![nx];
-        let call = matches!(units[i + 1].base, Base::Bracket { open: '(', .. });
-        if !call {
-            while j < units.len() && !self.ends_input(&units[j]) {
-                let (x, k) = self.take(units, j);
-                run.push(x);
-                j = k;
-            }
-        }
+        let j = if is_call(units, i + 1) {
+            let (b, k) = self.take(units, j);
+            run.push(b);
+            k
+        } else {
+            j
+        };
         let span = Span {
             start: units[i + 1].span.start,
             end: units[j - 1].span.end,
@@ -1036,20 +1035,155 @@ impl Defs {
         (e, j)
     }
 
-    fn input_end(&self, units: &[Unit], i: usize) -> (usize, usize) {
+    fn input_end(&self, units: &[Unit], i: usize) -> usize {
         if !self.takes_next(&units[i]) || i + 1 >= units.len() {
-            return (i + 1, 0);
+            return i + 1;
         }
-        let (mut j, _) = self.input_end(units, i + 1);
-        let mut items = 1;
-        if matches!(units[i + 1].base, Base::Bracket { open: '(', .. }) {
-            return (j, items);
+        let j = self.input_end(units, i + 1);
+        if is_call(units, i + 1) {
+            j + 1
+        } else {
+            j
         }
-        while j < units.len() && !self.ends_input(&units[j]) {
-            j = self.input_end(units, j).0;
-            items += 1;
+    }
+
+    pub fn run_start(&self, units: &[Unit], end: usize) -> usize {
+        let ms = self.match_row(&units[..end]);
+        let mut i = end;
+        while i > 0 {
+            if let Some(m) = ms.iter().find(|m| m.end == i) {
+                i = m.start;
+                continue;
+            }
+            if self.is_stop(&units[i - 1]) {
+                break;
+            }
+            i -= 1;
         }
-        (j, items)
+        i
+    }
+
+    pub fn lint(&self, row: &Row) -> Vec<(Span, String)> {
+        let mut out = Vec::new();
+        self.lint_row(row, &mut out, 0);
+        out
+    }
+
+    fn lint_row(&self, row: &Row, out: &mut Vec<(Span, String)>, depth: usize) {
+        let units = &row.units;
+        let loose = |k: usize| {
+            units.get(k).is_some_and(|u| {
+                !matches!(u.base, Base::Sign(_)) && !self.is_stop(u) && !self.takes_next(u)
+            })
+        };
+        for i in 0..units.len() {
+            if self.takes_next(&units[i]) && i + 1 < units.len() {
+                let j = self.input_end(units, i);
+                if loose(j) {
+                    out.push((
+                        Span {
+                            start: units[i].span.start,
+                            end: units[j].span.end,
+                        },
+                        "A function takes one unit. Put its input in brackets, as in `sin(2 x)`."
+                            .into(),
+                    ));
+                }
+            }
+        }
+        if depth < 16 {
+            for m in self.match_row(units) {
+                let one = m.binds.iter().any(|(_, b)| matches!(b, Bind::Unit(..)));
+                if one && ((m.start > 0 && loose(m.start - 1)) || loose(m.end)) {
+                    out.push((
+                        Span { start: units[m.start].span.start, end: units[m.end - 1].span.end },
+                        "A hole takes one unit, so the units next to it are not part of it. Use brackets, as in `(2 x)/3`.".into(),
+                    ));
+                }
+            }
+        }
+        for u in units {
+            let mut bodies: Vec<&Body> = Vec::new();
+            if let Base::Bracket { body, .. } = &u.base {
+                bodies.push(body);
+            }
+            bodies.extend(u.sub.iter());
+            bodies.extend(u.sup.iter());
+            for b in bodies {
+                match b {
+                    Body::Row(r) => self.lint_row(r, out, depth + 1),
+                    Body::Grid(g) => g
+                        .iter()
+                        .flatten()
+                        .for_each(|r| self.lint_row(r, out, depth + 1)),
+                }
+            }
+            for r in u.chain.iter().filter_map(|o| o.args.as_ref()).flatten() {
+                self.lint_row(r, out, depth + 1);
+            }
+        }
+    }
+
+    fn loose_brackets(&self, units: &[Unit]) -> Vec<usize> {
+        let mut out = Vec::new();
+        for m in self.match_row(units) {
+            for (_, b) in &m.binds {
+                if let Bind::Unit(i, true) = *b {
+                    if let Base::Bracket {
+                        open: '(',
+                        body: Body::Row(r),
+                        ..
+                    } = &units[i].base
+                    {
+                        let n = r.units.len();
+                        if units[i].chain.is_empty()
+                            && !units[i].has_slots()
+                            && (n == 1 || (n == 2 && is_call(&r.units, 0)))
+                        {
+                            out.push(i);
+                        }
+                    }
+                }
+            }
+        }
+        out.sort_unstable();
+        out.dedup();
+        out
+    }
+
+    pub fn redundant_brackets(&self, row: &Row) -> Vec<Span> {
+        let mut out = Vec::new();
+        self.redundant_in(row, &mut out, 0);
+        out
+    }
+
+    fn redundant_in(&self, row: &Row, out: &mut Vec<Span>, depth: usize) {
+        if depth > 16 {
+            return;
+        }
+        for i in self.loose_brackets(&row.units) {
+            out.push(row.units[i].span);
+        }
+        for u in &row.units {
+            let mut bodies: Vec<&Body> = Vec::new();
+            if let Base::Bracket { body, .. } = &u.base {
+                bodies.push(body);
+            }
+            bodies.extend(u.sub.iter());
+            bodies.extend(u.sup.iter());
+            for b in bodies {
+                match b {
+                    Body::Row(r) => self.redundant_in(r, out, depth + 1),
+                    Body::Grid(g) => g
+                        .iter()
+                        .flatten()
+                        .for_each(|r| self.redundant_in(r, out, depth + 1)),
+                }
+            }
+            for r in u.chain.iter().filter_map(|o| o.args.as_ref()).flatten() {
+                self.redundant_in(r, out, depth + 1);
+            }
+        }
     }
 
     pub fn canonical(&self, row: &Row) -> Row {
@@ -1114,18 +1248,40 @@ impl Defs {
                 }
             }
         }
-        let mut i = 0;
-        while i < units.len() {
-            if self.takes_next(&units[i]) && i + 1 < units.len() {
-                let (j, items) = self.input_end(&units, i);
-                if items > 1 {
-                    wrap(&mut units, i + 1, j);
-                    units[i + 1].glued = true;
-                } else if matches!(units[i + 1].base, Base::Bracket { open: '(', .. }) {
-                    units[i + 1].glued = true;
+        if depth < 16 {
+            for i in self.loose_brackets(&units).into_iter().rev() {
+                let glued = units[i].glued;
+                if let Base::Bracket {
+                    body: Body::Row(r), ..
+                } = units[i].base.clone()
+                {
+                    let mut inner = r.units;
+                    inner[0].glued = glued;
+                    units.splice(i..i + 1, inner);
                 }
             }
-            i += 1;
+        }
+        if depth < 16 {
+            for i in self.loose_brackets(&units).into_iter().rev() {
+                let glued = units[i].glued;
+                if let Base::Bracket {
+                    body: Body::Row(r), ..
+                } = units[i].base.clone()
+                {
+                    let mut inner = r.units;
+                    inner[0].glued = glued;
+                    units.splice(i..i + 1, inner);
+                }
+            }
+        }
+        for i in 0..units.len() {
+            if self.takes_next(&units[i])
+                && units
+                    .get(i + 1)
+                    .is_some_and(|b| matches!(b.base, Base::Bracket { open: '(', .. }))
+            {
+                units[i + 1].glued = true;
+            }
         }
         Row {
             units,
@@ -1157,10 +1313,6 @@ impl Defs {
             Some(r) => matches!(r, "bin" | "rel" | "punct" | "large"),
             None => is_operator(u),
         }
-    }
-
-    fn ends_input(&self, u: &Unit) -> bool {
-        self.takes_next(u) || self.is_stop(u)
     }
 }
 
@@ -1414,23 +1566,13 @@ fn try_match<'a>(
                     }
                 }
                 let take = take && !(slots.is_empty() && !enclosed && stops[j]);
-                if take && slots.is_empty() && !enclosed {
-                    let e = (j..units.len())
-                        .find(|&e| {
-                            stops[e]
-                                || next_anchor.is_some_and(|a| {
-                                    anchor_eq(a, &units[e], e, &mut binds.clone(), units)
-                                })
-                        })
-                        .unwrap_or(units.len());
-                    if e - j > 1 {
-                        if binds.iter().any(|(n, _)| n == name) {
-                            return None;
-                        }
-                        binds.push((name.clone(), Bind::Run(j, e)));
-                        j = e;
-                        continue;
+                if take && slots.is_empty() && is_call(units, j) {
+                    if binds.iter().any(|(n, _)| n == name) {
+                        return None;
                     }
+                    binds.push((name.clone(), Bind::Run(j, j + 2)));
+                    j += 2;
+                    continue;
                 }
                 let bind = if take {
                     Bind::Unit(j, *drop)
