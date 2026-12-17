@@ -1,6 +1,6 @@
 mod layout;
 
-pub use layout::{glyph, layout, Before, Cont, Kind, Layout, Stop};
+pub use layout::{glyph, layout, value_arg, Before, Cont, Kind, Layout, Stop, ANCHORS, ROLES};
 
 use functor_units::{outline, parse, print, to_json, Diag, Names, Parsed};
 
@@ -241,6 +241,83 @@ impl Editor {
                 depth: s.depth,
             };
         }
+    }
+
+    pub fn set_value(&mut self, op_start: usize, arg: usize, value: &str) {
+        let mut found: Option<functor_units::Span> = None;
+        fn walk(
+            r: &functor_units::Row,
+            at: usize,
+            arg: usize,
+            out: &mut Option<functor_units::Span>,
+        ) {
+            for u in &r.units {
+                walk_unit(u, at, arg, out);
+            }
+        }
+        fn walk_body(
+            b: &functor_units::Body,
+            at: usize,
+            arg: usize,
+            out: &mut Option<functor_units::Span>,
+        ) {
+            match b {
+                functor_units::Body::Row(r) => walk(r, at, arg, out),
+                functor_units::Body::Grid(g) => {
+                    g.iter().flatten().for_each(|r| walk(r, at, arg, out))
+                }
+            }
+        }
+        fn walk_unit(
+            u: &functor_units::Unit,
+            at: usize,
+            arg: usize,
+            out: &mut Option<functor_units::Span>,
+        ) {
+            if let functor_units::Base::Bracket { body, .. } = &u.base {
+                walk_body(body, at, arg, out);
+            }
+            for op in &u.chain {
+                if let Some(args) = &op.args {
+                    if op.span.start == at {
+                        if let Some(r) = args.get(arg) {
+                            let start = r
+                                .units
+                                .first()
+                                .map(|x| x.span.start)
+                                .unwrap_or(r.span.start);
+                            let end = r.units.last().map(|x| x.span.end).unwrap_or(r.span.start);
+                            *out = Some(functor_units::Span { start, end });
+                        }
+                    }
+                    args.iter().for_each(|r| walk(r, at, arg, out));
+                }
+            }
+            for b in [&u.sub, &u.sup].into_iter().flatten() {
+                walk_body(b, at, arg, out);
+            }
+        }
+        walk(&self.parsed.row, op_start, arg, &mut found);
+        let Some(span) = found else { return };
+        let caret = self.caret;
+        self.snap();
+        if value.is_empty() {
+            let head = self.text[..span.start].trim_end_matches(' ');
+            if head.ends_with(',') {
+                self.splice(head.len() - 1, span.end, "");
+            }
+        } else {
+            self.splice(span.start, span.end, value);
+        }
+        let shift = value.len() as isize - (span.end - span.start) as isize;
+        let off = if caret.offset >= span.end {
+            (caret.offset as isize + shift).max(0) as usize
+        } else {
+            caret.offset
+        };
+        self.anchor = None;
+        self.run = None;
+        self.go(off, caret.depth);
     }
 
     pub fn drag(&mut self, k: usize) {
@@ -917,6 +994,16 @@ impl Editor {
             }
             return false;
         }
+        if let Cont::Arg {
+            op, whole: true, ..
+        } = s.cont
+        {
+            if s.before.is_none() && s.next.is_none() {
+                self.splice(op.start, op.end, "");
+                self.go(op.start, depth - 1);
+                return false;
+            }
+        }
         let ins = self.ins_point(&s);
         if ins > at {
             self.splice(ins - 1, ins, "");
@@ -960,6 +1047,7 @@ impl Editor {
                     Cont::Arg {
                         op,
                         only_empty: true,
+                        ..
                     } => {
                         let open = self.text[op.start..op.end]
                             .find('(')

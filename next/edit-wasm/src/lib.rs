@@ -49,6 +49,12 @@ pub extern "C" fn click(k: usize) {
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn set_value(op: usize, arg: usize, ptr: *const u8, len: usize) {
+    let s = input(ptr, len);
+    ED.with(|e| e.borrow_mut().set_value(op, arg, &s));
+}
+
+#[no_mangle]
 pub extern "C" fn drag(k: usize) {
     ED.with(|e| e.borrow_mut().drag(k));
 }

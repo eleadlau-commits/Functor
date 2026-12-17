@@ -16,6 +16,7 @@ pub enum Cont {
     Arg {
         op: Span,
         only_empty: bool,
+        whole: bool,
     },
     Text {
         unit: Span,
@@ -62,6 +63,7 @@ struct W<'a> {
     want: bool,
     caret: Option<(usize, usize)>,
     sel: Option<(usize, usize, usize)>,
+    quiet: bool,
 }
 
 pub fn layout(
@@ -80,6 +82,7 @@ pub fn layout(
         want: want_html,
         caret,
         sel,
+        quiet: false,
     };
     w.row(row, 0, Cont::Top);
     Layout {
@@ -167,6 +170,9 @@ pub fn glyph(name: &str) -> Option<&'static str> {
 
 impl<'a> W<'a> {
     fn push(&mut self, s: Stop) -> usize {
+        if self.quiet {
+            return usize::MAX;
+        }
         if let Some(l) = self.stops.last() {
             if l.offset == s.offset && l.depth == s.depth {
                 return self.stops.len() - 1;
@@ -465,16 +471,22 @@ impl<'a> W<'a> {
             let mut parts: Vec<String> = Vec::new();
             if let Some(args) = &op.args {
                 let only_empty = args.iter().all(|a| a.units.is_empty());
-                for a in args.iter() {
+                for (i, a) in args.iter().enumerate() {
                     let saved = std::mem::take(&mut self.html);
+                    let was = self.quiet;
+                    if value_arg(&op.name, i).is_some() {
+                        self.quiet = true;
+                    }
                     self.row(
                         a,
                         depth + 1,
                         Cont::Arg {
                             op: op.span,
                             only_empty,
+                            whole: op.name == "attach" && i == 1,
                         },
                     );
+                    self.quiet = was;
                     parts.push(std::mem::replace(&mut self.html, saved));
                 }
             }
@@ -494,9 +506,15 @@ impl<'a> W<'a> {
                 }
             };
             let tag = |i: usize, parts: &Vec<String>| -> String {
+                let fam = value_arg(&op.name, i).unwrap_or("");
                 parts
                     .get(i)
-                    .map(|p| format!("<span class=\"tag\">{p}</span>"))
+                    .map(|p| {
+                        format!(
+                            "<span class=\"tag\" data-op=\"{}\" data-arg=\"{i}\" data-fam=\"{fam}\">{p}</span>",
+                            op.span.start
+                        )
+                    })
                     .unwrap_or_default()
             };
             let html = match op.name.as_str() {
@@ -526,8 +544,9 @@ impl<'a> W<'a> {
                     format!("<span class=\"grp\">{cur}{extra}</span>")
                 }
                 "role" => format!(
-                    "<span class=\"role r-{}\">{cur}<span class=\"rtag\">{}</span></span>",
+                    "<span class=\"role r-{}\">{cur}<span class=\"rtag\" data-op=\"{}\" data-arg=\"0\" data-fam=\"role\">{}</span></span>",
                     word(0).map(|w| esc(&w)).unwrap_or_default(),
+                    op.span.start,
                     parts.first().cloned().unwrap_or_default()
                 ),
                 "connect" => {
@@ -691,7 +710,12 @@ fn before_of(u: &Unit) -> Before {
     let kind = if u.sub.is_some() || u.sup.is_some() {
         Kind::Open
     } else if let Some(op) = u.chain.last() {
-        if op.args.is_some() {
+        let content = op
+            .args
+            .as_ref()
+            .map(|a| (0..a.len()).any(|i| value_arg(&op.name, i).is_none()))
+            .unwrap_or(false);
+        if content {
             Kind::Open
         } else {
             Kind::ChainOp(op.span)
@@ -729,3 +753,21 @@ fn args_html(parts: &[String]) -> String {
         .collect();
     format!("<span class=\"args\">{inner}</span>")
 }
+
+pub fn value_arg(op: &str, i: usize) -> Option<&'static str> {
+    match (op, i) {
+        ("attach", 0) => Some("anchor"),
+        ("attach", n) if n >= 2 => Some("fit"),
+        ("role", 0) => Some("role"),
+        _ => None,
+    }
+}
+
+pub const ANCHORS: &[&str] = &[
+    "top", "bottom", "center", "around", "sup", "sub", "presup", "presub", "over", "under", "left",
+    "right", "next", "mid",
+];
+
+pub const ROLES: &[&str] = &[
+    "ord", "large", "bin", "rel", "open", "close", "punct", "func",
+];

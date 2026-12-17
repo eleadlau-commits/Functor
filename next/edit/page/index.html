@@ -58,6 +58,11 @@ main{display:grid;gap:12px;padding:12px 16px;grid-template-columns:repeat(var(--
 .rtag{display:none;font:9px ui-monospace,Menlo,monospace;color:#7d5ba6;background:#f1ebf8;border-radius:3px;padding:0 2px;margin-left:1px;align-self:flex-start}
 .role.r-rel,.role.r-bin{margin:0 .22em}.role.r-func{margin-right:.12em}.role.r-large{font-size:1.25em}
 .here>.pl>.tag,.here>.rtag,#field.tags .tag,#field.tags .rtag{display:inline-flex}
+#menu{position:absolute;z-index:9;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px #0002;padding:4px;display:grid;grid-template-columns:repeat(4,auto);gap:2px}
+#menu[hidden]{display:none}
+#menu button{font:12px ui-monospace,Menlo,monospace;border:0;background:none;padding:5px 8px;border-radius:5px;cursor:pointer;text-align:left}
+#menu button:hover{background:#eef2f6}
+.tag,.rtag{cursor:pointer}
 .op.glyph{background:#fff;border:1px dashed #b5c0cc}
 .op.cn{background:#eef5ee}
 
@@ -112,7 +117,7 @@ i.s.on::after{content:"";position:absolute;left:-1px;top:.08em;bottom:-.08em;wid
     <div class="body">
       <div id="field" tabindex="0"></div>
       <div id="diags"></div>
-      <div class="help">Type as in the source. <code>(</code> <code>[</code> <code>{</code> and <code>"</code> add their pair. <code>_</code> and <code>^</code> open a script. A script with one unit takes no brackets; the second unit adds them. <code>→</code> leaves a script or bracket. Ctrl+← and Ctrl+→ jump to the previous or next empty box. Alt+← and Alt+→ jump over one whole unit. Backspace deletes one whole unit, or goes into a unit that has parts. Ctrl+Z undoes one change, Ctrl+Y redoes it. Shift with any move selects whole units; Ctrl+A selects the part, then the part around it. ↑ and ↓ move between scripts and matrix rows. Click in the Source pane to move the caret there. Dashed boxes are empty rows, <code>nil</code> and holes <code>?a</code>. Grey boxes are names. A gap means a product. <code>attach</code>, <code>group</code>, <code>role</code> and <code>connect</code> are drawn as structure; glyph operations such as <code>alphabet</code> or <code>hat</code> are dashed chips until glyphs come.</div>
+      <div class="help">Type as in the source. <code>(</code> <code>[</code> <code>{</code> and <code>"</code> add their pair. <code>_</code> and <code>^</code> open a script. A script with one unit takes no brackets; the second unit adds them. <code>→</code> leaves a script or bracket. Ctrl+← and Ctrl+→ jump to the previous or next empty box. Alt+← and Alt+→ jump over one whole unit. Backspace deletes one whole unit, or goes into a unit that has parts. Ctrl+Z undoes one change, Ctrl+Y redoes it. Shift with any move selects whole units; Ctrl+A selects the part, then the part around it. ↑ and ↓ move between scripts and matrix rows. Click in the Source pane to move the caret there. A grey tag (anchor, role, fit) shows where the caret is; click it to choose another value. Dashed boxes are empty rows, <code>nil</code> and holes <code>?a</code>. Grey boxes are names. A gap means a product. <code>attach</code>, <code>group</code>, <code>role</code> and <code>connect</code> are drawn as structure; glyph operations such as <code>alphabet</code> or <code>hat</code> are dashed chips until glyphs come.</div>
     </div>
   </section>
   <section class="pane" data-pane="source" data-flag="2">
@@ -166,6 +171,25 @@ function esc(s) { return s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", 
 function key(k) { put("key", k); render(); }
 function out(n) { return dec.decode(new Uint8Array(ex.memory.buffer, ex.out_ptr(), n)); }
 let caretK = 0;
+const FAMS = { anchor: ["top", "bottom", "over", "under", "sup", "sub", "presup", "presub", "left", "right", "next", "center", "around", "mid"], role: ["ord", "large", "bin", "rel", "open", "close", "punct", "func"], fit: ["fit", ""] };
+const menu = document.createElement("div");
+menu.id = "menu"; menu.hidden = true; document.body.append(menu);
+function openMenu(tag) {
+  const fam = FAMS[tag.dataset.fam]; if (!fam) return;
+  const r = tag.getBoundingClientRect();
+  menu.innerHTML = fam.map(v => `<button data-v="${v}">${v || "remove"}</button>`).join("");
+  menu.style.left = (r.left + scrollX) + "px"; menu.style.top = (r.bottom + scrollY + 4) + "px";
+  menu.hidden = false;
+  menu.onclick = ev => {
+    const b = ev.target.closest("button"); if (!b) return;
+    const enc2 = enc.encode(b.dataset.v), p = ex.alloc(enc2.length || 1);
+    new Uint8Array(ex.memory.buffer, p, enc2.length).set(enc2);
+    ex.set_value(+tag.dataset.op, +tag.dataset.arg, p, enc2.length);
+    ex.dealloc(p, enc2.length || 1);
+    menu.hidden = true; render(); field.focus();
+  };
+}
+addEventListener("mousedown", e => { if (!menu.hidden && !e.target.closest("#menu")) menu.hidden = true; }, true);
 function stopAt(e) {
   const s = e.target.closest("i.s");
   if (s) return +s.dataset.k;
@@ -221,6 +245,8 @@ field.addEventListener("paste", e => {
 });
 let dragging = false, lastK = null;
 field.addEventListener("mousedown", e => {
+  const tg = e.target.closest(".tag, .rtag");
+  if (tg) { e.preventDefault(); openMenu(tg); return; }
   const k = stopAt(e);
   if (k !== null && !Number.isNaN(k)) {
     e.shiftKey ? ex.drag(k) : ex.click(k);

@@ -412,10 +412,33 @@ fn empty_inputs_can_be_deleted() {
         e.key("Backspace");
     }
     assert_eq!(e.text(), "");
-    let mut e = Editor::new("x.attach(top, , fit)");
+    let mut e = Editor::new("x.f(a, , b)");
     keys(
         &mut e,
         &["ArrowLeft", "ArrowLeft", "ArrowLeft", "Backspace"],
     );
-    assert_eq!(e.text(), "x.attach(top, fit)");
+    assert_eq!(e.text(), "x.f(a, b)");
+}
+
+#[test]
+fn fixed_values_are_atomic() {
+    let e = Editor::new("lim.attach(under, x to 0)");
+    assert!(
+        e.stops().iter().all(|s| s.offset < 11 || s.offset > 16),
+        "no caret place in `under`"
+    );
+    let mut e = Editor::new("lim.attach(under, x)");
+    keys(&mut e, &["ArrowLeft", "Backspace", "Backspace"]);
+    assert_eq!(e.text(), "lim");
+    let mut e = Editor::new("lim.attach(under, x)");
+    e.set_value(3, 0, "over");
+    assert_eq!(e.text(), "lim.attach(over, x)");
+    e.key("Undo");
+    assert_eq!(e.text(), "lim.attach(under, x)");
+    let mut e = Editor::new("f.role(func)");
+    e.key("Backspace");
+    assert_eq!(e.text(), "f");
+    let mut e = Editor::new("x.attach(top, arrow, fit)");
+    e.set_value(1, 2, "");
+    assert_eq!(e.text(), "x.attach(top, arrow)");
 }
