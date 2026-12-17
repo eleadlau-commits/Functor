@@ -61,6 +61,7 @@ struct W<'a> {
     html: String,
     want: bool,
     caret: Option<(usize, usize)>,
+    sel: Option<(usize, usize, usize)>,
 }
 
 pub fn layout(
@@ -69,6 +70,7 @@ pub fn layout(
     diags: &[Diag],
     want_html: bool,
     caret: Option<(usize, usize)>,
+    sel: Option<(usize, usize, usize)>,
 ) -> Layout {
     let mut w = W {
         src,
@@ -77,6 +79,7 @@ pub fn layout(
         html: String::new(),
         want: want_html,
         caret,
+        sel,
     };
     w.row(row, 0, Cont::Top);
     Layout {
@@ -282,8 +285,17 @@ impl<'a> W<'a> {
         if open {
             let gap = if u.glued { "" } else { " gap" };
             self.html.push_str(&format!(
-                "<span class=\"u{gap}{}\" data-b=\"{kb}\" data-s=\"{}\" data-e=\"{}\">",
+                "<span class=\"u{gap}{}{}\" data-b=\"{kb}\" data-s=\"{}\" data-e=\"{}\">",
                 self.mark(u.span),
+                if self
+                    .sel
+                    .map(|(a, b, d)| d == depth && u.span.start >= a && u.span.end <= b)
+                    .unwrap_or(false)
+                {
+                    " sel"
+                } else {
+                    ""
+                },
                 u.span.start,
                 u.span.end
             ));
@@ -380,8 +392,13 @@ impl<'a> W<'a> {
                 });
                 for ch in t.chars() {
                     if open {
+                        let on = self
+                            .sel
+                            .map(|(a, b, d)| d == depth + 1 && at >= a && at + ch.len_utf8() <= b)
+                            .unwrap_or(false);
                         self.html.push_str(&format!(
-                            "<span class=\"ch\">{}</span>",
+                            "<span class=\"ch{}\">{}</span>",
+                            if on { " sel" } else { "" },
                             if ch == ' ' {
                                 "&nbsp;".into()
                             } else {

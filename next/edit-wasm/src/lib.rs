@@ -49,6 +49,40 @@ pub extern "C" fn click(k: usize) {
 }
 
 #[no_mangle]
+pub extern "C" fn drag(k: usize) {
+    ED.with(|e| e.borrow_mut().drag(k));
+}
+
+#[no_mangle]
+pub extern "C" fn seek(offset: usize) {
+    ED.with(|e| e.borrow_mut().seek(offset));
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn paste(ptr: *const u8, len: usize) {
+    let s = input(ptr, len);
+    ED.with(|e| e.borrow_mut().paste(&s));
+}
+
+fn out(s: String) -> usize {
+    OUT.with(|o| {
+        let mut o = o.borrow_mut();
+        *o = s.into_bytes();
+        o.len()
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn copy() -> usize {
+    out(ED.with(|e| e.borrow().selected_text()))
+}
+
+#[no_mangle]
+pub extern "C" fn cut() -> usize {
+    out(ED.with(|e| e.borrow_mut().cut()))
+}
+
+#[no_mangle]
 pub extern "C" fn view(flags: u32) -> usize {
     let s = ED.with(|e| e.borrow().view(flags));
     OUT.with(|o| {

@@ -77,11 +77,14 @@ fn r4_one_undo_reverses_one_change() {
     e.type_str("2");
     assert_eq!(e.text(), "x_(12)");
     e.key("Undo");
-    assert_eq!(e.text(), "x_1");
-    e.key("Undo");
     assert_eq!(e.text(), "x_");
+    e.key("Undo");
+    assert_eq!(e.text(), "x");
     e.key("Redo");
-    assert_eq!(e.text(), "x_1");
+    assert_eq!(e.text(), "x_");
+    let mut e = typed("a+integral");
+    e.key("Undo");
+    assert_eq!(e.text(), "a+");
 }
 
 #[test]
@@ -252,12 +255,11 @@ fn random_keys_never_break_the_editor() {
         "Redo",
     ];
     for _ in 0..n {
-        let mut e = Editor::new("");
         let mut start = String::new();
         for _ in 0..(next() % 6) {
             start.push_str(pool[(next() % 25) as usize]);
         }
-        e.set_text(&start);
+        let mut e = Editor::new(&start);
         let first = e.text().to_string();
         let mut edits = 0;
         for _ in 0..(next() % 30) {
@@ -280,7 +282,7 @@ fn random_keys_never_break_the_editor() {
             );
             let _ = e.view(7);
         }
-        for _ in 0..edits {
+        for _ in 0..edits + 1 {
             e.key("Undo");
         }
         assert_eq!(e.text(), first);
@@ -322,4 +324,83 @@ fn alt_arrows_jump_over_whole_units() {
     assert_eq!(seen, vec![18, 28, 30, 32, 34, 38]);
     e.key("AltArrowLeft");
     assert_eq!(e.caret().offset, 34);
+}
+
+#[test]
+fn selection_holds_whole_units() {
+    let mut e = Editor::new("a + x_1^2 + b");
+    keys(
+        &mut e,
+        &[
+            "Home",
+            "AltArrowRight",
+            "AltArrowRight",
+            "ArrowRight",
+            "ArrowRight",
+        ],
+    );
+    assert_eq!(e.caret().depth, 1);
+    keys(
+        &mut e,
+        &["ShiftArrowRight", "ShiftArrowRight", "ShiftArrowRight"],
+    );
+    assert_eq!(e.selected_text(), "x_1^2");
+    let mut e = Editor::new("a + b + c");
+    keys(
+        &mut e,
+        &["Home", "ShiftAltArrowRight", "ShiftAltArrowRight"],
+    );
+    assert_eq!(e.selected_text(), "a +");
+    e.key("Backspace");
+    assert_eq!(e.text(), "b + c");
+    e.key("Undo");
+    assert_eq!(e.text(), "a + b + c");
+}
+
+#[test]
+fn select_all_grows_outward() {
+    let mut e = Editor::new("f + (a + b)^2");
+    keys(&mut e, &["End", "ArrowLeft", "ArrowLeft", "ArrowLeft"]);
+    e.key("SelectAll");
+    assert_eq!(e.selected_text(), "a + b");
+    e.key("SelectAll");
+    assert_eq!(e.selected_text(), "(a + b)^2");
+    e.key("SelectAll");
+    assert_eq!(e.selected_text(), "f + (a + b)^2");
+    e.key("y");
+    assert_eq!(e.text(), "y");
+}
+
+#[test]
+fn cut_and_paste_keep_units_whole() {
+    let mut e = Editor::new("a + integral");
+    keys(&mut e, &["Home", "ShiftAltArrowRight"]);
+    let t = e.cut();
+    assert_eq!(t, "a");
+    keys(&mut e, &["End"]);
+    e.paste(&t);
+    assert_eq!(e.text(), "+ integral a");
+    let mut e = Editor::new("x_1");
+    keys(&mut e, &["ArrowLeft"]);
+    e.paste("23");
+    assert_eq!(e.text(), "x_(1 23)");
+}
+
+#[test]
+fn home_and_end_go_out_one_level_per_press() {
+    let mut e = Editor::new("a + (b + c_1)");
+    keys(&mut e, &["ArrowLeft", "ArrowLeft"]);
+    assert_eq!(e.caret().depth, 2);
+    e.key("End");
+    assert_eq!(e.caret().depth, 1);
+    e.key("End");
+    assert_eq!((e.caret().offset, e.caret().depth), (13, 0));
+}
+
+#[test]
+fn delete_removes_the_next_unit() {
+    let mut e = Editor::new("a + b");
+    e.key("Home");
+    e.key("Delete");
+    assert_eq!(e.text(), "+ b");
 }

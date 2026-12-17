@@ -21,6 +21,7 @@ pub struct Editor {
     text: String,
     caret: Caret,
     run: Option<usize>,
+    anchor: Option<Caret>,
     undo: Vec<Snap>,
     redo: Vec<Snap>,
     parsed: Parsed,
@@ -76,6 +77,7 @@ impl Editor {
                 depth: 0,
             },
             run: None,
+            anchor: None,
             undo: Vec::new(),
             redo: Vec::new(),
             parsed,
@@ -138,6 +140,7 @@ impl Editor {
             &self.parsed.row,
             &self.parsed.diags,
             false,
+            None,
             None,
         )
         .stops;
@@ -218,10 +221,106 @@ impl Editor {
                 depth: s.depth,
             };
             self.run = None;
+            self.anchor = None;
+        }
+    }
+
+    pub fn seek(&mut self, offset: usize) {
+        self.anchor = None;
+        self.run = None;
+        self.caret = self.nearest(offset.min(self.text.len()), usize::MAX / 2);
+        let best = self
+            .stops
+            .iter()
+            .filter(|s| s.offset.abs_diff(offset) == self.caret.offset.abs_diff(offset))
+            .max_by_key(|s| s.depth)
+            .copied();
+        if let Some(s) = best {
+            self.caret = Caret {
+                offset: s.offset,
+                depth: s.depth,
+            };
+        }
+    }
+
+    pub fn drag(&mut self, k: usize) {
+        if let Some(s) = self.stops.get(k).copied() {
+            if self.anchor.is_none() {
+                self.anchor = Some(self.caret);
+            }
+            self.caret = Caret {
+                offset: s.offset,
+                depth: s.depth,
+            };
+            self.run = None;
         }
     }
 
     pub fn key(&mut self, key: &str) {
+        if let Some(mv) = key.strip_prefix("Shift") {
+            if self.anchor.is_none() {
+                self.anchor = Some(self.caret);
+            }
+            self.motion(mv);
+            return;
+        }
+        if self.motion_key(key) {
+            self.anchor = None;
+            self.motion(key);
+            return;
+        }
+        match key {
+            "SelectAll" => self.select_all(),
+            "Backspace" => {
+                if !self.cut_selection() {
+                    self.backspace();
+                }
+            }
+            "Delete" => {
+                if !self.cut_selection() {
+                    self.delete();
+                }
+            }
+            "Undo" => {
+                self.anchor = None;
+                self.undo()
+            }
+            "Redo" => {
+                self.anchor = None;
+                self.redo()
+            }
+            _ => {
+                let mut cs = key.chars();
+                if let (Some(c), None) = (cs.next(), cs.next()) {
+                    if self.selection().is_some() {
+                        self.snap();
+                        self.drop_selection();
+                        self.insert(c);
+                        self.run = None;
+                    } else {
+                        self.type_char(c);
+                    }
+                }
+                self.anchor = None;
+            }
+        }
+    }
+
+    fn motion_key(&self, key: &str) -> bool {
+        matches!(
+            key,
+            "AltArrowLeft"
+                | "AltArrowRight"
+                | "CtrlArrowLeft"
+                | "CtrlArrowRight"
+                | "ArrowLeft"
+                | "ArrowRight"
+                | "Home"
+                | "End"
+        )
+    }
+
+    fn motion(&mut self, key: &str) {
         match key {
             "AltArrowLeft" => self.hop(false),
             "AltArrowRight" => self.hop(true),
@@ -231,15 +330,249 @@ impl Editor {
             "ArrowRight" => self.step(1),
             "Home" => self.edge(false),
             "End" => self.edge(true),
-            "Backspace" => self.backspace(),
-            "Undo" => self.undo(),
-            "Redo" => self.redo(),
-            _ => {
-                let mut cs = key.chars();
-                if let (Some(c), None) = (cs.next(), cs.next()) {
-                    self.type_char(c);
+            _ => {}
+        }
+    }
+
+    fn same_row(a: &Stop, b: &Stop) -> bool {
+        a.depth == b.depth && a.row == b.row && a.cont == b.cont
+    }
+
+    fn find(&self, c: Caret) -> Option<usize> {
+        self.stops
+            .iter()
+            .position(|s| s.offset == c.offset && s.depth == c.depth)
+    }
+
+    fn lift(&self, k: usize, after: bool) -> Option<usize> {
+        let s = self.stops[k];
+        if s.depth == 0 {
+            return None;
+        }
+        let q = self.stops.iter().position(|q| {
+            q.depth + 1 == s.depth
+                && matches!(q.before, Some(b) if b.span.start < s.offset && s.offset <= b.span.end)
+        })?;
+        if after {
+            return Some(q);
+        }
+        let ustart = self.stops[q].before.unwrap().span.start;
+        let qs = self.stops[q];
+        self.stops
+            .iter()
+            .position(|t| Self::same_row(t, &qs) && t.next == Some(ustart))
+    }
+
+    pub fn selection(&self) -> Option<(Stop, Stop)> {
+        let a = self.find(self.anchor?)?;
+        let f = self.find(self.caret)?;
+        let (mut l, mut r) = if a <= f { (a, f) } else { (f, a) };
+        while !Self::same_row(&self.stops[l], &self.stops[r]) {
+            let (dl, dr) = (self.stops[l].depth, self.stops[r].depth);
+            if dl >= dr {
+                l = self.lift(l, false)?;
+            }
+            if dr >= dl {
+                r = self.lift(r, true)?;
+            }
+        }
+        let (l, r) = (self.stops[l], self.stops[r]);
+        if l.offset == r.offset {
+            return None;
+        }
+        Some((l, r))
+    }
+
+    pub fn selected_text(&self) -> String {
+        match self.selection() {
+            Some((l, r)) => self.text[l.offset..r.offset].trim().to_string(),
+            None => String::new(),
+        }
+    }
+
+    fn drop_selection(&mut self) {
+        if let Some((l, r)) = self.selection() {
+            self.anchor = None;
+            if matches!(l.cont, Cont::Text { .. }) {
+                self.splice(l.offset, r.offset, "");
+                self.go(l.offset, l.depth);
+            } else {
+                self.remove(l.offset, r.offset, l.depth);
+            }
+        }
+    }
+
+    fn cut_selection(&mut self) -> bool {
+        if self.selection().is_none() {
+            self.anchor = None;
+            return false;
+        }
+        self.snap();
+        self.drop_selection();
+        self.run = None;
+        true
+    }
+
+    pub fn cut(&mut self) -> String {
+        let t = self.selected_text();
+        self.cut_selection();
+        t
+    }
+
+    pub fn paste(&mut self, text: &str) {
+        let text: String = text
+            .chars()
+            .filter(|c| *c != '\n' && *c != '\r' && *c != '\t')
+            .collect();
+        if text.is_empty() {
+            return;
+        }
+        self.snap();
+        self.drop_selection();
+        let s = self.stop();
+        let depth = s.depth;
+        let at = if matches!(s.cont, Cont::Text { .. }) {
+            s.offset
+        } else {
+            self.ins_point(&s)
+        };
+        let body: String = if matches!(s.cont, Cont::Text { .. }) {
+            text.chars().filter(|c| *c != '"').collect()
+        } else {
+            text.clone()
+        };
+        let mut ins = String::new();
+        let first = body.chars().next().unwrap_or(' ');
+        let last = body.chars().next_back().unwrap_or(' ');
+        let textual = matches!(s.cont, Cont::Text { .. });
+        if !textual
+            && self
+                .prev_char(at)
+                .map(|p| word(p) || p == '?')
+                .unwrap_or(false)
+            && (word(first) || first == '?')
+        {
+            ins.push(' ');
+        }
+        ins.push_str(&body);
+        if !textual
+            && self
+                .next_char(at)
+                .map(|n| word(n) || n == '?' || n == '"')
+                .unwrap_or(false)
+            && word(last)
+        {
+            ins.push(' ');
+        }
+        if let Cont::Slot { grouped: false, .. } = s.cont {
+            ins = format!("({ins})");
+            if s.row.end > s.row.start {
+                let inner = self.text[s.row.start..s.row.end].to_string();
+                let before = &inner[..at - s.row.start];
+                let after = &inner[at - s.row.start..];
+                let joined = format!("({before}{}{after})", &ins[1..ins.len() - 1]);
+                let land = s.row.start + 1 + before.len() + ins.len() - 2;
+                self.splice(s.row.start, s.row.end, &joined);
+                self.go(land, depth);
+                self.run = None;
+                return;
+            }
+        }
+        let land = at + ins.len();
+        self.splice(at, at, &ins);
+        self.go(land, depth);
+        self.run = None;
+    }
+
+    fn select_all(&mut self) {
+        let cur = match self.selection() {
+            Some((l, r)) => {
+                let li = self
+                    .find(Caret {
+                        offset: l.offset,
+                        depth: l.depth,
+                    })
+                    .unwrap_or(0);
+                let ri = self
+                    .find(Caret {
+                        offset: r.offset,
+                        depth: r.depth,
+                    })
+                    .unwrap_or(0);
+                let first = self
+                    .stops
+                    .iter()
+                    .position(|t| Self::same_row(t, &l))
+                    .unwrap_or(0);
+                let last = self
+                    .stops
+                    .iter()
+                    .rposition(|t| Self::same_row(t, &l))
+                    .unwrap_or(0);
+                if li == first && ri == last {
+                    match (self.lift(li, false), self.lift(ri, true)) {
+                        (Some(a), Some(b)) => Some((a, b)),
+                        _ => None,
+                    }
+                } else {
+                    Some((first, last))
                 }
             }
+            None => {
+                let c = self.stop();
+                let first = self
+                    .stops
+                    .iter()
+                    .position(|t| Self::same_row(t, &c))
+                    .unwrap_or(0);
+                let last = self
+                    .stops
+                    .iter()
+                    .rposition(|t| Self::same_row(t, &c))
+                    .unwrap_or(0);
+                if self.stops[first].offset == self.stops[last].offset {
+                    let i = self.index();
+                    match (self.lift(i, false), self.lift(i, true)) {
+                        (Some(a), Some(b)) => Some((a, b)),
+                        _ => None,
+                    }
+                } else {
+                    Some((first, last))
+                }
+            }
+        };
+        if let Some((a, b)) = cur {
+            let (sa, sb) = (self.stops[a], self.stops[b]);
+            self.anchor = Some(Caret {
+                offset: sa.offset,
+                depth: sa.depth,
+            });
+            self.caret = Caret {
+                offset: sb.offset,
+                depth: sb.depth,
+            };
+        }
+        self.run = None;
+    }
+
+    fn delete(&mut self) {
+        let s = self.stop();
+        if s.before.is_none() && s.next.is_none() {
+            self.backspace();
+            return;
+        }
+        let i = self.index();
+        let after = self.stops.get(i + 1).copied();
+        match (s.next, after) {
+            (Some(_), Some(t)) if Self::same_row(&t, &s) => match t.before {
+                Some(b) if b.kind != Kind::Open => {
+                    self.snap();
+                    self.remove(b.span.start, b.span.end, s.depth);
+                    self.run = None;
+                }
+                _ => self.step(1),
+            },
+            _ => self.step(1),
         }
     }
 
@@ -320,6 +653,26 @@ impl Editor {
 
     fn edge(&mut self, end: bool) {
         let cur = self.stop();
+        let first = self.stops.iter().position(|t| Self::same_row(t, &cur));
+        let last = self.stops.iter().rposition(|t| Self::same_row(t, &cur));
+        let i = self.index();
+        if (end && last == Some(i)) || (!end && first == Some(i)) {
+            if let Some(k) = self.lift(i, end) {
+                let p = self.stops[k];
+                let pick = if end {
+                    self.stops.iter().rposition(|t| Self::same_row(t, &p))
+                } else {
+                    self.stops.iter().position(|t| Self::same_row(t, &p))
+                };
+                let t = self.stops[pick.unwrap_or(k)];
+                self.caret = Caret {
+                    offset: t.offset,
+                    depth: t.depth,
+                };
+                self.run = None;
+                return;
+            }
+        }
         let mut pick = self
             .stops
             .iter()
@@ -372,12 +725,17 @@ impl Editor {
 
     fn type_char(&mut self, c: char) {
         let before = self.text.clone();
-        self.snap();
+        let merge = word(c) && self.run == Some(self.caret.offset) && !self.undo.is_empty();
+        if !merge {
+            self.snap();
+        } else {
+            self.redo.clear();
+        }
         let keep_run = self.insert(c);
         if !keep_run {
             self.run = None;
         }
-        if self.text == before {
+        if self.text == before && !merge {
             self.undo.pop();
         }
     }
@@ -644,6 +1002,17 @@ impl Editor {
                 start -= 1;
             }
         }
+        let mut end = end;
+        let opener = self
+            .prev_char(start)
+            .map(|c| matches!(c, '(' | '[' | '{' | ',' | ';'))
+            .unwrap_or(true);
+        if opener {
+            while self.next_char(end) == Some(' ') {
+                end += 1;
+            }
+        }
+        let after = self.next_char(end);
         let p = self.prev_char(start);
         let joint = match (p, after) {
             (Some(p), Some(n)) => {
@@ -669,12 +1038,18 @@ impl Editor {
             self.redo.len()
         ));
         if flags & VIEW_BOXES != 0 {
+            let sel = self.selection();
             let l = layout(
                 &self.text,
                 &self.parsed.row,
                 &self.parsed.diags,
                 true,
-                Some((self.caret.offset, self.caret.depth)),
+                if sel.is_some() {
+                    None
+                } else {
+                    Some((self.caret.offset, self.caret.depth))
+                },
+                sel.map(|(a, b)| (a.offset, b.offset, a.depth)),
             );
             o.push_str(&format!(",\"html\":{}", jstr(&l.html)));
             let mut d = String::from("[");

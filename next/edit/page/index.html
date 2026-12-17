@@ -55,6 +55,8 @@ main{display:grid;gap:12px;padding:12px 16px;grid-template-columns:repeat(var(--
 .cell{display:flex;justify-content:center}
 .base.big{align-self:center;align-items:center}
 .big>.br{font-size:2.1em;font-weight:200;line-height:1}
+.sel{background:#7091ac3d}
+.ch.sel{background:#7091ac55}
 .err{background:#c2453b1a;box-shadow:inset 0 -2px 0 var(--err)}
 .warn{box-shadow:inset 0 -2px 0 var(--warn)}
 i.s.gap{margin-left:.25em}
@@ -93,7 +95,7 @@ i.s.on::after{content:"";position:absolute;left:-1px;top:.08em;bottom:-.08em;wid
     <div class="body">
       <div id="field" tabindex="0"></div>
       <div id="diags"></div>
-      <div class="help">Type as in the source. <code>(</code> <code>[</code> <code>{</code> and <code>"</code> add their pair. <code>_</code> and <code>^</code> open a script. A script with one unit takes no brackets; the second unit adds them. <code>→</code> leaves a script or bracket. Ctrl+← and Ctrl+→ jump to the previous or next empty box. Alt+← and Alt+→ jump over one whole unit. Backspace deletes one whole unit, or goes into a unit that has parts. Ctrl+Z undoes one change, Ctrl+Y redoes it. Dashed boxes are empty rows, <code>nil</code> and holes <code>?a</code>. Grey boxes are names. A gap means a product.</div>
+      <div class="help">Type as in the source. <code>(</code> <code>[</code> <code>{</code> and <code>"</code> add their pair. <code>_</code> and <code>^</code> open a script. A script with one unit takes no brackets; the second unit adds them. <code>→</code> leaves a script or bracket. Ctrl+← and Ctrl+→ jump to the previous or next empty box. Alt+← and Alt+→ jump over one whole unit. Backspace deletes one whole unit, or goes into a unit that has parts. Ctrl+Z undoes one change, Ctrl+Y redoes it. Shift with any move selects whole units; Ctrl+A selects the part, then the part around it. ↑ and ↓ move between scripts and matrix rows. Click in the Source pane to move the caret there. Dashed boxes are empty rows, <code>nil</code> and holes <code>?a</code>. Grey boxes are names. A gap means a product.</div>
     </div>
   </section>
   <section class="pane" data-pane="source" data-flag="2">
@@ -127,6 +129,7 @@ function render(from) {
   const n = ex.view(flags());
   const v = JSON.parse(dec.decode(new Uint8Array(ex.memory.buffer, ex.out_ptr(), n)));
   const t1 = performance.now();
+  caretK = v.caret.index;
   if (v.html !== undefined) {
     field.innerHTML = v.html || "";
     document.getElementById("diags").innerHTML = v.diags.map(d =>
@@ -142,45 +145,80 @@ function render(from) {
 }
 function esc(s) { return s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]); }
 function key(k) { put("key", k); render(); }
+function out(n) { return dec.decode(new Uint8Array(ex.memory.buffer, ex.out_ptr(), n)); }
+let caretK = 0;
+function stopAt(e) {
+  const s = e.target.closest("i.s");
+  if (s) return +s.dataset.k;
+  const ch = e.target.closest(".ch");
+  const u = ch || e.target.closest(".u");
+  if (!u) return null;
+  const r = u.getBoundingClientRect();
+  const after = e.clientX > r.left + r.width / 2;
+  const el = after ? u.nextElementSibling : u.previousElementSibling;
+  if (el && el.matches("i.s")) return +el.dataset.k;
+  return ch ? null : +u.dataset.b;
+}
+function vert(dir, shift) {
+  const cur = field.querySelector(`i.s[data-k="${caretK}"]`);
+  if (!cur) return;
+  const c = cur.getBoundingClientRect(), cy = (c.top + c.bottom) / 2;
+  let best = null, score = 1e9;
+  for (const el of field.querySelectorAll("i.s")) {
+    const r = el.getBoundingClientRect(), y = (r.top + r.bottom) / 2;
+    if (dir < 0 ? y >= cy - 3 : y <= cy + 3) continue;
+    const sc = Math.abs(r.left - c.left) + 3 * Math.abs(y - cy);
+    if (sc < score) { score = sc; best = +el.dataset.k; }
+  }
+  if (best === null) return;
+  shift ? ex.drag(best) : ex.click(best);
+  render();
+}
 field.addEventListener("keydown", e => {
   let k = null;
-  const mod = e.ctrlKey || e.metaKey;
+  const mod = e.ctrlKey || e.metaKey, sh = e.shiftKey ? "Shift" : "";
+  const arrow = e.key === "ArrowLeft" || e.key === "ArrowRight";
   if (mod && e.key.toLowerCase() === "z") k = e.shiftKey ? "Redo" : "Undo";
   else if (mod && e.key.toLowerCase() === "y") k = "Redo";
-  else if (mod && (e.key === "ArrowLeft" || e.key === "ArrowRight")) k = "Ctrl" + e.key;
+  else if (mod && e.key.toLowerCase() === "a") k = "SelectAll";
+  else if (mod && arrow) k = sh + "Ctrl" + e.key;
   else if (mod) return;
-  else if (e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) k = "Alt" + e.key;
+  else if (e.altKey && arrow) k = sh + "Alt" + e.key;
   else if (e.altKey) return;
-  else if (["ArrowLeft", "ArrowRight", "Home", "End", "Backspace"].includes(e.key)) k = e.key;
+  else if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); vert(e.key === "ArrowUp" ? -1 : 1, e.shiftKey); return; }
+  else if (arrow || e.key === "Home" || e.key === "End") k = sh + e.key;
+  else if (e.key === "Backspace" || e.key === "Delete") k = e.key;
   else if (e.key.length === 1) k = e.key;
   if (k === null) return;
   e.preventDefault();
   key(k);
 });
+field.addEventListener("copy", e => { e.preventDefault(); e.clipboardData.setData("text/plain", out(ex.copy())); });
+field.addEventListener("cut", e => { e.preventDefault(); e.clipboardData.setData("text/plain", out(ex.cut())); render(); });
 field.addEventListener("paste", e => {
   e.preventDefault();
-  for (const c of e.clipboardData.getData("text")) put("key", c);
+  put("paste", e.clipboardData.getData("text"));
   render();
 });
+let dragging = false, lastK = null;
 field.addEventListener("mousedown", e => {
-  let k = null;
-  const s = e.target.closest("i.s");
-  if (s) k = +s.dataset.k;
-  else {
-    const ch = e.target.closest(".ch");
-    const u = ch || e.target.closest(".u");
-    if (u) {
-      const r = u.getBoundingClientRect();
-      const after = e.clientX > r.left + r.width / 2;
-      let el = after ? u.nextElementSibling : u.previousElementSibling;
-      if (!ch && !after) k = +u.dataset.b;
-      else if (el && el.matches("i.s")) k = +el.dataset.k;
-      else if (!ch) k = +u.dataset.b;
-    }
+  const k = stopAt(e);
+  if (k !== null && !Number.isNaN(k)) {
+    e.shiftKey ? ex.drag(k) : ex.click(k);
+    lastK = k; dragging = true;
+    render();
   }
-  if (k !== null && !Number.isNaN(k)) { ex.click(k); render(); }
   setTimeout(() => field.focus());
 });
+field.addEventListener("mousemove", e => {
+  if (!dragging || !(e.buttons & 1)) { dragging = false; return; }
+  const k = stopAt(e);
+  if (k === null || Number.isNaN(k) || k === lastK) return;
+  lastK = k; ex.drag(k); render();
+});
+addEventListener("mouseup", () => { dragging = false; });
+src.addEventListener("click", () => { ex.seek(src.selectionStart); render("source"); });
+src.addEventListener("keyup", e => { if (e.key.startsWith("Arrow") || e.key === "Home" || e.key === "End") { ex.seek(src.selectionStart); render("source"); } });
 src.addEventListener("input", () => { put("set_text", src.value); render("source"); });
 document.getElementById("names").addEventListener("change", e => { put("add_names", e.target.value); render(); });
 for (const p of panes) p.querySelector("h2 button").onclick = () => { p.hidden = true; layout(); };
