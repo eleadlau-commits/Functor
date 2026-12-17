@@ -16,6 +16,48 @@ pub const AXES: &[&str] = &["x", "y"];
 
 const DRAWN: &[(u32, &str, u32)] = &[];
 
+const EXTRA: &[(&str, u32)] = &[
+    ("hat", 0x2C6),
+    ("bar", 0xAF),
+    ("dot", 0x2D9),
+    ("ddot", 0xA8),
+    ("tilde", 0x2DC),
+    ("check", 0x2C7),
+    ("breve", 0x2D8),
+    ("ring", 0x2DA),
+    ("arrow", 0x2192),
+    ("harpoon", 0x21C0),
+    ("circle", 0x25CB),
+    ("slash", 0x2F),
+    ("ne", 0x2260),
+    ("radical", 0x221A),
+    ("lparen", 0x28),
+    ("rparen", 0x29),
+    ("lbracket", 0x5B),
+    ("rbracket", 0x5D),
+    ("lbrace", 0x7B),
+    ("rbrace", 0x7D),
+    ("langle", 0x27E8),
+    ("rangle", 0x27E9),
+    ("vbar", 0x7C),
+    ("dvbar", 0x2016),
+    ("lfloor", 0x230A),
+    ("rfloor", 0x230B),
+    ("lceil", 0x2308),
+    ("rceil", 0x2309),
+];
+
+pub fn names() -> Vec<&'static str> {
+    let mut v = symbols::all_names();
+    v.extend(EXTRA.iter().map(|(n, _)| *n));
+    v.push("rule");
+    v
+}
+
+pub fn symbol(name: &str) -> Option<Glyph> {
+    font(named_cp(name)?)
+}
+
 pub fn is_glyph_op(name: &str) -> bool {
     matches!(name, "alphabet" | "deform" | "join" | "clip" | "fill")
 }
@@ -129,14 +171,10 @@ fn named_cp(n: &str) -> Option<u32> {
         ">" => return Some('>' as u32),
         "+" => return Some('+' as u32),
         "-" => return Some(0x2212),
-        "hat" => return Some(0x2C6),
-        "bar" => return Some(0xAF),
-        "dot" => return Some(0x2D9),
-        "tilde" => return Some(0x2DC),
-        "arrow" => return Some(0x2192),
-        "circle" => return Some(0x25CB),
-        "slash" => return Some(0x2F),
         _ => {}
+    }
+    if let Some((_, cp)) = EXTRA.iter().find(|(name, _)| *name == alias) {
+        return Some(*cp);
     }
     symbols::named(alias).map(|s| s.cp)
 }

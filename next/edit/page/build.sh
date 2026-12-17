@@ -4,10 +4,11 @@ root=$(cd "$(dirname "$0")/../../.." && pwd)
 cargo build -q --release -p functor-edit-wasm --target wasm32-unknown-unknown --manifest-path "$root/Cargo.toml"
 out=${1:-"$root/target/edit-page"}
 mkdir -p "$out"
-python3 - "$root/next/edit/page/index.html" "$out/index.html" "$root/target/wasm32-unknown-unknown/release/functor_edit_wasm.wasm" <<'PY'
-import sys, base64
+python3 - "$root/next/edit/page/index.html" "$out/index.html" "$root/target/wasm32-unknown-unknown/release/functor_edit_wasm.wasm" "$root/next/std/math.fn" <<'PY'
+import sys, base64, html
 t = open(sys.argv[1]).read()
 w = base64.b64encode(open(sys.argv[3], 'rb').read()).decode()
-open(sys.argv[2], 'w').write(t.replace('__WASM__', w))
+std = html.escape(open(sys.argv[4]).read())
+open(sys.argv[2], 'w').write(t.replace('__WASM__', w).replace('__STD__', std))
 PY
 echo "$out/index.html"

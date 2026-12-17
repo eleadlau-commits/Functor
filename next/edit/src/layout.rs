@@ -437,7 +437,7 @@ impl<'a> W<'a> {
             && matches!(&u.base, Base::Hole(h) if self.binds.last().is_some_and(|b| b.contains_key(h)));
         let has_next = std::mem::take(&mut self.has_next);
         let effs = self.defs.effective_ctx(u, has_next);
-        let grid_here = effs.iter().any(|e| e.op.name == "grid");
+        let grid_here = effs.iter().any(|e| e.op.name == "grid") || self.defs.drops_brackets(u);
         let hid_br = std::mem::take(&mut self.hide_br)
             && u.chain.is_empty()
             && !u.has_slots()
@@ -495,10 +495,28 @@ impl<'a> W<'a> {
             }
             Base::Name(n) => {
                 if open {
+                    let member = self.defs.type_of(&u.base).is_some();
+                    let drawn = if member {
+                        None
+                    } else {
+                        functor_glyphs::symbol(n)
+                    };
                     match glyph(n) {
+                        None if drawn.is_some() => {
+                            let g = drawn.unwrap();
+                            self.html.push_str(&format!(
+                                "<span class=\"gl nm\" title=\"{n}\" style=\"vertical-align:{:.3}em\">{}</span>",
+                                -(g.d + 20.0) / 1000.0,
+                                functor_glyphs::svg(&g, 1.0)
+                            ))
+                        }
                         Some(g) => self
                             .html
                             .push_str(&format!("<span class=\"nm\" title=\"{n}\">{g}</span>")),
+                        None if n.chars().count() == 1 => self.html.push_str(&format!(
+                            "<span class=\"lt\" title=\"{n}\">{}</span>",
+                            esc(n)
+                        )),
                         None => self.html.push_str(&format!(
                             "<span class=\"nm up\" title=\"{n}\">{}</span>",
                             esc(n)
@@ -790,10 +808,17 @@ impl<'a> W<'a> {
                         args_html(&inner)
                     )
                 }
-                _ => format!(
-                    "{cur}<span class=\"op glyph\" title=\"A template: drawn when templates come\"><b>{name}</b>{}</span>",
-                    args_html(&parts)
-                ),
+                _ => {
+                    let why = match self.defs.get(&name) {
+                        Some(t) => format!("`.{name}` takes {} input(s)", t.params.len()),
+                        None => format!("No template or primitive is named `{name}`"),
+                    };
+                    format!(
+                        "{cur}<span class=\"op gx err\" title=\"{}\"><b>{name}</b>{}</span>",
+                        esc(&why),
+                        args_html(&parts)
+                    )
+                }
             };
             self.html.push_str(&html);
         }

@@ -70,7 +70,14 @@ impl Default for Editor {
 
 impl Editor {
     pub fn new(text: &str) -> Self {
-        let names = Names::basic();
+        let mut names = Names::basic();
+        for n in functor_glyphs::names() {
+            names.add(n);
+        }
+        for n in Defs::member_names(functor_templates::STD) {
+            names.add(&n);
+        }
+        let defs = Defs::with_std("", &names);
         let parsed = parse(text, &names);
         let mut e = Editor {
             names,
@@ -85,7 +92,7 @@ impl Editor {
             redo: Vec::new(),
             parsed,
             stops: Vec::new(),
-            defs: Defs::empty(),
+            defs,
             defs_text: String::new(),
         };
         e.refresh();
@@ -134,14 +141,17 @@ impl Editor {
                 self.names.add(n);
             }
         }
-        self.defs = Defs::parse(&self.defs_text, &self.names);
+        self.defs = Defs::with_std(&self.defs_text, &self.names);
         self.refresh();
         self.settle();
     }
 
     pub fn set_defs(&mut self, text: &str) {
         self.defs_text = text.to_string();
-        self.defs = Defs::parse(text, &self.names);
+        for n in Defs::member_names(text) {
+            self.names.add(&n);
+        }
+        self.defs = Defs::with_std(text, &self.names);
         self.refresh();
         self.settle();
     }

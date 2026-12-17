@@ -1,0 +1,82 @@
+sym ?a.hat = ?a.attach(top, hat)
+sym ?a.bar = ?a.attach(top, bar, fit)
+sym ?a.dot = ?a.attach(top, dot)
+sym ?a.ddot = ?a.attach(top, ddot)
+sym ?a.tilde = ?a.attach(top, tilde)
+sym ?a.check = ?a.attach(top, check)
+sym ?a.breve = ?a.attach(top, breve)
+sym ?a.ring = ?a.attach(top, ring)
+sym ?a.arrow = ?a.attach(top, arrow, fit)
+sym ?a.harpoon = ?a.attach(top, harpoon, fit)
+sym ?a.under = ?a.attach(bottom, bar, fit)
+sym ?a.ac(?b) = ?a.attach(top, ?b)
+sym ?a.sq = ?a.attach(top, square.deform(scale, 0.5))
+sym ?a.not = ?a.attach(center, slash)
+sym ?a.circle = ?a.attach(around, circle, fit)
+sym ?a.box = ?a.attach(around, square, fit)
+
+sym ?a.up = ?a.alphabet(up)
+sym ?a.it = ?a.alphabet(italic)
+sym ?a.bold = ?a.alphabet(bold)
+sym ?a.bb = ?a.alphabet(bb)
+sym ?a.frak = ?a.alphabet(frak)
+sym ?a.script = ?a.alphabet(script)
+sym ?a.cal = ?a.alphabet(cal)
+sym ?a.sf = ?a.alphabet(sans)
+sym ?a.tt = ?a.alphabet(mono)
+
+sym ?a.small = ?a.deform(scale, 0.7)
+sym ?a.big = ?a.deform(scale, 1.4)
+sym ?a.flip = ?a.deform(flip, x)
+sym ?a.flipv = ?a.deform(flip, y)
+sym ?a.turn(?n) = ?a.deform(turn, ?n)
+sym ?a.tall(?n) = ?a.deform(tall, ?n)
+sym ?a.wide(?n) = ?a.deform(wide, ?n)
+sym ?a.slant(?n) = ?a.deform(slant, ?n)
+sym ?a.half(?b) = nil.join(?a.deform(scale, 0.6).deform(move, 0, 350), slash, ?b.deform(scale, 0.6))
+
+type fn "a function name" = ?.alphabet(up).role(func).attach(next, ?x)
+fn: sin, cos, tan, cot, sec, csc, sinh, cosh, tanh, coth, arcsin, arccos, arctan, log, ln, lg, exp, deg, dim, ker, arg, sgn, tr, rank
+
+type op "an operator with limits below" = ?.alphabet(up).role(large)
+op: lim, limsup, liminf, max, min, sup, inf, det, gcd, lcm, argmax, argmin, colim, Pr
+
+type large "a big operator" = ?.role(large)
+large: sum, prod, coprod, integral, oint, bigcup, bigcap, bigoplus, bigotimes
+
+type name "an upright name" = ?.alphabet(up).role(func)
+name: Hom, End, Aut, Iso, Ext, Tor, GL, SL, SO, SU, Sp, PGL, Spec, Proj, Set, Grp, Ab, Ring, Top, Vect, Mod, Cat, id, im, coker, Im, Re, mod
+
+type vec "a vector" = ?.arrow
+type est "an estimate" = ?.hat
+
+sym ?(a)/?(b) = (?a; ?b).grid.attach(center, rule, fit)
+sym d?f/d?x = (d ?f)/(d ?x)
+sym d^?n?f/d?x^?n = (d^?n ?f)/(d ?x^?n)
+sym partial?f/partial?x = (partial ?f)/(partial ?x)
+sym partial^?n?f/partial?x^?n = (partial^?n ?f)/(partial ?x^?n)
+sym rt?(a) = ?a.attach(left, radical, fit)
+sym rt_?n?(a) = ?a.attach(left, radical, fit).attach(presup, ?n)
+
+sym ?(a).paren = ?a.attach(left, lparen, fit).attach(right, rparen, fit)
+sym ?(a).brack = ?a.attach(left, lbracket, fit).attach(right, rbracket, fit)
+sym ?(a).brace = ?a.attach(left, lbrace, fit).attach(right, rbrace, fit)
+sym ?(a).angle = ?a.attach(left, langle, fit).attach(right, rangle, fit)
+sym ?(a).abs = ?a.attach(left, vbar, fit).attach(right, vbar, fit)
+sym ?(a).norm = ?a.attach(left, dvbar, fit).attach(right, dvbar, fit)
+sym ?(a).fl = ?a.attach(left, lfloor, fit).attach(right, rfloor, fit)
+sym ?(a).ce = ?a.attach(left, lceil, fit).attach(right, rceil, fit)
+sym |?(a)| = ?a.abs
+sym ||?(a)|| = ?a.norm
+
+sym ?a.mat = ?a.grid.paren
+sym ?a.bmat = ?a.grid.brack
+sym ?a.vmat = ?a.grid.abs
+sym ?a.cases = ?a.grid.attach(left, lbrace, fit)
+sym ?a.ch = ?a.grid.paren
+sym ?a.ip = ?a.angle
+
+sym != = ne
+sym <= = le
+sym >= = ge
+sym -> = to

@@ -65,6 +65,7 @@ main{display:grid;gap:12px;padding:12px 16px;grid-template-columns:repeat(var(--
 .tag,.rtag{cursor:pointer}
 .op.glyph{background:#fff;border:1px dashed #b5c0cc}
 .br.hid{display:none}
+details.std{margin:6px 0}details.std pre{max-height:240px;overflow:auto;font-size:11px;background:#f6f7f9;padding:6px;white-space:pre-wrap}
 .tpl{display:inline-flex;align-items:baseline}
 .rule{display:block;height:0;border-top:1.5px solid currentColor;width:100%;min-width:.6em}
 .pl.c:has(.rule){display:none}
@@ -146,6 +147,7 @@ i.s.on::after{content:"";position:absolute;left:-1px;top:.08em;bottom:-.08em;wid
     <div class="body">
       <textarea id="defs" spellcheck="false"></textarea>
       <div id="defdiags"></div>
+      <details class="std"><summary>The std package (built in; a line here with the same name replaces it)</summary><pre id="stdtext">__STD__</pre></details>
       <div class="help">One definition per line. <code>sym ?a.name = ?a.ops</code> makes an operation. <code>sym ?a.name(?b) = …</code> takes input. <code>type name "words" = ?.ops</code> makes a type, and <code>name: v, F</code> makes members. A hole of a type that is not <code>?</code> shows as an empty box on each member; write <code>p.marked(dot)</code> to fill it.</div>
     </div>
   </section>
@@ -156,27 +158,12 @@ i.s.on::after{content:"";position:absolute;left:-1px;top:.08em;bottom:-.08em;wid
 </main>
 <script>
 const WASM_B64 = "__WASM__";
-const DEFS = `sym ?(a)/?(b) = (?a; ?b).grid.attach(center, rule, fit)
-sym d?f/d?x = (d ?f)/(d ?x)
-sym d^?n?f/d?x^?n = (d^?n ?f)/(d ?x^?n)
-sym rt?(a) = ?a.attach(left, radical, fit)
-sym ?a.half(?b) = nil.join(?a.deform(scale, 0.6).deform(move, 0, 350), slash, ?b.deform(scale, 0.6))
-type fn "a function name" = ?.alphabet(up).role(func).attach(next, ?x)
-fn: sin, cos, tan, log
-sym ?a.hat = ?a.attach(top, hat)
-sym ?a.bar = ?a.attach(top, bar)
-sym ?a.ac(?b) = ?a.attach(top, ?b)
-sym ?a.not = ?a.attach(center, slash)
-sym ?a.bb = ?a.alphabet(bb)
-sym ?a.sq = ?a.attach(top, square.deform(scale, 0.5))
-type vec "a vector" = ?.attach(top, arrow, fit)
-type est "an estimate" = ?.hat
-type frame "a frame" = ?.alphabet(frak).alphabet(bold)
-type marked "a marked point" = ?.ac(?m)
-vec: v, F
+const DEFS = `vec: v, F
+type frame "a frame" = ?.frak.bold
 frame: g
+type marked "a marked point" = ?.ac(?m)
 marked: p`;
-const EXAMPLES = ["tan x + sin(x + 1)", "tan^2 x", "tan", "sin cos x", "1.half(2) + 3.half(4)", "(a + b)/c", "d y/d x", "d^2 y/d x^2", "d/d", "1/(1 + 1/x)", "rt(x + 1)", "x.hat + v + g", "x.ac(dot) + y.sq", "p + p.marked(dot)", "R.bb^n", "theta.est", "in.not", "R.alphabet(bb)", "x.attach(top, hat.deform(move, 150, 0))", "g.alphabet(frak).alphabet(bold)", "square.fill", "to.clip(bottom, 50)", "to.deform(wide, 3)", "x.deform(turn, 45).deform(wide, 1.5).deform(turn, -45)", "integral.join(integral, integral)", "a.join(e)", "integral.deform(tall, 2)_0^1", "to.alphabet(frak)", "x.attach(top, arrow)", "A.attach(presub, n).attach(sup, 2)", "lim.attach(under, x to 0)", "(a + b).group^2", "f.role(func)(x)", "x.alphabet(frak)", "(A, B; C, D).connect(1.1, 1.2, f)", "integral_0^1 f(x) d x", "I_\"st\"", "x.hat_1^2", "a_(12) + b^(n+1)", "?a + ?b", "6+#", "nil_(?i)^(?j)", "(a, b; c, d).mat", "d?f/d?x", "m.frak()", "sum_(i=1)^n i^2", "e^(i pi) + 1 = 0", "integraltx"];
+const EXAMPLES = ["lim_(x to 0) (sin x)/x = 1", "d^2 y/d x^2 + partial f/partial x", "rt_3(x + 1) + |x| + ||v||", "(a, b; c, d).mat + (n; k).ch", "(x, x > 0; -x, x <= 0).cases", "Hom(X, Y) + GL_n + a mod n", "a != b + f: A -> B", "x.ddot + x.check + v.harpoon + z.circle", "approx + equiv + subset + mapsto + emptyset", "sum_(i=1)^n i^2 + oint f + bigcup_i A_i", "x.sf + x.tt + R.bb + g.frak + F.script", "R.flip + x.turn(45) + 1.half(2)", "(x + 1).fl + (u, v).angle", "x.foo + x.hat(2)", "abc", "tan x + sin(x + 1)", "tan^2 x", "tan", "sin cos x", "1.half(2) + 3.half(4)", "(a + b)/c", "d y/d x", "d^2 y/d x^2", "d/d", "1/(1 + 1/x)", "rt(x + 1)", "x.hat + v + g", "x.ac(dot) + y.sq", "p + p.marked(dot)", "R.bb^n", "theta.est", "in.not", "R.alphabet(bb)", "x.attach(top, hat.deform(move, 150, 0))", "g.alphabet(frak).alphabet(bold)", "square.fill", "to.clip(bottom, 50)", "to.deform(wide, 3)", "x.deform(turn, 45).deform(wide, 1.5).deform(turn, -45)", "integral.join(integral, integral)", "a.join(e)", "integral.deform(tall, 2)_0^1", "to.alphabet(frak)", "x.attach(top, arrow)", "A.attach(presub, n).attach(sup, 2)", "lim.attach(under, x to 0)", "(a + b).group^2", "f.role(func)(x)", "x.alphabet(frak)", "(A, B; C, D).connect(1.1, 1.2, f)", "integral_0^1 f(x) d x", "I_\"st\"", "x.hat_1^2", "a_(12) + b^(n+1)", "?a + ?b", "6+#", "nil_(?i)^(?j)", "(a, b; c, d).mat", "d?f/d?x", "m.frak()", "sum_(i=1)^n i^2", "e^(i pi) + 1 = 0", "integraltx"];
 let ex, mem, enc = new TextEncoder(), dec = new TextDecoder();
 const panes = [...document.querySelectorAll(".pane")];
 const field = document.getElementById("field"), src = document.getElementById("src");

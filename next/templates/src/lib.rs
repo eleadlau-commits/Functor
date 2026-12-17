@@ -23,6 +23,7 @@ pub struct Template {
     pub steps: Vec<Step>,
     pub line: usize,
     pub rebase: Option<Base>,
+    pub drop: bool,
     me: String,
     raw: Vec<Op>,
 }
@@ -71,7 +72,11 @@ pub struct Defs {
     templates: HashMap<String, Template>,
     members: HashMap<String, String>,
     pub diags: Vec<DefDiag>,
+    pub std_diags: Vec<DefDiag>,
+    std_lines: usize,
 }
+
+pub const STD: &str = include_str!("../../std/math.fn");
 
 #[derive(Clone, Debug)]
 pub struct Eff {
@@ -254,7 +259,13 @@ fn split_eq(line: &str) -> Option<(&str, &str)> {
             '"' => quote = !quote,
             '(' | '[' | '{' if !quote => depth += 1,
             ')' | ']' | '}' if !quote => depth -= 1,
-            '=' if !quote && depth == 0 => return Some((&line[..i], &line[i + 1..])),
+            '=' if !quote
+                && depth == 0
+                && (line[..i].ends_with(' ') || i == 0)
+                && line[i + 1..].starts_with(' ') =>
+            {
+                return Some((&line[..i], &line[i + 1..]))
+            }
             _ => {}
         }
     }
@@ -273,7 +284,47 @@ impl Defs {
     }
 
     pub fn parse(text: &str, names: &Names) -> Self {
+        Self::build(text, 0, names)
+    }
+
+    pub fn with_std(user: &str, names: &Names) -> Self {
+        let std = STD.trim_end();
+        let std_lines = std.lines().count();
+        let mut d = Self::build(&format!("{std}\n{user}"), std_lines, names);
+        let all = std::mem::take(&mut d.diags);
+        for mut x in all {
+            if x.line < std_lines {
+                d.std_diags.push(x);
+            } else {
+                x.line -= std_lines;
+                d.diags.push(x);
+            }
+        }
+        d
+    }
+
+    pub fn member_names(text: &str) -> Vec<String> {
+        let mut v = Vec::new();
+        for line in text.lines().map(str::trim) {
+            if line.starts_with("sym ") || line.starts_with("type ") {
+                continue;
+            }
+            if let Some((_, list)) = line.split_once(':') {
+                v.extend(
+                    list.split(',')
+                        .map(str::trim)
+                        .filter(|m| is_word(m))
+                        .map(String::from),
+                );
+            }
+        }
+        v
+    }
+
+    fn build(text: &str, std_lines: usize, names: &Names) -> Self {
         let mut d = Defs::empty();
+        d.std_lines = std_lines;
+        let mut member_line: HashMap<String, usize> = HashMap::new();
         let mut member_lines = Vec::new();
         for (n, line) in text.lines().enumerate() {
             let t = line.trim();
@@ -312,13 +363,18 @@ impl Defs {
                                 line: n,
                                 message: format!("`{m}` is not a name or a letter."),
                             });
-                        } else if let Some(old) = d.members.get(m) {
+                        } else if let Some(old) = d
+                            .members
+                            .get(m)
+                            .filter(|_| !(member_line[m] < std_lines && n >= std_lines))
+                        {
                             d.diags.push(DefDiag {
                                 line: n,
                                 message: format!("`{m}` is already a member of `{old}`."),
                             });
                         } else {
                             d.members.insert(m.to_string(), ty.clone());
+                            member_line.insert(m.to_string(), n);
                         }
                     }
                 }
@@ -369,14 +425,50 @@ impl Defs {
         let (lhs, rhs) = split_eq(rest).ok_or("A sym line needs `=`.")?;
         let p = parse(lhs.trim(), names);
         let pattern_help = "An operation template is `?a.name` or `?a.name(?b, …)`.";
+        let dropped = match p.row.units.as_slice() {
+            [h, b]
+                if matches!(&h.base, Base::Hole(x) if x.is_empty())
+                    && h.chain.is_empty()
+                    && !h.has_slots()
+                    && b.glued
+                    && !b.has_slots()
+                    && b.chain.len() == 1 =>
+            {
+                match &b.base {
+                    Base::Bracket {
+                        open: '(',
+                        body: Body::Row(r),
+                        ..
+                    } => single(r)
+                        .and_then(|x| match &x.base {
+                            Base::Letter(c) if x.chain.is_empty() && !x.has_slots() => {
+                                Some(c.to_string())
+                            }
+                            _ => None,
+                        })
+                        .map(|m| (m, &b.chain[0])),
+                    _ => None,
+                }
+            }
+            _ => None,
+        };
         let is_op = matches!(p.row.units.as_slice(), [u] if matches!(u.base, Base::Hole(_)) && u.chain.len() == 1 && !u.has_slots());
-        if !is_op {
+        if !is_op && dropped.is_none() {
             return self.pattern_line(&p.row, rhs, n, names);
         }
-        let u = &p.row.units[0];
-        let (Base::Hole(me), [op], false) = (&u.base, u.chain.as_slice(), u.has_slots()) else {
-            return Err(pattern_help.into());
+        let drop = dropped.is_some();
+        let (me, op) = match dropped {
+            Some((m, op)) => (m, op),
+            None => {
+                let u = &p.row.units[0];
+                let (Base::Hole(me), [op], false) = (&u.base, u.chain.as_slice(), u.has_slots())
+                else {
+                    return Err(pattern_help.into());
+                };
+                (me.clone(), op)
+            }
         };
+        let me = &me;
         let mut params = Vec::new();
         for r in op.args.iter().flatten() {
             let h = single(r).and_then(hole_name).ok_or(pattern_help)?;
@@ -403,6 +495,7 @@ impl Defs {
             steps: Vec::new(),
             line: n,
             rebase,
+            drop,
             me: me.clone(),
             raw,
         })
@@ -601,6 +694,7 @@ impl Defs {
             steps: Vec::new(),
             line: n,
             rebase: None,
+            drop: false,
             me: String::new(),
             raw,
         })
@@ -608,11 +702,20 @@ impl Defs {
 
     fn add(&mut self, t: Template) -> Result<(), String> {
         if let Some(old) = self.templates.get(&t.name) {
-            return Err(format!(
-                "`{}` is already defined on line {}.",
-                t.name,
-                old.line + 1
-            ));
+            if old.line < self.std_lines && t.line >= self.std_lines {
+                self.templates.remove(&t.name);
+            } else {
+                return Err(format!(
+                    "`{}` is already defined on line {}.",
+                    t.name,
+                    old.line + 1
+                        - if old.line >= self.std_lines {
+                            self.std_lines
+                        } else {
+                            0
+                        }
+                ));
+            }
         }
         if is_primitive(&t.name) {
             return Err(format!("`{}` is a primitive. Pick another name.", t.name));
@@ -777,6 +880,21 @@ impl Defs {
         self.effective_ctx(u, false)
     }
 
+    pub fn drops_brackets(&self, u: &Unit) -> bool {
+        matches!(
+            &u.base,
+            Base::Bracket {
+                open: '(',
+                body: Body::Row(_),
+                ..
+            }
+        ) && u
+            .chain
+            .first()
+            .and_then(|o| self.templates.get(&o.name))
+            .is_some_and(|t| t.drop)
+    }
+
     pub fn rebase(&self, u: &Unit) -> Option<&Base> {
         self.templates.get(&u.chain.first()?.name)?.rebase.as_ref()
     }
@@ -802,11 +920,13 @@ impl Defs {
             };
             out.extend(self.apply_with(t, args, span, fill, None, has_next));
         }
+        let typed = out.len();
         for (k, op) in u.chain.iter().enumerate() {
             if Some(k) == fill {
                 continue;
             }
-            match self.templates.get(&op.name) {
+            let fits = |t: &&Template| op.args.as_ref().map_or(0, |a| a.len()) <= t.params.len();
+            match self.templates.get(&op.name).filter(fits) {
                 Some(t) => {
                     let me = (k == 0 && t.rebase.is_some()).then(|| Row {
                         units: vec![Unit::new(u.base.clone(), u.span)],
@@ -821,6 +941,11 @@ impl Defs {
                 }),
             }
         }
+        let lead = out[typed..]
+            .iter()
+            .take_while(|e| is_glyph_step(&e.op.name))
+            .count();
+        out[..typed + lead].rotate_left(typed);
         out
     }
 
@@ -895,6 +1020,10 @@ fn to_arg(r: &Row, params: &[String]) -> Arg {
     }
 }
 
+fn is_glyph_step(name: &str) -> bool {
+    matches!(name, "alphabet" | "deform" | "join" | "clip" | "fill")
+}
+
 pub fn is_primitive(name: &str) -> bool {
     matches!(
         name,
@@ -929,6 +1058,23 @@ fn same_body(a: &Body, b: &Body) -> bool {
     same_unit(&wrap(a), &wrap(b))
 }
 
+fn quick_differ(a: &Unit, b: &Unit) -> bool {
+    if std::mem::discriminant(&a.base) != std::mem::discriminant(&b.base)
+        || a.chain.len() != b.chain.len()
+        || a.sub.is_some() != b.sub.is_some()
+        || a.sup.is_some() != b.sup.is_some()
+    {
+        return true;
+    }
+    match (&a.base, &b.base) {
+        (Base::Letter(x), Base::Letter(y)) => x != y,
+        (Base::Sign(x), Base::Sign(y)) => x != y,
+        (Base::Name(x), Base::Name(y)) => x != y,
+        (Base::Number(x), Base::Number(y)) => x != y,
+        _ => false,
+    }
+}
+
 fn anchor_eq(
     pat: &Unit,
     src: &Unit,
@@ -936,6 +1082,9 @@ fn anchor_eq(
     binds: &mut Vec<(String, Bind)>,
     units: &[Unit],
 ) -> bool {
+    if quick_differ(pat, src) {
+        return false;
+    }
     let bare = |u: &Unit| Unit {
         sub: None,
         sup: None,
