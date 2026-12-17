@@ -286,3 +286,26 @@ fn random_keys_never_break_the_editor() {
         assert_eq!(e.text(), first);
     }
 }
+
+#[test]
+fn a_matrix_can_be_deleted() {
+    let mut e = Editor::new("(a, b; c, d).mat");
+    for _ in 0..40 {
+        e.key("Backspace");
+    }
+    assert_eq!(e.text(), "");
+}
+
+#[test]
+fn ctrl_arrows_jump_between_empty_boxes() {
+    let mut e = Editor::new("x_^ + ?a + nil + ()");
+    e.key("Home");
+    let mut seen = Vec::new();
+    for _ in 0..6 {
+        e.key("CtrlArrowRight");
+        seen.push(e.caret().offset);
+    }
+    assert_eq!(seen, vec![2, 3, 5, 10, 18, 18]);
+    e.key("CtrlArrowLeft");
+    assert_eq!(e.caret().offset, 10);
+}

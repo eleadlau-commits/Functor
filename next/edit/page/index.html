@@ -93,7 +93,7 @@ i.s.on::after{content:"";position:absolute;left:-1px;top:.08em;bottom:-.08em;wid
     <div class="body">
       <div id="field" tabindex="0"></div>
       <div id="diags"></div>
-      <div class="help">Type as in the source. <code>(</code> <code>[</code> <code>{</code> and <code>"</code> add their pair. <code>_</code> and <code>^</code> open a script. A script with one unit takes no brackets; the second unit adds them. <code>→</code> leaves a script or bracket. Backspace deletes one whole unit, or goes into a unit that has parts. Ctrl+Z undoes one change, Ctrl+Y redoes it. Dashed boxes are empty rows, <code>nil</code> and holes <code>?a</code>. Grey boxes are names. A gap means a product.</div>
+      <div class="help">Type as in the source. <code>(</code> <code>[</code> <code>{</code> and <code>"</code> add their pair. <code>_</code> and <code>^</code> open a script. A script with one unit takes no brackets; the second unit adds them. <code>→</code> leaves a script or bracket. Ctrl+← and Ctrl+→ jump to the previous or next empty box. Backspace deletes one whole unit, or goes into a unit that has parts. Ctrl+Z undoes one change, Ctrl+Y redoes it. Dashed boxes are empty rows, <code>nil</code> and holes <code>?a</code>. Grey boxes are names. A gap means a product.</div>
     </div>
   </section>
   <section class="pane" data-pane="source" data-flag="2">
@@ -147,6 +147,7 @@ field.addEventListener("keydown", e => {
   const mod = e.ctrlKey || e.metaKey;
   if (mod && e.key.toLowerCase() === "z") k = e.shiftKey ? "Redo" : "Undo";
   else if (mod && e.key.toLowerCase() === "y") k = "Redo";
+  else if (mod && (e.key === "ArrowLeft" || e.key === "ArrowRight")) k = "Ctrl" + e.key;
   else if (mod) return;
   else if (["ArrowLeft", "ArrowRight", "Home", "End", "Backspace"].includes(e.key)) k = e.key;
   else if (e.key.length === 1) k = e.key;

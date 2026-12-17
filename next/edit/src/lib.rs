@@ -223,6 +223,8 @@ impl Editor {
 
     pub fn key(&mut self, key: &str) {
         match key {
+            "CtrlArrowLeft" => self.jump(false),
+            "CtrlArrowRight" => self.jump(true),
             "ArrowLeft" => self.step(-1),
             "ArrowRight" => self.step(1),
             "Home" => self.edge(false),
@@ -249,6 +251,41 @@ impl Editor {
         let i = self.index() as i32 + dir;
         if i >= 0 && (i as usize) < self.stops.len() {
             let s = self.stops[i as usize];
+            self.caret = Caret {
+                offset: s.offset,
+                depth: s.depth,
+            };
+        }
+        self.run = None;
+    }
+
+    fn is_box(&self, s: &Stop) -> bool {
+        if matches!(s.cont, Cont::Text { .. }) {
+            return false;
+        }
+        if s.before.is_none() && s.next.is_none() {
+            return true;
+        }
+        match s.next {
+            Some(n) => {
+                let t = &self.text[n..];
+                t.starts_with('?')
+                    || (t.starts_with("nil")
+                        && !t[3..].starts_with(|c: char| c.is_ascii_alphanumeric()))
+            }
+            None => false,
+        }
+    }
+
+    fn jump(&mut self, forward: bool) {
+        let i = self.index();
+        let found = if forward {
+            (i + 1..self.stops.len()).find(|&k| self.is_box(&self.stops[k]))
+        } else {
+            (0..i).rev().find(|&k| self.is_box(&self.stops[k]))
+        };
+        if let Some(k) = found {
+            let s = self.stops[k];
             self.caret = Caret {
                 offset: s.offset,
                 depth: s.depth,
@@ -503,6 +540,15 @@ impl Editor {
             self.splice(ins - 1, ins, "");
             self.go(at, depth);
             return false;
+        }
+        if let (Cont::Bracket { empty: false, .. }, None, None) = (s.cont, s.before, s.next) {
+            let head = self.text[..at].trim_end_matches(' ');
+            if head.ends_with(',') || head.ends_with(';') {
+                let sep = head.len() - 1;
+                self.splice(sep, at, "");
+                self.go(sep, depth);
+                return false;
+            }
         }
         match s.before {
             None => {

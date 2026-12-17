@@ -414,7 +414,10 @@ impl<'a> W<'a> {
                         esc(&o.to_string())
                     ));
                 }
-                let empty = matches!(body, Body::Row(r) if r.units.is_empty());
+                let empty = match body {
+                    Body::Row(r) => r.units.is_empty(),
+                    Body::Grid(g) => g.iter().flatten().all(|r| r.units.is_empty()),
+                };
                 self.body(
                     body,
                     depth + 1,
