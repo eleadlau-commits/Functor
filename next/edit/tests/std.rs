@@ -254,3 +254,44 @@ fn backspace_and_delete_never_move_the_caret_into_a_unit() {
         assert_eq!(e.text(), out, "{src}");
     }
 }
+
+#[test]
+fn tidy_never_joins_a_name_to_its_hole() {
+    for src in ["rt(x)", "rt_3(x)", "a/(b)"] {
+        let mut e = Editor::new(src);
+        e.key("End");
+        e.key("Home");
+        assert_eq!(e.text(), if src == "a/(b)" { "a/b" } else { src }, "{src}");
+    }
+}
+
+#[test]
+fn a_sign_pair_is_one_unit() {
+    let e = Editor::new("a != b");
+    assert!(!e.stops().iter().any(|s| s.offset == 3));
+    for (src, keys) in [
+        ("a!=b", vec!["End", "ArrowLeft", "Backspace"]),
+        ("a != b", vec!["Home", "ArrowRight", "Delete"]),
+    ] {
+        let mut e = Editor::new(src);
+        for k in keys {
+            e.key(k);
+        }
+        assert_eq!(e.text(), "a b", "{src}");
+    }
+}
+
+#[test]
+fn deleting_the_last_unit_of_a_hole_leaves_its_box() {
+    for (src, keys, out) in [
+        ("a/b", vec!["End", "Backspace"], "a/()"),
+        ("a/b", vec!["Home", "Delete"], "()/b"),
+        ("|a|", vec!["End", "ArrowLeft", "Backspace"], "|()|"),
+    ] {
+        let mut e = Editor::new(src);
+        for k in keys {
+            e.key(k);
+        }
+        assert_eq!(e.text(), out, "{src}");
+    }
+}

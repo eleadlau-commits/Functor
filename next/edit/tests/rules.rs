@@ -525,7 +525,6 @@ fn patterns_keep_the_same_caret_places() {
         "|a + b|",
         "||u - v|| + |a/b|",
         "|sin x|",
-        "a != b",
         "f(x)/g(x)",
         "sin(x)/2 + d f(x)/d x",
     ] {

@@ -1190,7 +1190,14 @@ impl Defs {
                     } = &units[i].base
                     {
                         let n = r.units.len();
-                        if units[i].chain.is_empty()
+                        let joins = i > 0
+                            && units[i].glued
+                            && matches!(
+                                units[i - 1].base,
+                                Base::Name(_) | Base::Letter(_) | Base::Number(_)
+                            );
+                        if !joins
+                            && units[i].chain.is_empty()
                             && !units[i].has_slots()
                             && (n == 1 || (n == 2 && is_call(&r.units, 0)))
                         {

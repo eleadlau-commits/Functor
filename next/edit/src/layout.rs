@@ -362,14 +362,18 @@ impl<'a> W<'a> {
             }
             let u = &row.units[j];
             let saved = std::mem::take(&mut self.html);
-            let k = self.push(Stop {
-                offset: *offset,
-                depth,
-                cont,
-                row: row.span,
-                before: *before,
-                next: Some(u.span.start),
-            });
+            let k = if m.binds.is_empty() && j > m.start {
+                usize::MAX
+            } else {
+                self.push(Stop {
+                    offset: *offset,
+                    depth,
+                    cont,
+                    row: row.span,
+                    before: *before,
+                    next: Some(u.span.start),
+                })
+            };
             let marker = std::mem::take(&mut self.html);
             let hole = m.binds.iter().find_map(|(n, b)| match b {
                 Bind::Unit(i, drop) if *i == j => Some((n.clone(), *drop)),

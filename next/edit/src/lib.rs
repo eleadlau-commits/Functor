@@ -781,6 +781,15 @@ impl Editor {
             .iter()
             .find(|t| t.depth == s.depth && t.before.is_some_and(|b| b.span.start == n))
             .copied();
+        let atom = find_row(&self.parsed.row, s.row)
+            .and_then(|r| r.units.iter().find(|u| u.span.start == n))
+            .and_then(|u| self.atom(s.row, u.span));
+        if let Some(a) = atom {
+            self.snap();
+            self.remove(a.start, a.end, s.depth);
+            self.run = None;
+            return;
+        }
         let Some(b) = end.and_then(|t| t.before) else {
             return;
         };
@@ -793,6 +802,14 @@ impl Editor {
                 self.run = None;
                 return;
             }
+        }
+        if b.kind == Kind::Leaf {
+            self.snap();
+            if self.erase_leaf(s.row, b.span, s.depth) {
+                self.run = None;
+                return;
+            }
+            self.undo.pop();
         }
         if b.kind != Kind::Open {
             self.snap();
@@ -1360,6 +1377,9 @@ impl Editor {
                         self.go(r.0 - (l.1 - l.0), depth);
                         return false;
                     }
+                    if self.erase_leaf(s.row, b.span, depth) {
+                        return false;
+                    }
                     let was_run = self.run == Some(at) && b.letter;
                     self.remove(b.span.start, b.span.end, depth);
                     if was_run && self.prev_char(self.caret.offset).map(word).unwrap_or(false) {
@@ -1370,6 +1390,46 @@ impl Editor {
                 }
             },
         }
+    }
+
+    fn atom(&self, row: Span, span: Span) -> Option<Span> {
+        let row = find_row(&self.parsed.row, row)?;
+        let i = row.units.iter().position(|u| u.span == span)?;
+        let m =
+            self.defs.match_row(&row.units).into_iter().find(|m| {
+                m.binds.is_empty() && (m.start..m.end).contains(&i) && m.end - m.start > 1
+            })?;
+        Some(Span {
+            start: row.units[m.start].span.start,
+            end: row.units[m.end - 1].span.end,
+        })
+    }
+
+    fn sole_hole(&self, row: Span, span: Span) -> bool {
+        let Some(row) = find_row(&self.parsed.row, row) else {
+            return false;
+        };
+        let Some(i) = row.units.iter().position(|u| u.span == span) else {
+            return false;
+        };
+        self.defs.match_row(&row.units).iter().any(|m| {
+            m.binds
+                .iter()
+                .any(|(_, b)| matches!(b, Bind::Unit(k, _) if *k == i))
+        })
+    }
+
+    fn erase_leaf(&mut self, row: Span, span: Span, depth: usize) -> bool {
+        if let Some(a) = self.atom(row, span) {
+            self.remove(a.start, a.end, depth);
+            return true;
+        }
+        if self.sole_hole(row, span) {
+            self.splice(span.start, span.end, "()");
+            self.go(span.start + 1, depth + 1);
+            return true;
+        }
+        false
     }
 
     fn unwrap_cut(&self, row: Span, span: Span) -> Option<[(usize, usize); 2]> {
