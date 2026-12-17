@@ -67,6 +67,10 @@ name = "functor-symbols"
 version = "0.1.15"
 
 [[package]]
+name = "functor-units"
+version = "0.1.15"
+
+[[package]]
 name = "functor-wasm"
 version = "0.1.15"
 dependencies = [
