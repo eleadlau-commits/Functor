@@ -29,12 +29,14 @@ key ──▶ functor-edit ──▶ source text ──▶ functor-units parse �
 | Primitive | Values |
 |:--|:--|
 | `alphabet(a)` | up, italic, bold, frak, script, cal, bb, sans, mono |
-| `deform(kind, n)` | scale, wide, tall, flip (`x` or `y`), turn (degrees), slant, bend, taper, weight |
+| `deform(kind, n)` | scale, wide, tall, flip (`x` or `y`), turn (degrees), slant, bend, taper, weight, move (`x`, `y`) |
 | `join(u1, …, un)` | any units with glyphs |
 | `clip(side, n)` | left, right, top, bottom; `n` is the percent to remove |
 | `fill` | no input |
 
 On a symbol (not a letter, digit or Greek letter), `alphabet` first looks for a drawn form of the symbol. If there is none, `bold` makes the outline heavier, `italic` slants it, `up` keeps it, and the other alphabets give an error. A diagonal stretch is `turn`, then `wide`, then `turn` back.
+
+A primitive takes a number only when no answer can be computed. Placement is automatic. To nudge a placed unit, move its glyph: `x.attach(top, hat.deform(move, 30, 0))`. `move` shifts the ink and keeps the box.
 
 ## Editor test page
 

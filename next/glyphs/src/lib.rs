@@ -9,7 +9,7 @@ pub const ALPHABETS: &[&str] = &[
     "up", "italic", "bold", "frak", "script", "cal", "bb", "sans", "mono",
 ];
 pub const DEFORMS: &[&str] = &[
-    "scale", "wide", "tall", "flip", "turn", "slant", "bend", "taper", "weight",
+    "scale", "wide", "tall", "flip", "turn", "slant", "bend", "taper", "weight", "move",
 ];
 pub const SIDES: &[&str] = &["left", "right", "top", "bottom"];
 pub const AXES: &[&str] = &["x", "y"];
@@ -418,6 +418,26 @@ fn apply_deform(g: &Glyph, op: &Op, i: usize) -> Result<Glyph, GlyphError> {
             }),
         }
     };
+    if kind == "move" {
+        let dx = a.get(1).and_then(number);
+        let dy = match a.get(2) {
+            Some(r) => number(r),
+            None => Some(0.0),
+        };
+        let (Some(dx), Some(dy), true) = (dx, dy, a.len() <= 3) else {
+            return Err(err(
+                i,
+                "`.deform(move, x, y)` needs one or two numbers, in thousandths of an em.",
+            ));
+        };
+        if dx.abs() > 5000.0 || dy.abs() > 5000.0 {
+            return Err(err(i, "A move must be at most 5000 each way."));
+        }
+        return Ok(Glyph {
+            items: g.transformed(Affine::translate(dx, dy)),
+            ..g.clone()
+        });
+    }
     if a.len() > 2 {
         return Err(err(i, "`.deform` takes at most two inputs."));
     }

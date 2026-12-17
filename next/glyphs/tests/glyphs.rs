@@ -55,6 +55,7 @@ fn every_deform_draws_ink() {
         ("bend", "30"),
         ("taper", "50"),
         ("weight", "2"),
+        ("move", "30, 40"),
     ];
     assert_eq!(inputs.len(), DEFORMS.len());
     for (k, n) in inputs {
@@ -184,4 +185,14 @@ fn the_cache_makes_repeats_fast() {
     }
     let again = t.elapsed() / 1000;
     assert!(again < first, "{again:?} vs {first:?}");
+}
+
+#[test]
+fn move_shifts_the_ink_and_keeps_the_box() {
+    let a = ok("hat").glyph;
+    let b = ok("hat.deform(move, 30, -20)").glyph;
+    let (p, q) = (a.ink_box(), b.ink_box());
+    assert!((q.0 - p.0 - 30.0).abs() < 1e-6 && (q.1 - p.1 + 20.0).abs() < 1e-6);
+    assert_eq!((a.w, a.h, a.d), (b.w, b.h, b.d));
+    assert!(fails("hat.deform(move)").contains("one or two numbers"));
 }
