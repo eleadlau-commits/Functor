@@ -41,6 +41,20 @@ pub(crate) fn read(defs: &Defs, src: &str, vars: bool) -> crate::Short {
     }
 }
 
+pub(crate) fn atoms(defs: &Defs, src: &str) -> Vec<Span> {
+    let mut diags = Vec::new();
+    lex(defs, src, false, &mut diags)
+        .into_iter()
+        .filter(|t| match &t.tok {
+            Tok::Word(w) => w.chars().count() > 1,
+            Tok::Num(n) => n.len() > 1,
+            Tok::Dot(_) | Tok::Var(..) => true,
+            _ => false,
+        })
+        .map(|t| t.span)
+        .collect()
+}
+
 pub(crate) fn read_pattern(defs: &Defs, src: &str, chain: bool) -> (Vec<Node>, Vec<Diag>) {
     let mut diags = Vec::new();
     let toks = lex(defs, src, true, &mut diags);

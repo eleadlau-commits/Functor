@@ -31,7 +31,7 @@ fn base_text(b: &Base) -> String {
     functor_prim::print_unit(&u)
 }
 
-fn is_object(defs: &Defs, n: &Node) -> bool {
+pub(crate) fn is_object(defs: &Defs, n: &Node) -> bool {
     match n {
         Node::Pair(..) => true,
         Node::App { def, binds, .. } => match defs.defs[*def].class {

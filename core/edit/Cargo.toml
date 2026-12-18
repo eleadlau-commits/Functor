@@ -1,0 +1,10 @@
+[package]
+name = "functor-core-edit"
+description = "Editor engine of the Functor core: caret on the short source, keys, editor brackets"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+functor-prim = { path = "../prim" }
+functor-defs = { path = "../defs" }

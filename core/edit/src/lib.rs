@@ -1,0 +1,364 @@
+use functor_defs::{Class, Defs};
+use functor_prim::Span;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Key {
+    Char(char),
+    Backspace,
+    Delete,
+    Left,
+    Right,
+    Home,
+    End,
+    Undo,
+}
+
+pub struct Editor {
+    pub text: String,
+    pub caret: usize,
+    pub sel: Option<Span>,
+    defs: Defs,
+    undo: Vec<(String, usize)>,
+}
+
+const SLOT: &str = "(())";
+
+impl Editor {
+    pub fn new(defs: Defs) -> Editor {
+        Editor::with_text(defs, "")
+    }
+
+    pub fn with_text(defs: Defs, text: &str) -> Editor {
+        Editor {
+            text: text.to_string(),
+            caret: text.len(),
+            sel: None,
+            defs,
+            undo: Vec::new(),
+        }
+    }
+
+    pub fn defs(&self) -> &Defs {
+        &self.defs
+    }
+
+    pub fn stops(&self) -> Vec<usize> {
+        let atoms = self.defs.atoms(&self.text);
+        let mut out: Vec<usize> = self
+            .text
+            .char_indices()
+            .map(|(k, _)| k)
+            .chain(std::iter::once(self.text.len()))
+            .filter(|&k| !atoms.iter().any(|a| a.start < k && k < a.end))
+            .collect();
+        out.dedup();
+        out
+    }
+
+    pub fn objects(&self) -> Vec<Span> {
+        self.defs.objects(&self.text)
+    }
+
+    pub fn type_str(&mut self, s: &str) {
+        for c in s.chars() {
+            self.key(Key::Char(c));
+        }
+    }
+
+    pub fn key(&mut self, k: Key) {
+        self.press(k);
+        if self.sel.is_none() {
+            let c = self.caret;
+            if let Some(a) = self
+                .defs
+                .atoms(&self.text)
+                .into_iter()
+                .find(|a| a.start < c && c < a.end)
+            {
+                self.caret = a.end;
+            }
+        }
+    }
+
+    fn press(&mut self, k: Key) {
+        match k {
+            Key::Char(c) => {
+                self.save();
+                self.insert(c);
+            }
+            Key::Backspace => self.erase(false),
+            Key::Delete => self.erase(true),
+            Key::Left => self.step(false),
+            Key::Right => self.step(true),
+            Key::Home => {
+                self.sel = None;
+                self.caret = 0;
+            }
+            Key::End => {
+                self.sel = None;
+                self.caret = self.text.len();
+            }
+            Key::Undo => {
+                self.sel = None;
+                if let Some((t, c)) = self.undo.pop() {
+                    self.text = t;
+                    self.caret = c;
+                }
+            }
+        }
+    }
+
+    fn save(&mut self) {
+        self.undo.push((self.text.clone(), self.caret));
+    }
+
+    fn step(&mut self, right: bool) {
+        if let Some(s) = self.sel.take() {
+            self.caret = if right { s.end } else { s.start };
+            return;
+        }
+        let stops = self.stops();
+        let next = if right {
+            stops.into_iter().find(|&k| k > self.caret)
+        } else {
+            stops.into_iter().rev().find(|&k| k < self.caret)
+        };
+        if let Some(k) = next {
+            self.caret = k;
+        }
+    }
+
+    fn splice(&mut self, a: usize, b: usize, with: &str) {
+        self.text.replace_range(a..b, with);
+    }
+
+    fn slot_at(&self, at: usize) -> Option<usize> {
+        let t = &self.text;
+        (at.saturating_sub(3)..at).find(|&s| t.get(s..s + 4) == Some(SLOT) && s < at && at < s + 4)
+    }
+
+    fn insert(&mut self, c: char) {
+        if let Some(s) = self.sel.take() {
+            self.remove(s.start, s.end);
+        }
+        if let Some(s) = self.slot_at(self.caret) {
+            self.splice(s, s + 4, "()");
+            self.caret = s + 1;
+        }
+        let at = self.caret;
+        if c == '(' {
+            self.splice(at, at, "(()).p");
+            self.caret = at + 1;
+            return;
+        }
+        if let Some(class) = self.defs.anchor_def(c) {
+            let u = self.unit_before(at);
+            self.splice(at, at, &c.to_string());
+            self.caret = at + c.len_utf8();
+            self.save();
+            let body = &self.text[u..at].to_string();
+            let (new, caret_back) = match class {
+                Class::Unit => {
+                    let left = if body.is_empty() {
+                        SLOT.to_string()
+                    } else if whole_pair(body) {
+                        body.clone()
+                    } else {
+                        format!("({body})")
+                    };
+                    (format!("({left}{c}{SLOT})"), 4)
+                }
+                _ => {
+                    let left = if body.is_empty() {
+                        SLOT.to_string()
+                    } else if self.is_bare(body) {
+                        format!("({body})")
+                    } else {
+                        body.clone()
+                    };
+                    (format!("{left}{c}{SLOT}"), 3)
+                }
+            };
+            self.splice(u, at + c.len_utf8(), &new);
+            self.caret = u + new.len() - caret_back;
+            return;
+        }
+        self.splice(at, at, &c.to_string());
+        self.caret = at + c.len_utf8();
+        if c.is_alphabetic() {
+            let after = self.text[self.caret..].chars().next();
+            if after.is_some_and(|x| x.is_alphanumeric() || x == '(') {
+                return;
+            }
+            let start = self.text[..self.caret]
+                .char_indices()
+                .rev()
+                .take_while(|(_, x)| x.is_alphabetic())
+                .last()
+                .map(|(k, _)| k)
+                .unwrap_or(self.caret);
+            let w = self.text[start..self.caret].to_string();
+            let whole = self
+                .defs
+                .atoms(&self.text)
+                .iter()
+                .any(|a| a.start == start && a.end == self.caret);
+            if whole && self.defs.opens_input(&w) {
+                self.save();
+                let at = self.caret;
+                self.splice(at, at, SLOT);
+                self.caret = at + 1;
+            }
+        }
+    }
+
+    fn is_bare(&self, body: &str) -> bool {
+        !self.defs.is_object_text(body)
+    }
+
+    fn unit_before(&self, at: usize) -> usize {
+        let t = &self.text[..at];
+        let mut depth = 0i32;
+        let mut start = at;
+        for (k, ch) in t.char_indices().rev() {
+            match ch {
+                ')' => depth += 1,
+                '(' => {
+                    if depth == 0 {
+                        break;
+                    }
+                    depth -= 1;
+                }
+                _ if depth == 0
+                    && (ch.is_whitespace()
+                        || ch == ','
+                        || ch == ';'
+                        || (!ch.is_alphanumeric()
+                            && !"._?\"".contains(ch)
+                            && self.defs.anchor_def(ch).is_none())) =>
+                {
+                    break
+                }
+                _ => {}
+            }
+            start = k;
+        }
+        start
+    }
+
+    fn erase(&mut self, forward: bool) {
+        if let Some(s) = self.sel.take() {
+            self.save();
+            self.remove(s.start, s.end);
+            return;
+        }
+        let at = self.caret;
+        let t = &self.text;
+        if (forward && at >= t.len()) || (!forward && at == 0) {
+            return;
+        }
+        if let Some(s) = self.slot_at(at) {
+            self.sel = self.enclosing(s).or(Some(Span::new(s, s + 4)));
+            return;
+        }
+        let atoms = self.defs.atoms(t);
+        let atom = atoms
+            .iter()
+            .find(|a| if forward { a.start == at } else { a.end == at })
+            .copied();
+        if let Some(a) = atom {
+            self.save();
+            self.remove(a.start, a.end);
+            return;
+        }
+        let ch = if forward {
+            t[at..].chars().next().unwrap()
+        } else {
+            t[..at].chars().next_back().unwrap()
+        };
+        let pair = match (forward, ch) {
+            (true, '(') => match_close(t, at).map(|e| Span::new(at, e)),
+            (false, ')') => match_open(t, at - 1).map(|s| Span::new(s, at)),
+            (true, ')') | (false, '(') => self.enclosing(at),
+            _ => None,
+        };
+        if matches!(ch, '(' | ')') {
+            self.sel = pair;
+            return;
+        }
+        self.save();
+        let n = ch.len_utf8();
+        if forward {
+            self.remove(at, at + n);
+        } else {
+            self.remove(at - n, at);
+        }
+    }
+
+    fn enclosing(&self, at: usize) -> Option<Span> {
+        let t = &self.text;
+        let mut depth = 0i32;
+        for (k, ch) in t[..at].char_indices().rev() {
+            match ch {
+                ')' => depth += 1,
+                '(' => {
+                    if depth == 0 {
+                        return match_close(t, k).map(|e| Span::new(k, e));
+                    }
+                    depth -= 1;
+                }
+                _ => {}
+            }
+        }
+        None
+    }
+
+    fn remove(&mut self, a: usize, b: usize) {
+        let was_full =
+            a > 0 && self.text[..a].ends_with('(') && self.text[b..].starts_with(')') && b > a;
+        self.splice(a, b, "");
+        self.caret = a;
+        if was_full {
+            self.splice(a, a, "()");
+            self.caret = a;
+        }
+    }
+}
+
+fn whole_pair(s: &str) -> bool {
+    s.starts_with('(') && match_close(s, 0) == Some(s.len())
+}
+
+fn match_close(t: &str, open: usize) -> Option<usize> {
+    let mut depth = 0i32;
+    for (k, ch) in t[open..].char_indices() {
+        match ch {
+            '(' => depth += 1,
+            ')' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(open + k + 1);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+fn match_open(t: &str, close: usize) -> Option<usize> {
+    let mut depth = 0i32;
+    for (k, ch) in t[..=close].char_indices().rev() {
+        match ch {
+            ')' => depth += 1,
+            '(' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(k);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}

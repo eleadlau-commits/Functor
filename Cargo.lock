@@ -37,6 +37,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "functor-core-edit"
+version = "0.1.15"
+dependencies = [
+ "functor-defs",
+ "functor-prim",
+]
+
+[[package]]
 name = "functor-core-glyph"
 version = "0.1.15"
 dependencies = [

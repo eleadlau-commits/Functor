@@ -147,6 +147,48 @@ impl Defs {
             .collect()
     }
 
+    pub fn is_object_text(&self, src: &str) -> bool {
+        let r = self.read(src);
+        r.row.len() == 1 && print::is_object(self, &r.row[0])
+    }
+
+    pub fn atoms(&self, src: &str) -> Vec<Span> {
+        reader::atoms(self, src)
+    }
+
+    pub fn opens_input(&self, w: &str) -> bool {
+        if w.chars().count() < 2
+            || self
+                .words
+                .iter()
+                .any(|x| x.len() > w.len() && x.starts_with(w))
+        {
+            return false;
+        }
+        self.defs.iter().any(|d| {
+            d.class == Class::Chain
+                && d.left.len() == 2
+                && matches!(&d.left[0], Node::Atom(Base::Var { ty: Some(t), .. }, _) if self.type_takes_word(t, w))
+        })
+    }
+
+    fn type_takes_word(&self, t: &str, w: &str) -> bool {
+        match self.types.get(t).map(|x| &x.body) {
+            Some(TypeBody::Members(m)) => m.iter().any(|x| x == w),
+            Some(TypeBody::Shapes(s)) => s.iter().any(|x| {
+                matches!(x, Node::Atom(Base::Var { ty: Some(u), .. }, _) if self.type_takes_word(u, w))
+            }),
+            None => false,
+        }
+    }
+
+    pub fn anchor_def(&self, c: char) -> Option<Class> {
+        self.defs.iter().find_map(|d| match d.left.as_slice() {
+            [Node::Atom(Base::Var { .. }, _), Node::Atom(Base::Sign(s), _), Node::Atom(Base::Var { .. }, _)] if *s == c => Some(d.class),
+            _ => None,
+        })
+    }
+
     pub fn is_word(&self, w: &str) -> bool {
         self.words.contains(w) || (self.glyph_name)(w) || functor_prim::is_value_word(w)
     }

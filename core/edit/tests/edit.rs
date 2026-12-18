@@ -1,0 +1,147 @@
+use functor_core_edit::{Editor, Key};
+use functor_defs::Defs;
+
+fn ed() -> Editor {
+    Editor::new(Defs::std())
+}
+
+fn at(e: &Editor) -> String {
+    format!("{}|{}", &e.text[..e.caret], &e.text[e.caret..])
+}
+
+#[test]
+fn slash_6_3() {
+    let mut e = ed();
+    e.type_str("a/");
+    assert_eq!(at(&e), "((a)/(|()))");
+    e.type_str("b");
+    assert_eq!(at(&e), "((a)/(b|))");
+    assert!(e.defs().errors(&e.text).is_empty());
+}
+
+#[test]
+fn script_6_3() {
+    let mut e = ed();
+    e.type_str("x^");
+    assert_eq!(at(&e), "(x)^(|())");
+    e.type_str("2");
+    assert_eq!(at(&e), "(x)^(2|)");
+    let mut e = ed();
+    e.type_str("lim_n");
+    assert_eq!(e.text, "lim_(n)");
+}
+
+#[test]
+fn bracket_6_3() {
+    let mut e = ed();
+    e.type_str("(");
+    assert_eq!(at(&e), "(|()).p");
+    e.type_str("a + b");
+    assert_eq!(e.text, "(a + b).p");
+    assert!(e.defs().errors(&e.text).is_empty());
+}
+
+#[test]
+fn function_6_3() {
+    let mut e = ed();
+    e.type_str("sin");
+    assert_eq!(at(&e), "sin(|())");
+    e.type_str("x");
+    assert_eq!(e.text, "sin(x)");
+    let mut e = ed();
+    e.type_str("sin");
+    e.key(Key::Undo);
+    assert_eq!(at(&e), "sin|");
+    let mut e = ed();
+    e.type_str("lim");
+    assert_eq!(e.text, "lim");
+}
+
+#[test]
+fn undo_takes_back_only_the_auto_change() {
+    let mut e = ed();
+    e.type_str("a/");
+    e.key(Key::Undo);
+    assert_eq!(at(&e), "a/|");
+    e.key(Key::Undo);
+    assert_eq!(at(&e), "a|");
+}
+
+#[test]
+fn delete_last_unit_leaves_empty_6_3() {
+    let mut e = ed();
+    e.type_str("x^2");
+    e.key(Key::Backspace);
+    assert_eq!(at(&e), "(x)^(|())");
+    e.key(Key::Backspace);
+    assert_eq!(e.sel.map(|s| &e.text[s.start..s.end]), Some("(())"));
+}
+
+#[test]
+fn names_and_ops_are_atomic() {
+    let mut e = Editor::with_text(Defs::std(), "lim x.hat");
+    assert_eq!(e.stops(), vec![0, 3, 4, 5, 9]);
+    e.key(Key::Backspace);
+    assert_eq!(e.text, "lim x");
+    e.key(Key::Home);
+    e.key(Key::Delete);
+    assert_eq!(e.text, " x");
+}
+
+#[test]
+fn backspace_after_pair_selects_first() {
+    let mut e = Editor::with_text(Defs::std(), "(a + b).p y");
+    e.caret = 7;
+    e.key(Key::Backspace);
+    assert_eq!(e.sel.map(|s| &e.text[s.start..s.end]), Some("(a + b)"));
+    e.key(Key::Backspace);
+    assert_eq!(e.text, ".p y");
+}
+
+#[test]
+fn hand_text_is_not_rewritten() {
+    let mut e = Editor::with_text(Defs::std(), "x_i^2");
+    e.key(Key::Left);
+    e.key(Key::End);
+    assert_eq!(e.text, "x_i^2");
+}
+
+#[test]
+fn random_keys_keep_caret_on_stops() {
+    let keys = [
+        Key::Char('a'),
+        Key::Char('x'),
+        Key::Char('/'),
+        Key::Char('^'),
+        Key::Char('_'),
+        Key::Char('('),
+        Key::Char(' '),
+        Key::Char('2'),
+        Key::Char('s'),
+        Key::Char('i'),
+        Key::Char('n'),
+        Key::Char(','),
+        Key::Backspace,
+        Key::Delete,
+        Key::Left,
+        Key::Right,
+        Key::Home,
+        Key::End,
+        Key::Undo,
+    ];
+    let mut seed: u64 = 11;
+    for _ in 0..200 {
+        let mut e = ed();
+        for _ in 0..40 {
+            seed = seed
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            e.key(keys[(seed >> 33) as usize % keys.len()]);
+            assert!(e.caret <= e.text.len());
+            assert!(e.text.is_char_boundary(e.caret));
+            if e.sel.is_none() && !matches!(e.text.as_str(), "") {
+                assert!(e.stops().contains(&e.caret), "{:?} at {}", e.text, e.caret);
+            }
+        }
+    }
+}
