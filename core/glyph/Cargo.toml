@@ -1,0 +1,11 @@
+[package]
+name = "functor-core-glyph"
+description = "Glyphs of primitive units, drawn with next/glyphs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+functor-prim = { path = "../prim" }
+functor-units = { path = "../../next/units" }
+functor-glyphs = { path = "../../next/glyphs" }

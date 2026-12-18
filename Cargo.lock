@@ -37,6 +37,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "functor-core-glyph"
+version = "0.1.15"
+dependencies = [
+ "functor-glyphs",
+ "functor-prim",
+ "functor-units",
+]
+
+[[package]]
+name = "functor-defs"
+version = "0.1.15"
+dependencies = [
+ "functor-prim",
+]
+
+[[package]]
 name = "functor-edit"
 version = "0.1.15"
 dependencies = [
@@ -77,6 +93,10 @@ dependencies = [
  "pdf-writer",
  "rustybuzz",
 ]
+
+[[package]]
+name = "functor-prim"
+version = "0.1.15"
 
 [[package]]
 name = "functor-stress"

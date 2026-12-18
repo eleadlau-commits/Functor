@@ -1,0 +1,56 @@
+sym lim "limit" = (l i m)
+sym max = (m a x)
+sym min = (m i n)
+sym sup = (s u p)
+sym inf = (i n f)
+sym det = (d e t)
+sym sin = (s i n)
+sym cos = (c o s)
+sym tan = (t a n)
+sym log = (l o g)
+sym ln = (l n)
+sym exp = (e x p)
+
+sym ?a^?b "a superscript" = ?a.attach(sup,?b)
+sym ?a_?b "a subscript" = ?a.attach(sub,?b)
+sym ?a/?b "a fraction" = (?a; ?b).grid.attach(center,rule,fit)
+
+sym ?a.hat "a hat accent" = ?a.attach(top,hat)
+sym ?a.bar = ?a.attach(top,bar,fit)
+sym ?a.dot = ?a.attach(top,dot)
+sym ?a.tilde = ?a.attach(top,tilde)
+sym ?a.vec "a vector arrow" = ?a.attach(top,arrow,fit)
+sym ?a.ac?b "an accent" = ?a.attach(top,?b)
+sym ?a.bb = ?a.alphabet(bb)
+sym ?a.bold = ?a.alphabet(bold)
+sym ?a.frak = ?a.alphabet(frak)
+sym ?a.cal = ?a.alphabet(cal)
+sym ?a.up = ?a.alphabet(up)
+sym ?a.turn?n = ?a.deform(turn,?n)
+
+sym ?a.p "drawn round brackets" = ?a.attach(left,lparen,fit).attach(right,rparen,fit)
+sym ?a.brack = ?a.attach(left,lbracket,fit).attach(right,rbracket,fit)
+sym ?a.brace = ?a.attach(left,lbrace,fit).attach(right,rbrace,fit)
+sym abs?a "an absolute value" = ?a.attach(left,vbar,fit).attach(right,vbar,fit)
+sym rt?a "a square root" = ?a.attach(left,radical,fit)
+sym ?a.mat "a matrix" = ?a.grid.p
+
+type fn "a function name" = sin, cos, tan, log, ln, exp
+sym ?:fn = ?:fn.alphabet(up)
+type func "a function with its power or hat" = ?f:fn, ?f:fn^?p, ?f:fn.hat, ?f:fn.hat^?p
+sym ?a:func?x "a function applied" = ?a.role(func).attach(next,?x)
+
+type call "a function letter" = f, g
+sym ?a:call?x = ?a.attach(next,?x.p)
+
+type op "an operator with limits below" = lim, max, min, sup, inf, det
+sym ?:op = ?:op.alphabet(up).role(large)
+type large "a big operator" = sum, prod, bigcup, bigcap
+sym ?:large = ?:large.role(large)
+type int "an integral" = integral, oint
+sym ?:int = ?:int.role(large,side)
+
+type rel "a relation" = eq, ne, lt, le, gt, ge, to, mapsto, in, subset, approx, equiv
+sym ?:rel = ?:rel.role(rel)
+
+sym ?d.ar?a?b?c "an arrow in a diagram" = ?d.connect(?a,?b,?c)

@@ -1,0 +1,211 @@
+mod load;
+mod long;
+mod print;
+mod reader;
+
+use functor_prim::{Base, Span};
+use std::collections::{HashMap, HashSet};
+
+pub use functor_prim::{Diag, Level};
+pub use load::LineDiag;
+
+pub const PRIMITIVE_OPS: &[&str] = &[
+    "alphabet", "deform", "join", "clip", "fill", "attach", "connect", "grid", "role",
+];
+
+pub const STD: &str = include_str!("../../std/math.fn");
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Node {
+    Atom(Base, Span),
+    Pair(Vec<Node>, Span),
+    Op {
+        subject: Box<Node>,
+        name: String,
+        input: Option<Vec<Node>>,
+        span: Span,
+    },
+    App {
+        def: usize,
+        binds: Vec<Node>,
+        span: Span,
+    },
+}
+
+impl Node {
+    pub fn span(&self) -> Span {
+        match self {
+            Node::Atom(_, s) | Node::Pair(_, s) => *s,
+            Node::Op { span, .. } | Node::App { span, .. } => *span,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Class {
+    Name,
+    Member,
+    Dot,
+    Chain,
+    Unit,
+}
+
+#[derive(Clone, Debug)]
+pub struct Def {
+    pub left: Vec<Node>,
+    pub left_text: String,
+    pub right: functor_prim::Unit,
+    pub meaning: Option<String>,
+    pub vars: Vec<String>,
+    pub class: Class,
+    pub word: Option<String>,
+    pub extends: Option<String>,
+    pub line: usize,
+}
+
+#[derive(Clone, Debug)]
+pub enum TypeBody {
+    Members(Vec<String>),
+    Shapes(Vec<Node>),
+}
+
+#[derive(Clone, Debug)]
+pub struct Type {
+    pub name: String,
+    pub meaning: Option<String>,
+    pub body: TypeBody,
+}
+
+pub struct Defs {
+    pub defs: Vec<Def>,
+    pub types: HashMap<String, Type>,
+    pub diags: Vec<LineDiag>,
+    words: HashSet<String>,
+    dots: HashSet<String>,
+    anchor_signs: HashSet<char>,
+    glyph_name: Box<dyn Fn(&str) -> bool + Send + Sync>,
+    chain_order: Vec<usize>,
+    unit_order: Vec<usize>,
+}
+
+pub struct Short {
+    pub row: Vec<Node>,
+    pub diags: Vec<Diag>,
+}
+
+impl Defs {
+    pub fn std() -> Defs {
+        Self::load(STD, Box::new(|_| false))
+    }
+
+    pub fn std_with(user: &str, glyph_name: Box<dyn Fn(&str) -> bool + Send + Sync>) -> Defs {
+        let mut text = String::from(STD);
+        text.push('\n');
+        text.push_str(user);
+        Self::load(&text, glyph_name)
+    }
+
+    pub fn read(&self, src: &str) -> Short {
+        reader::read(self, src, false)
+    }
+
+    pub fn expand(&self, short: &Short) -> functor_prim::Row {
+        long::expand(self, &short.row)
+    }
+
+    pub fn long(&self, src: &str) -> functor_prim::Row {
+        self.expand(&self.read(src))
+    }
+
+    pub fn pure_long(&self, src: &str) -> functor_prim::Row {
+        long::pure(&self.long(src))
+    }
+
+    pub fn canonical(&self, src: &str) -> String {
+        print::canonical(self, &self.read(src).row)
+    }
+
+    pub fn pure(&self, src: &str) -> String {
+        print::pure(self, src)
+    }
+
+    pub fn errors(&self, src: &str) -> Vec<String> {
+        self.read(src)
+            .diags
+            .into_iter()
+            .filter(|d| d.level == Level::Error)
+            .map(|d| d.text)
+            .collect()
+    }
+
+    pub fn warnings(&self, src: &str) -> Vec<String> {
+        self.read(src)
+            .diags
+            .into_iter()
+            .filter(|d| d.level == Level::Warning)
+            .map(|d| d.text)
+            .collect()
+    }
+
+    pub fn is_word(&self, w: &str) -> bool {
+        self.words.contains(w) || (self.glyph_name)(w) || functor_prim::is_value_word(w)
+    }
+
+    pub fn is_dot(&self, w: &str) -> bool {
+        self.dots.contains(w) || PRIMITIVE_OPS.contains(&w)
+    }
+
+    pub fn objects(&self, src: &str) -> Vec<Span> {
+        let short = self.read(src);
+        let mut out = Vec::new();
+        fn walk(n: &Node, defs: &Defs, out: &mut Vec<Span>, top: bool) {
+            match n {
+                Node::Atom(..) => {
+                    if top {
+                        out.push(n.span())
+                    }
+                }
+                Node::Pair(row, s) => {
+                    out.push(*s);
+                    for c in row {
+                        walk(c, defs, out, false);
+                    }
+                }
+                Node::Op {
+                    subject,
+                    input,
+                    span,
+                    ..
+                } => {
+                    if top {
+                        out.push(*span);
+                    }
+                    walk(subject, defs, out, false);
+                    for c in input.iter().flatten() {
+                        walk(c, defs, out, false);
+                    }
+                }
+                Node::App { def, binds, span } => {
+                    let d = &defs.defs[*def];
+                    if top
+                        || matches!(
+                            d.class,
+                            Class::Dot | Class::Chain | Class::Unit | Class::Name
+                        )
+                    {
+                        out.push(*span);
+                    }
+                    for b in binds {
+                        walk(b, defs, out, false);
+                    }
+                }
+            }
+        }
+        for n in &short.row {
+            walk(n, self, &mut out, true);
+        }
+        out.sort_by_key(|s| (s.start, std::cmp::Reverse(s.end)));
+        out.dedup();
+        out
+    }
+}

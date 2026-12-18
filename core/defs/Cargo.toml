@@ -1,0 +1,9 @@
+[package]
+name = "functor-defs"
+description = "Definitions of the Functor core: sym and type lines, the short source reader, expansion, canonical and pure print"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+functor-prim = { path = "../prim" }
