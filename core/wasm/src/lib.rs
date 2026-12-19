@@ -118,7 +118,8 @@ pub extern "C" fn state() -> usize {
         let (svg, draw_errors) = functor_core_layout::svg(&d.pure_long(t), true);
         let draw_errors: Vec<String> = draw_errors.iter().map(|x| js(x)).collect();
         format!(
-            "{{\"svg\":{},\"draw_errors\":[{}],\"html\":{},\"text\":{},\"canonical\":{},\"pure\":{},\"long\":{},\"pure_long\":{},\"diags\":[{}],\"lines\":[{}],\"objects\":{}}}",
+            "{{\"caret\":{},\"svg\":{},\"draw_errors\":[{}],\"html\":{},\"text\":{},\"canonical\":{},\"pure\":{},\"long\":{},\"pure_long\":{},\"diags\":[{}],\"lines\":[{}],\"objects\":{}}}",
+            e.caret,
             js(&svg),
             draw_errors.join(","),
             js(&e.html()),
@@ -142,4 +143,75 @@ pub extern "C" fn state() -> usize {
 #[no_mangle]
 pub extern "C" fn out_ptr() -> *const u8 {
     OUT.with(|o| o.borrow().as_ptr())
+}
+
+fn put(s: String) -> usize {
+    OUT.with(|o| {
+        let mut o = o.borrow_mut();
+        *o = s.into_bytes();
+        o.len()
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn compile(ptr: *const u8, len: usize) -> usize {
+    let src = input(ptr, len);
+    let p = functor_core_paper::compile(&src);
+    let diags: Vec<String> = p
+        .diags
+        .iter()
+        .map(|d| format!("{{\"line\":{},\"error\":{},\"text\":{}}}", d.line, d.error, js(&d.text)))
+        .collect();
+    let outline: Vec<String> = p
+        .outline
+        .iter()
+        .map(|h| format!("{{\"level\":{},\"text\":{},\"line\":{}}}", h.level, js(&h.text), h.line))
+        .collect();
+    put(format!(
+        "{{\"html\":{},\"title\":{},\"diags\":[{}],\"outline\":[{}],\"errors\":{},\"warnings\":{}}}",
+        js(&p.html),
+        p.title.as_deref().map(js).unwrap_or_else(|| "null".into()),
+        diags.join(","),
+        outline.join(","),
+        p.errors(),
+        p.warnings()
+    ))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn draw(ptr: *const u8, len: usize, display: u32) -> usize {
+    let src = input(ptr, len);
+    let s = with(|e| {
+        let d = e.defs();
+        let short = d.read(&src);
+        let mut errs: Vec<String> = short.diags.iter().filter(|x| x.level == Level::Error).map(|x| js(&x.text)).collect();
+        let (svg, more) = functor_core_layout::svg(&d.expand(&short), display != 0);
+        errs.extend(more.iter().map(|x| js(x)));
+        format!("{{\"svg\":{},\"errors\":[{}]}}", js(&svg), errs.join(","))
+    });
+    put(s)
+}
+
+#[no_mangle]
+pub extern "C" fn words() -> usize {
+    let s = with(|e| {
+        let d = e.defs();
+        let mut v: Vec<String> = d
+            .defs
+            .iter()
+            .map(|x| format!("{{\"form\":{},\"meaning\":{}}}", js(&x.left_text), x.meaning.as_deref().map(js).unwrap_or_else(|| "null".into())))
+            .collect();
+        for (name, t) in &d.types {
+            let _ = t;
+            v.push(format!("{{\"form\":{},\"meaning\":\"a type\"}}", js(name)));
+        }
+        let g: Vec<String> = functor_core_glyph::names().iter().map(|n| js(n)).collect();
+        format!("{{\"defs\":[{}],\"glyphs\":[{}]}}", v.join(","), g.join(","))
+    });
+    put(s)
+}
+
+#[no_mangle]
+pub extern "C" fn std_text() -> usize {
+    put(functor_defs::STD.to_string())
 }

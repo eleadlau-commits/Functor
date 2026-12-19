@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Functor</title>
+<meta name="claude:search" content="Functor, a writing app for mathematics. You write text in a Notepad pane and type maths in place, where a space finishes each symbol and adds its boxes; a page view beside it shows the typeset document. It looks like a code editor with tabs, panels and a quick search bar, similar to a LaTeX or Markdown editor.">
+</head>
+<body>
+<header id="topbar">
+  <button id="logo" aria-label="Functor menu" aria-haspopup="true">F</button>
+  <div id="tabs" role="tablist" aria-label="Open files"></div>
+  <button id="plus" class="icon" aria-label="New tab" title="New tab (Ctrl+N)">+</button>
+  <button id="open" title="Open a file (Ctrl+O)">Open</button>
+  <div id="qs">
+    <input id="qs-in" type="search" placeholder="Search" aria-label="Quick search" autocomplete="off">
+    <div id="qs-pop" hidden>
+      <div class="qs-bar"><span id="qs-count"></span><button id="qs-up" class="icon" aria-label="Previous match">↑</button><button id="qs-down" class="icon" aria-label="Next match">↓</button></div>
+      <div id="qs-list"></div>
+    </div>
+  </div>
+  <button id="view" title="Work panels and pane layout">View</button>
+  <button id="export" aria-haspopup="true">Export</button>
+</header>
+<nav id="viewbar" hidden aria-label="Work panels"></nav>
+<div id="fmenu" class="menu" hidden role="menu">
+  <button data-m="new" role="menuitem">New <kbd>Ctrl+N</kbd></button>
+  <button data-m="open" role="menuitem">Open <kbd>Ctrl+O</kbd></button>
+  <button data-m="save" role="menuitem">Save <kbd>Ctrl+S</kbd></button>
+  <button data-m="saveas" role="menuitem">Save as <kbd>Ctrl+Shift+S</kbd></button>
+  <hr>
+  <button data-m="settings" role="menuitem">Settings</button>
+  <button data-m="help" role="menuitem">Help and keys</button>
+</div>
+<div id="xmenu" class="menu" hidden role="menu">
+  <button data-m="x-fn" role="menuitem">Export as Functor source (.fn)</button>
+  <button data-m="x-html" role="menuitem">Export as web page (.html)</button>
+  <button data-m="x-opts" role="menuitem">Export options…</button>
+  <hr>
+  <button data-m="print" role="menuitem">Print or save as PDF <kbd>Ctrl+P</kbd></button>
+</div>
+<main id="panes"></main>
+<footer id="status"><span id="st-left"></span><span id="st-right"></span></footer>
+<div id="toast" role="status" hidden></div>
+<input id="file-in" type="file" accept=".fn,.md,.txt,text/plain" hidden>
+<div id="scrim" hidden></div>
+<section id="dlg-keep" class="dlg keep" hidden role="dialog" aria-label="Keep">
+  <input id="keep-q" type="search" placeholder="Type a command" aria-label="Command" autocomplete="off">
+  <ul id="keep-list"></ul>
+</section>
+<section id="dlg-help" class="dlg" hidden role="dialog" aria-labelledby="help-h">
+  <h2 id="help-h">Keys</h2>
+  <table><tbody id="help-keys"></tbody></table>
+  <button class="dlg-close primary">Close</button>
+</section>
+<section id="dlg-settings" class="dlg" hidden role="dialog" aria-labelledby="set-h">
+  <h2 id="set-h">Settings</h2>
+  <label>Theme <select id="set-theme"><option value="auto">Same as the system</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+  <label>Spelling language <select id="set-lang"><option value="en-GB">English (UK)</option><option value="en-US">English (US)</option></select></label>
+  <label>Text size <select id="set-size"><option value="15">Small</option><option value="17">Medium</option><option value="20">Large</option></select></label>
+  <button class="dlg-close primary">Done</button>
+</section>
+<section id="dlg-export" class="dlg full" hidden role="dialog" aria-labelledby="x-h">
+  <h2 id="x-h">Export options</h2>
+  <form id="x-form" onsubmit="return false">
+    <fieldset><legend>Format</legend>
+      <label><input type="radio" name="fmt" value="print" checked> PDF, through the print window</label>
+      <label><input type="radio" name="fmt" value="html"> Web page (.html), with the maths as drawings</label>
+      <label><input type="radio" name="fmt" value="fn"> Functor source (.fn)</label>
+    </fieldset>
+    <fieldset><legend>Page</legend>
+      <label>Size <select name="size"><option>A4</option><option>Letter</option><option>A5</option></select></label>
+      <label>Margins <select name="margin"><option value="2.5cm">Normal</option><option value="1.5cm">Narrow</option><option value="3.5cm">Wide</option></select></label>
+    </fieldset>
+  </form>
+  <div class="row"><button class="dlg-close">Cancel</button><button id="x-go" class="primary">Export</button></div>
+</section>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

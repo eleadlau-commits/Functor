@@ -1,0 +1,22 @@
+{
+  "name": "functor-app",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "scripts": {
+    "wasm": "cargo build --release -p functor-core-wasm --target wasm32-unknown-unknown && node -e \"require('fs').copyFileSync('../target/wasm32-unknown-unknown/release/functor_core_wasm.wasm','public/core.wasm')\"",
+    "dev": "npm run wasm && vite",
+    "build": "npm run wasm && vite build",
+    "smoke": "node smoke.mjs"
+  },
+  "dependencies": {
+    "@codemirror/commands": "^6.11.1",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.43.15",
+    "dictionary-en": "^4.0.0",
+    "nspell": "^2.1.5"
+  },
+  "devDependencies": {
+    "vite": "^5.4.21"
+  }
+}

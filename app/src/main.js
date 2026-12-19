@@ -1,0 +1,948 @@
+import { EditorState, Annotation } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
+import { load, core, defLines } from "./core.js";
+import { newNotepad } from "./notepad.js";
+import { newSource } from "./source.js";
+import { MathField } from "./mathfield.js";
+import { SAMPLE } from "./sample.js";
+import "./app.css";
+import "./paper.css";
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const store = {
+  get(k, d) {
+    try {
+      const v = localStorage.getItem("functor-app." + k);
+      return v === null ? d : JSON.parse(v);
+    } catch {
+      return d;
+    }
+  },
+  set(k, v) {
+    try {
+      localStorage.setItem("functor-app." + k, JSON.stringify(v));
+    } catch {}
+  },
+};
+
+const PANELS = {
+  notepad: { name: "Notepad", main: true },
+  source: { name: "Short source", main: true },
+  page: { name: "Page view" },
+  problems: { name: "Errors and warnings" },
+  symbols: { name: "Symbol builder" },
+  std: { name: "Compiled source" },
+  search: { name: "Search" },
+  spelling: { name: "Spelling" },
+};
+
+const KEYS = [
+  ["Ctrl+K", "Open the Keep box"],
+  ["Ctrl+N", "New tab"],
+  ["Ctrl+O", "Open a file"],
+  ["Ctrl+S", "Save"],
+  ["Ctrl+Shift+S", "Save as"],
+  ["Ctrl+W", "Close the tab"],
+  ["Ctrl+F", "Quick search"],
+  ["Ctrl+P", "Print"],
+  ["Ctrl+M", "New inline maths"],
+  ["Ctrl+Shift+M", "New display maths"],
+  ["$", "Start inline maths in the Notepad"],
+  ["Space (in maths)", "Finish the unit before the caret and add its boxes"],
+  ["(", "Open a box"],
+  [")", "Leave the box"],
+  ["Shift+Backspace (in maths)", "Unbox: take the boxes away from the unit before the caret"],
+  ["Ctrl+Z (in maths)", "Undo the last step in the formula"],
+  ["Enter or Esc (in maths)", "Leave the formula"],
+  ["Ctrl+B / Ctrl+I", "Bold / italic"],
+];
+
+const app = {
+  tabs: [],
+  cur: null,
+  panes: store.get("panes", [{ panel: "notepad", w: 3 }, { panel: "page", w: 2 }]),
+  settings: store.get("settings", { theme: "auto", lang: "en-GB", size: 17 }),
+  views: {},
+  paper: null,
+  search: { q: "", hits: [], at: -1 },
+};
+
+const sync = Annotation.define();
+let tabSeq = 0;
+
+function newTab(name = "Untitled", text = "", handle = null) {
+  const t = { id: ++tabSeq, name, text, saved: text, handle, np: null, src: null };
+  app.tabs.push(t);
+  switchTab(t.id);
+  saveSession();
+  return t;
+}
+
+function tab() {
+  return app.tabs.find(t => t.id === app.cur);
+}
+
+function switchTab(id) {
+  const old = tab();
+  if (old) {
+    if (app.views.notepad) old.np = app.views.notepad.state;
+    if (app.views.source) old.src = app.views.source.state;
+  }
+  app.cur = id;
+  const t = tab();
+  for (const k of ["notepad", "source"]) {
+    const v = app.views[k];
+    if (!v) continue;
+    const st = k === "notepad" ? t.np : t.src;
+    if (st && st.doc.toString() === t.text) v.setState(st);
+    else v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: t.text }, annotations: sync.of(true) });
+  }
+  renderTabs();
+  compileSoon(0);
+  saveSession();
+}
+
+function closeTab(id) {
+  const t = app.tabs.find(x => x.id === id);
+  if (!t) return;
+  if (t.text !== t.saved && !confirmBox(`“${t.name}” has changes that are not saved. Close it anyway?`)) return;
+  const i = app.tabs.indexOf(t);
+  app.tabs.splice(i, 1);
+  if (!app.tabs.length) newTab();
+  else if (app.cur === id) switchTab(app.tabs[Math.max(0, i - 1)].id);
+  renderTabs();
+  saveSession();
+}
+
+function confirmBox(msg) {
+  try {
+    return window.confirm(msg);
+  } catch {
+    return true;
+  }
+}
+
+function saveSession() {
+  store.set(
+    "tabs",
+    app.tabs.map(t => ({ name: t.name, text: t.text, saved: t.saved }))
+  );
+  store.set("cur", app.tabs.findIndex(t => t.id === app.cur));
+}
+
+function edited(from, u) {
+  const t = tab();
+  if (!t) return;
+  t.text = u.state.doc.toString();
+  if (!u.transactions.some(tr => tr.annotation(sync))) {
+    const other = from === "notepad" ? app.views.source : app.views.notepad;
+    if (other) other.dispatch({ changes: u.changes, annotations: sync.of(true) });
+  }
+  renderTabs();
+  compileSoon();
+  clearTimeout(edited.t);
+  edited.t = setTimeout(saveSession, 400);
+}
+
+let compileTimer;
+function compileSoon(ms = 160) {
+  clearTimeout(compileTimer);
+  compileTimer = setTimeout(compileNow, ms);
+}
+
+function compileNow() {
+  const t = tab();
+  if (!t || !core.ready()) return;
+  const t0 = performance.now();
+  app.paper = core.compile(t.text);
+  app.paper.ms = performance.now() - t0;
+  renderStatus();
+  for (const p of app.panes) refreshPanel(p.panel);
+  if (app.search.q) runSearch(app.search.q, false);
+}
+
+function renderTabs() {
+  const el = $("#tabs");
+  el.innerHTML = app.tabs
+    .map(
+      t => `<div class="tab${t.id === app.cur ? " on" : ""}" data-id="${t.id}" role="tab" aria-selected="${t.id === app.cur}"><button class="tab-name" data-id="${t.id}">${esc(t.name)}${t.text !== t.saved ? '<span class="dot" aria-label="not saved">•</span>' : ""}</button><button class="tab-x" data-x="${t.id}" aria-label="Close ${esc(t.name)}">×</button></div>`
+    )
+    .join("");
+}
+
+function renderStatus() {
+  const p = app.paper;
+  const t = tab();
+  const words = t ? (t.text.replace(/\$[^$]*\$/g, " ").match(/[A-Za-z]+/g) || []).length : 0;
+  $("#st-left").textContent = t ? `${t.name}${t.text !== t.saved ? " · not saved" : ""} · ${words} words${p ? ` · ${p.ms.toFixed(1)} ms` : ""}` : "";
+  const e = p ? p.errors : 0;
+  const w = p ? p.warnings : 0;
+  $("#st-right").innerHTML = `<button id="st-counts" class="${e ? "bad" : w ? "warn" : "ok"}" aria-label="Show errors and warnings"><span class="e">✕ ${e}</span> <span class="w">⚠ ${w}</span></button>`;
+}
+
+function renderPanes() {
+  const main = $("#panes");
+  for (const k in app.views) {
+    const v = app.views[k];
+    const t = tab();
+    if (t && (k === "notepad" || k === "source")) {
+      if (k === "notepad") t.np = v.state;
+      else t.src = v.state;
+    }
+    v.destroy();
+  }
+  app.views = {};
+  main.innerHTML = "";
+  main.style.gridTemplateColumns = app.panes.map((p, i) => `minmax(0,${p.w}fr)${i < app.panes.length - 1 ? " 6px" : ""}`).join(" ");
+  app.panes.forEach((p, i) => {
+    const sec = document.createElement("section");
+    sec.className = "pane" + (PANELS[p.panel].main ? " main" : " side");
+    sec.dataset.i = i;
+    sec.innerHTML = `<header class="pane-head" draggable="true" data-i="${i}"><span class="grip" aria-hidden="true">⋮⋮</span><select aria-label="Panel in this pane" data-i="${i}">${Object.entries(PANELS)
+      .map(([k, v]) => `<option value="${k}"${k === p.panel ? " selected" : ""}>${v.name}</option>`)
+      .join("")}</select></header><div class="pane-body" id="pb-${p.panel}"></div>`;
+    main.append(sec);
+    if (i < app.panes.length - 1) {
+      const s = document.createElement("div");
+      s.className = "split";
+      s.dataset.i = i;
+      s.setAttribute("role", "separator");
+      main.append(s);
+    }
+    mountPanel(p.panel, sec.querySelector(".pane-body"));
+  });
+  store.set("panes", app.panes);
+  renderViewBar();
+}
+
+function mountPanel(kind, el) {
+  const t = tab();
+  if (kind === "notepad") {
+    app.views.notepad = newNotepad(el, t.text, u => edited("notepad", u));
+    if (t.np && t.np.doc.toString() === t.text) app.views.notepad.setState(t.np);
+  } else if (kind === "source") {
+    app.views.source = newSource(el, t.text, u => edited("source", u));
+    if (t.src && t.src.doc.toString() === t.text) app.views.source.setState(t.src);
+  } else if (kind === "symbols") mountSymbols(el);
+  refreshPanel(kind);
+}
+
+function refreshPanel(kind) {
+  const el = document.getElementById("pb-" + kind);
+  if (!el || !app.paper) return;
+  if (kind === "page") {
+    paginate(el, app.paper.html || '<p class="hint">The page is empty. Type in the Notepad.</p>');
+  } else if (kind === "problems") {
+    const d = app.paper.diags;
+    el.innerHTML = d.length
+      ? `<ul class="probs">${d
+          .map(x => `<li><button class="${x.error ? "e" : "w"}" data-line="${x.line}"><span class="ln">${x.line ? "line " + x.line : "file"}</span> ${x.error ? "Error" : "Warning"}: ${esc(x.text)}</button></li>`)
+          .join("")}</ul>`
+      : `<p class="hint">No errors or warnings.</p>`;
+  } else if (kind === "std") {
+    const mine = defLines(tab().text);
+    el.innerHTML = `<div class="stdp"><h3>Your definitions</h3>${mine ? `<pre>${esc(mine)}</pre>` : '<p class="hint">This file has no sym or type lines. Add one anywhere, for example <code>sym ?a.q = ?a.attach(top,dot)</code>.</p>'}<h3>Outline</h3>${
+      app.paper.outline.length ? `<ul class="outline">${app.paper.outline.map(h => `<li style="padding-left:${(h.level - 1) * 14}px"><button data-line="${h.line}">${esc(h.text)}</button></li>`).join("")}</ul>` : '<p class="hint">No headings yet.</p>'
+    }<h3>Standard package (std)</h3><p class="hint">Every file loads this first. It is the same file as <code>core/std/math.fn</code>.</p><pre class="std">${esc(core.std())}</pre></div>`;
+  } else if (kind === "search") {
+    el.innerHTML = `<div class="searchp"><input id="sp-q" type="search" placeholder="Search this file" aria-label="Search this file" value="${esc(app.search.q)}"><div id="sp-hits"></div></div>`;
+    renderHits(el.querySelector("#sp-hits"));
+  } else if (kind === "spelling") {
+    runSpelling(el);
+  } else if (kind === "symbols") {
+    refreshPalette();
+  }
+}
+
+const PAGE = { w: 794, h: 1123, pad: 94 };
+
+function paginate(el, html) {
+  const top = el.scrollTop;
+  el.innerHTML = `<div class="pages"><div class="page measure fn-paper">${html}</div></div>`;
+  const wrap = el.firstChild;
+  const m = wrap.firstChild;
+  const room = PAGE.h - 2 * PAGE.pad;
+  const kids = [...m.children];
+  const pages = [[]];
+  let used = 0;
+  for (const k of kids) {
+    const r = k.getBoundingClientRect();
+    const cs = getComputedStyle(k);
+    const h = r.height + parseFloat(cs.marginTop) + parseFloat(cs.marginBottom);
+    const prev = pages[pages.length - 1];
+    if (used + h > room && prev.length) {
+      const last = prev[prev.length - 1];
+      if (last && /^H[2-6]$/.test(last.tagName) && prev.length > 1) {
+        prev.pop();
+        pages.push([last]);
+        used = last.getBoundingClientRect().height;
+      } else {
+        pages.push([]);
+        used = 0;
+      }
+    }
+    pages[pages.length - 1].push(k);
+    used += h;
+  }
+  wrap.innerHTML = "";
+  pages.forEach((list, i) => {
+    const pg = document.createElement("div");
+    pg.className = "page fn-paper";
+    for (const k of list) pg.append(k);
+    const n = document.createElement("div");
+    n.className = "page-no";
+    n.textContent = i + 1;
+    pg.append(n);
+    wrap.append(pg);
+  });
+  fitPages(el);
+  el.scrollTop = top;
+}
+
+function fitPages(el) {
+  const wrap = el.querySelector(".pages");
+  if (!wrap) return;
+  const k = Math.min(1, (el.clientWidth - 32) / PAGE.w);
+  wrap.style.setProperty("--zoom", k.toFixed(3));
+}
+
+new ResizeObserver(() => {
+  const el = document.getElementById("pb-page");
+  if (el) fitPages(el);
+}).observe(document.body);
+
+function jumpLine(line, sel) {
+  const v = app.views.notepad || app.views.source;
+  if (!v || !line) return;
+  const l = v.state.doc.line(Math.min(line, v.state.doc.lines));
+  const range = sel ? { anchor: l.from + sel[0], head: l.from + sel[1] } : { anchor: l.from };
+  v.dispatch({ selection: range, effects: EditorView.scrollIntoView(range.anchor, { y: "center" }) });
+  v.focus();
+  const other = v === app.views.notepad ? app.views.source : null;
+  if (other) other.dispatch({ selection: range, effects: EditorView.scrollIntoView(range.anchor, { y: "center" }) });
+}
+
+function insertText(s) {
+  const v = app.views.notepad || app.views.source;
+  if (!v) return;
+  const { from, to } = v.state.selection.main;
+  v.dispatch({ changes: { from, to, insert: s }, selection: { anchor: from + s.length } });
+  v.focus();
+}
+
+let symField = null;
+function mountSymbols(el) {
+  el.innerHTML = `<div class="symp"><p class="hint">Build a unit symbol. Type its short source; a space finishes each unit.</p><div id="sym-field" class="sym-field" tabindex="-1"></div><div class="row"><button id="sym-insert">Insert in the text</button><button id="sym-clear">Clear</button></div><div id="sym-long" class="mono"></div><h3>Palette</h3><input id="sym-q" type="search" placeholder="Filter names, for example arrow or hat" aria-label="Filter the palette"><div id="sym-pal" class="pal"></div></div>`;
+  const host = el.querySelector("#sym-field");
+  const start = src => {
+    symField = new MathField(host, {
+      src,
+      display: true,
+      defs: defLines(tab().text),
+      onChange: (text, s) => {
+        el.querySelector("#sym-long").textContent = s.pure_long ? "Long source: " + s.pure_long : "";
+        el.dataset.src = text;
+        store.set("symbol", text);
+      },
+      onExit: () => {},
+    });
+  };
+  host.addEventListener("pointerdown", () => {
+    if (!host.classList.contains("mf")) start(el.dataset.src || "");
+  });
+  el.dataset.src = store.get("symbol", "x.hat");
+  core.setDefs(defLines(tab().text));
+  host.innerHTML = `<div class="mf-draw">${core.draw(el.dataset.src, true).svg}</div><div class="hint">Click to edit</div>`;
+  symStart = start;
+}
+
+let symStart = null;
+function symSrc() {
+  const el = document.getElementById("pb-symbols");
+  return el ? el.dataset.src || "" : "";
+}
+
+let palQ = "";
+function refreshPalette() {
+  const el = document.getElementById("sym-pal");
+  if (!el) return;
+  const w = core.words();
+  const q = palQ.toLowerCase();
+  const defs = w.defs.filter(d => !q || d.form.toLowerCase().includes(q) || (d.meaning || "").toLowerCase().includes(q)).slice(0, 80);
+  const glyphs = w.glyphs.filter(g => !q || g.toLowerCase().includes(q)).slice(0, 160);
+  core.setDefs(defLines(tab().text));
+  el.innerHTML =
+    `<h4>Forms from the std</h4><div class="forms">${defs.map(d => `<button class="form" data-ins="${esc(d.form.replace(/\?[a-z]+/g, "()"))}" title="${esc(d.meaning || "")}"><code>${esc(d.form)}</code>${d.meaning ? `<span>${esc(d.meaning)}</span>` : ""}</button>`).join("")}</div>` +
+    `<h4>Glyph names</h4><div class="glyphs">${glyphs
+      .map(g => {
+        const d = core.draw(g, false);
+        return `<button class="g" data-ins="${esc(g)}" title="${esc(g)}">${d.errors.length ? esc(g) : d.svg}<span>${esc(g)}</span></button>`;
+      })
+      .join("")}</div>`;
+}
+
+let spell = null;
+async function runSpelling(el) {
+  el.innerHTML = `<p class="hint">Loading the dictionary…</p>`;
+  if (!spell) {
+    const [{ default: nspell }, aff, dic] = await Promise.all([import("nspell"), import("../node_modules/dictionary-en/index.aff?raw"), import("../node_modules/dictionary-en/index.dic?raw")]);
+    spell = nspell(aff.default, dic.default);
+  }
+  const t = tab();
+  const lines = t.text.split("\n");
+  const bad = [];
+  let display = false;
+  lines.forEach((l, i) => {
+    const tt = l.trim();
+    if (tt.startsWith("$$")) {
+      if (!/^\$\$.*\$\$/.test(tt)) display = !display;
+      return;
+    }
+    if (display || /^(sym|type|let|:::|\[)/.test(tt)) return;
+    const plain = l.replace(/\$[^$]*\$/g, m => " ".repeat(m.length)).replace(/`[^`]*`/g, m => " ".repeat(m.length)).replace(/@[\w:.\-]+/g, m => " ".repeat(m.length)).replace(/\{[^}]*\}/g, m => " ".repeat(m.length));
+    const re = /[A-Za-z][A-Za-z']*/g;
+    let m;
+    while ((m = re.exec(plain))) {
+      const w = m[0].replace(/'$/, "");
+      if (w.length > 1 && !spell.correct(w)) bad.push({ w, line: i + 1, at: m.index });
+    }
+  });
+  el.innerHTML = bad.length
+    ? `<ul class="probs">${bad
+        .slice(0, 300)
+        .map(b => `<li><button class="w" data-line="${b.line}" data-at="${b.at}" data-len="${b.w.length}"><span class="ln">line ${b.line}</span> <b>${esc(b.w)}</b> ${esc(spell.suggest(b.w).slice(0, 3).join(", "))}</button></li>`)
+        .join("")}</ul>`
+    : `<p class="hint">No spelling problems found.</p>`;
+}
+
+function runSearch(q, jump = true) {
+  app.search.q = q;
+  const t = tab();
+  const hits = [];
+  if (q) {
+    const lq = q.toLowerCase();
+    t.text.split("\n").forEach((l, i) => {
+      let k = l.toLowerCase().indexOf(lq);
+      while (k >= 0) {
+        hits.push({ line: i + 1, at: k, text: l });
+        k = l.toLowerCase().indexOf(lq, k + Math.max(1, lq.length));
+      }
+    });
+  }
+  app.search.hits = hits;
+  if (app.search.at >= hits.length) app.search.at = hits.length - 1;
+  if (jump && hits.length && app.search.at < 0) app.search.at = 0;
+  renderHits($("#qs-list"));
+  renderHits(document.getElementById("sp-hits"));
+  $("#qs-count").textContent = q ? (hits.length ? `${app.search.at + 1} of ${hits.length}` : "No match") : "";
+}
+
+function renderHits(el) {
+  if (!el) return;
+  const { hits, q, at } = app.search;
+  if (!q) {
+    el.innerHTML = "";
+    return;
+  }
+  el.innerHTML = hits.length
+    ? hits
+        .slice(0, 200)
+        .map((h, i) => {
+          const a = Math.max(0, h.at - 40);
+          const pre = (a > 0 ? "…" : "") + h.text.slice(a, h.at);
+          const hit = h.text.slice(h.at, h.at + q.length);
+          const post = h.text.slice(h.at + q.length, h.at + q.length + 60);
+          return `<button class="hit${i === at ? " on" : ""}" data-hit="${i}"><span class="ln">line ${h.line}</span><span class="ctx">${esc(pre)}<mark>${esc(hit)}</mark>${esc(post)}</span></button>`;
+        })
+        .join("")
+    : `<p class="hint">No match for “${esc(q)}”.</p>`;
+}
+
+function step(d) {
+  const n = app.search.hits.length;
+  if (!n) return;
+  app.search.at = (app.search.at + d + n) % n;
+  goHit();
+}
+
+function goHit() {
+  const h = app.search.hits[app.search.at];
+  if (!h) return;
+  renderHits($("#qs-list"));
+  renderHits(document.getElementById("sp-hits"));
+  $("#qs-count").textContent = `${app.search.at + 1} of ${app.search.hits.length}`;
+  const v = app.views.source || app.views.notepad;
+  const l = v.state.doc.line(h.line);
+  const r = { anchor: l.from + h.at, head: l.from + h.at + app.search.q.length };
+  for (const k of ["source", "notepad"]) {
+    const x = app.views[k];
+    if (x) x.dispatch({ selection: r, effects: EditorView.scrollIntoView(r.anchor, { y: "center" }) });
+  }
+  const sel = $("#qs-list .hit.on");
+  if (sel) sel.scrollIntoView({ block: "nearest" });
+}
+
+function renderViewBar() {
+  const vb = $("#viewbar");
+  vb.innerHTML = `<span class="vb-title">Work panels</span>${app.panes
+    .map(
+      (p, i) =>
+        `<label class="vb-slot">${app.panes.length === 1 ? "Pane" : ["Left", app.panes.length === 3 ? "Middle" : "Right", "Right"][i]}<select data-slot="${i}">${Object.entries(PANELS)
+          .map(([k, v]) => `<option value="${k}"${k === p.panel ? " selected" : ""}>${v.name}</option>`)
+          .join("")}</select></label>`
+    )
+    .join("")}<span class="vb-sep"></span><button data-vb="add"${app.panes.length >= 3 ? " disabled" : ""}>Add a pane</button><button data-vb="remove"${app.panes.length <= 1 ? " disabled" : ""}>Remove a pane</button><button data-vb="flip"${app.panes.length < 2 ? " disabled" : ""}>Flip L/R</button><button data-vb="done" class="primary">Done</button>`;
+}
+
+function setPanel(i, kind) {
+  const j = app.panes.findIndex(p => p.panel === kind);
+  if (j >= 0 && j !== i) app.panes[j].panel = app.panes[i].panel;
+  app.panes[i].panel = kind;
+  if (!app.panes.some(p => PANELS[p.panel].main)) {
+    alertBox("Keep at least one main pane: the Notepad or the short source.");
+    app.panes[i].panel = j >= 0 ? app.panes[j].panel : "notepad";
+  }
+  renderPanes();
+}
+
+function alertBox(msg) {
+  const t = $("#toast");
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(alertBox.t);
+  alertBox.t = setTimeout(() => (t.hidden = true), 3500);
+}
+
+function openDialog(id) {
+  for (const d of document.querySelectorAll(".dlg")) d.hidden = d.id !== id;
+  $("#scrim").hidden = false;
+  const f = document.querySelector(`#${id} input, #${id} button, #${id} select`);
+  if (f) f.focus();
+}
+
+function closeDialogs() {
+  for (const d of document.querySelectorAll(".dlg")) d.hidden = true;
+  $("#scrim").hidden = true;
+  $("#fmenu").hidden = true;
+  $("#xmenu").hidden = true;
+}
+
+const KEEP = [
+  ["New tab", () => newTab()],
+  ["Open file", () => openFile()],
+  ["Save", () => save()],
+  ["Save as", () => save(true)],
+  ["Settings", () => openDialog("dlg-settings")],
+  ["Dark mode", () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark")],
+  ["Language: English (UK)", () => setLang("en-GB")],
+  ["Language: English (US)", () => setLang("en-US")],
+  ["View: work panels", () => toggleView(true)],
+  ["Export options", () => openDialog("dlg-export")],
+  ["Print", () => printPage()],
+  ["Keyboard keys", () => openDialog("dlg-help")],
+  ["Load the sample file", () => newTab("Sample.fn", SAMPLE)],
+];
+
+function renderKeep(q = "") {
+  const lq = q.toLowerCase();
+  const items = KEEP.map((k, i) => [k, i]).filter(([k]) => k[0].toLowerCase().includes(lq));
+  $("#keep-list").innerHTML = items.map(([k, i], n) => `<li><button data-keep="${i}" class="${n === 0 ? "on" : ""}">${esc(k[0])}</button></li>`).join("");
+}
+
+function setTheme(v) {
+  app.settings.theme = v;
+  if (v === "auto") delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = v;
+  store.set("settings", app.settings);
+  const s = $("#set-theme");
+  if (s) s.value = v;
+}
+
+function setLang(v) {
+  app.settings.lang = v;
+  document.documentElement.lang = v;
+  store.set("settings", app.settings);
+  const s = $("#set-lang");
+  if (s) s.value = v;
+  if (app.panes.some(p => p.panel === "spelling")) refreshPanel("spelling");
+}
+
+function setSize(v) {
+  app.settings.size = v;
+  document.documentElement.style.setProperty("--doc-size", v + "px");
+  store.set("settings", app.settings);
+}
+
+function toggleView(on) {
+  document.body.classList.toggle("viewing", on);
+  $("#viewbar").hidden = !on;
+  $("#topbar").hidden = on;
+  if (on) renderViewBar();
+}
+
+async function openFile() {
+  if (window.showOpenFilePicker) {
+    try {
+      const [h] = await window.showOpenFilePicker({ types: [{ description: "Functor files", accept: { "text/plain": [".fn", ".md", ".txt"] } }] });
+      const f = await h.getFile();
+      newTab(f.name, await f.text(), h);
+      return;
+    } catch (e) {
+      if (e && e.name === "AbortError") return;
+    }
+  }
+  $("#file-in").click();
+}
+
+async function save(as = false) {
+  const t = tab();
+  if (!t) return;
+  if (!as && t.handle && t.handle.createWritable) {
+    try {
+      const w = await t.handle.createWritable();
+      await w.write(t.text);
+      await w.close();
+      t.saved = t.text;
+      renderTabs();
+      renderStatus();
+      saveSession();
+      alertBox(`Saved ${t.name}.`);
+      return;
+    } catch {}
+  }
+  if (window.showSaveFilePicker) {
+    try {
+      const h = await window.showSaveFilePicker({ suggestedName: t.name.endsWith(".fn") ? t.name : t.name + ".fn" });
+      const w = await h.createWritable();
+      await w.write(t.text);
+      await w.close();
+      t.handle = h;
+      t.name = h.name;
+      t.saved = t.text;
+      renderTabs();
+      renderStatus();
+      saveSession();
+      alertBox(`Saved ${t.name}.`);
+      return;
+    } catch (e) {
+      if (e && e.name === "AbortError") return;
+    }
+  }
+  download(t.name.endsWith(".fn") ? t.name : t.name + ".fn", t.text, "text/plain");
+  t.saved = t.text;
+  renderTabs();
+  saveSession();
+}
+
+function download(name, text, type) {
+  try {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([text], { type }));
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    alertBox(`Saved ${name} to your downloads.`);
+  } catch {
+    copyOut(text);
+  }
+}
+
+async function copyOut(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    alertBox("This window cannot download files. The text is on your clipboard.");
+  } catch {
+    alertBox("This window cannot download or copy files.");
+  }
+}
+
+function pageHtml(opts = {}) {
+  const css = [...document.querySelectorAll("style")].map(s => s.textContent).join("\n");
+  const t = tab();
+  return `<!DOCTYPE html><html lang="${app.settings.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(app.paper.title || t.name)}</title><style>${css}
+@page{size:${opts.size || "A4"};margin:${opts.margin || "2.5cm"}}body{background:#fff;color:#111}</style></head><body class="export"><article class="sheet fn-paper">${app.paper.html}</article></body></html>`;
+}
+
+function printPage() {
+  let root = document.getElementById("print-root");
+  if (!root) {
+    root = document.createElement("div");
+    root.id = "print-root";
+    document.body.append(root);
+  }
+  root.style.width = PAGE.w + 40 + "px";
+  paginate(root, app.paper ? app.paper.html : "");
+  root.querySelector(".pages").style.setProperty("--zoom", "1");
+  document.body.classList.add("printing");
+  try {
+    window.print();
+  } catch {
+    alertBox("This window cannot print. Use the desktop app, or export the page as HTML and print it from your browser.");
+  }
+  setTimeout(() => document.body.classList.remove("printing"), 500);
+}
+
+function doExport(kind, opts = {}) {
+  const t = tab();
+  const base = (t.name || "Untitled").replace(/\.fn$/, "");
+  if (kind === "fn") download(base + ".fn", t.text, "text/plain");
+  else if (kind === "html") download(base + ".html", pageHtml(opts), "text/html");
+  else if (kind === "print") printPage();
+}
+
+function bind() {
+  document.addEventListener("click", e => {
+    const el = e.target.closest("button, [data-line]");
+    if (!el) {
+      if (!e.target.closest("#fmenu, #xmenu, #qs")) {
+        $("#fmenu").hidden = true;
+        $("#xmenu").hidden = true;
+        $("#qs-pop").hidden = true;
+      }
+      return;
+    }
+    if (el.dataset.x) return closeTab(+el.dataset.x);
+    if (el.classList.contains("tab-name")) return switchTab(+el.dataset.id);
+    if (el.dataset.keep !== undefined) {
+      closeDialogs();
+      return KEEP[+el.dataset.keep][1]();
+    }
+    if (el.dataset.hit !== undefined) {
+      app.search.at = +el.dataset.hit;
+      return goHit();
+    }
+    if (el.dataset.ins !== undefined) return insertText(`$${el.dataset.ins}$`);
+    if (el.id === "sym-insert") {
+      const s = symSrc();
+      if (s.trim()) insertText(`$${s}$`);
+      return;
+    }
+    if (el.id === "sym-clear") return symStart && symStart("");
+    if (el.dataset.vb) {
+      const v = el.dataset.vb;
+      if (v === "done") return toggleView(false);
+      if (v === "add" && app.panes.length < 3) {
+        const free = Object.keys(PANELS).find(k => !app.panes.some(p => p.panel === k));
+        app.panes.push({ panel: free, w: 2 });
+      }
+      if (v === "remove" && app.panes.length > 1) {
+        app.panes.pop();
+        if (!app.panes.some(p => PANELS[p.panel].main)) app.panes[0].panel = "notepad";
+      }
+      if (v === "flip") app.panes.reverse();
+      return renderPanes();
+    }
+    if (el.dataset.line !== undefined && (el.tagName === "BUTTON" || el.closest(".page"))) {
+      const at = el.dataset.at;
+      return jumpLine(+el.dataset.line, at !== undefined ? [+at, +at + +el.dataset.len] : null);
+    }
+    const id = el.id;
+    if (id === "logo") {
+      $("#fmenu").hidden = !$("#fmenu").hidden;
+      $("#xmenu").hidden = true;
+    } else if (id === "export") {
+      $("#xmenu").hidden = !$("#xmenu").hidden;
+      $("#fmenu").hidden = true;
+    } else if (id === "plus") newTab();
+    else if (id === "open") openFile();
+    else if (id === "view") toggleView(true);
+    else if (id === "st-counts") ensurePanel("problems");
+    else if (el.dataset.m) {
+      $("#fmenu").hidden = true;
+      $("#xmenu").hidden = true;
+      const m = el.dataset.m;
+      if (m === "new") newTab();
+      if (m === "open") openFile();
+      if (m === "save") save();
+      if (m === "saveas") save(true);
+      if (m === "settings") openDialog("dlg-settings");
+      if (m === "help") openDialog("dlg-help");
+      if (m === "x-fn") doExport("fn");
+      if (m === "x-html") doExport("html");
+      if (m === "x-opts") openDialog("dlg-export");
+      if (m === "print") doExport("print");
+    } else if (el.classList.contains("dlg-close")) closeDialogs();
+    else if (id === "x-go") {
+      const f = new FormData($("#x-form"));
+      closeDialogs();
+      doExport(f.get("fmt"), { size: f.get("size"), margin: f.get("margin") });
+    }
+  });
+  $("#scrim").addEventListener("click", closeDialogs);
+  document.addEventListener("change", e => {
+    const s = e.target;
+    if (s.matches(".pane-head select")) setPanel(+s.dataset.i, s.value);
+    if (s.matches("[data-slot]")) setPanel(+s.dataset.slot, s.value);
+    if (s.id === "set-theme") setTheme(s.value);
+    if (s.id === "set-lang") setLang(s.value);
+    if (s.id === "set-size") setSize(+s.value);
+  });
+  $("#file-in").addEventListener("change", async e => {
+    const f = e.target.files[0];
+    if (f) newTab(f.name, await f.text());
+    e.target.value = "";
+  });
+  const qs = $("#qs-in");
+  qs.addEventListener("input", () => {
+    app.search.at = -1;
+    runSearch(qs.value);
+    $("#qs-pop").hidden = !qs.value;
+    if (app.search.hits.length) goHit();
+  });
+  qs.addEventListener("focus", () => ($("#qs-pop").hidden = !qs.value));
+  qs.addEventListener("keydown", e => {
+    if (e.key === "Enter" || e.key === "ArrowDown") {
+      e.preventDefault();
+      step(e.shiftKey ? -1 : 1);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      step(-1);
+    } else if (e.key === "Escape") {
+      $("#qs-pop").hidden = true;
+      (app.views.notepad || app.views.source)?.focus();
+    }
+  });
+  $("#qs-up").addEventListener("click", () => step(-1));
+  $("#qs-down").addEventListener("click", () => step(1));
+  document.addEventListener("input", e => {
+    if (e.target.id === "sp-q") {
+      app.search.at = -1;
+      qs.value = e.target.value;
+      runSearch(e.target.value);
+    }
+    if (e.target.id === "sym-q") {
+      palQ = e.target.value;
+      refreshPalette();
+    }
+    if (e.target.id === "keep-q") renderKeep(e.target.value);
+  });
+  $("#keep-q").addEventListener("keydown", e => {
+    const items = [...document.querySelectorAll("#keep-list button")];
+    let i = items.findIndex(b => b.classList.contains("on"));
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (items[i]) items[i].classList.remove("on");
+      i = (i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+      items[i]?.classList.add("on");
+    } else if (e.key === "Enter" && items[i]) {
+      e.preventDefault();
+      items[i].click();
+    }
+  });
+  document.addEventListener("keydown", e => {
+    const mod = e.ctrlKey || e.metaKey;
+    const k = e.key.toLowerCase();
+    if (e.key === "Escape") closeDialogs();
+    if (!mod) return;
+    if (k === "k") {
+      e.preventDefault();
+      $("#keep-q").value = "";
+      renderKeep();
+      openDialog("dlg-keep");
+    } else if (k === "s") {
+      e.preventDefault();
+      save(e.shiftKey);
+    } else if (k === "o") {
+      e.preventDefault();
+      openFile();
+    } else if (k === "n" && !e.shiftKey) {
+      e.preventDefault();
+      newTab();
+    } else if (k === "w") {
+      e.preventDefault();
+      closeTab(app.cur);
+    } else if (k === "f") {
+      e.preventDefault();
+      qs.focus();
+      qs.select();
+    } else if (k === "p") {
+      e.preventDefault();
+      printPage();
+    }
+  });
+  const panes = $("#panes");
+  let drag = null;
+  panes.addEventListener("pointerdown", e => {
+    const s = e.target.closest(".split");
+    if (!s) return;
+    const i = +s.dataset.i;
+    const a = s.previousElementSibling.getBoundingClientRect();
+    const b = s.nextElementSibling.getBoundingClientRect();
+    drag = { i, x: e.clientX, wa: a.width, wb: b.width, sum: app.panes[i].w + app.panes[i + 1].w };
+    s.setPointerCapture(e.pointerId);
+  });
+  panes.addEventListener("pointermove", e => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x;
+    const wa = Math.max(160, drag.wa + dx);
+    const wb = Math.max(160, drag.wb - dx);
+    app.panes[drag.i].w = (drag.sum * wa) / (wa + wb);
+    app.panes[drag.i + 1].w = (drag.sum * wb) / (wa + wb);
+    panes.style.gridTemplateColumns = app.panes.map((p, i) => `minmax(0,${p.w}fr)${i < app.panes.length - 1 ? " 6px" : ""}`).join(" ");
+  });
+  panes.addEventListener("pointerup", () => {
+    if (drag) store.set("panes", app.panes);
+    drag = null;
+  });
+  panes.addEventListener("dragstart", e => {
+    const h = e.target.closest(".pane-head");
+    if (h) e.dataTransfer.setData("text/x-pane", h.dataset.i);
+  });
+  panes.addEventListener("dragover", e => {
+    if (e.target.closest(".pane")) e.preventDefault();
+  });
+  panes.addEventListener("drop", e => {
+    const to = e.target.closest(".pane");
+    const from = e.dataTransfer.getData("text/x-pane");
+    if (!to || from === "") return;
+    e.preventDefault();
+    const i = +from;
+    const j = +to.dataset.i;
+    if (i === j) return;
+    [app.panes[i], app.panes[j]] = [app.panes[j], app.panes[i]];
+    renderPanes();
+  });
+}
+
+function ensurePanel(kind) {
+  if (app.panes.some(p => p.panel === kind)) return refreshPanel(kind);
+  if (app.panes.length < 3) app.panes.push({ panel: kind, w: 2 });
+  else {
+    const i = app.panes.findIndex(p => !PANELS[p.panel].main && p.panel !== kind);
+    app.panes[i >= 0 ? i : app.panes.length - 1].panel = kind;
+  }
+  renderPanes();
+}
+
+function renderHelp() {
+  $("#help-keys").innerHTML = KEYS.map(([k, v]) => `<tr><td><kbd>${esc(k)}</kbd></td><td>${esc(v)}</td></tr>`).join("");
+}
+
+async function start() {
+  setTheme(app.settings.theme);
+  setLang(app.settings.lang);
+  setSize(app.settings.size);
+  renderHelp();
+  bind();
+  $("#st-left").textContent = "Loading the Functor core…";
+  await load(new URL("core.wasm", document.baseURI).href);
+  const saved = store.get("tabs", null);
+  if (saved && saved.length) {
+    for (const s of saved) {
+      const t = { id: ++tabSeq, name: s.name, text: s.text, saved: s.saved, handle: null, np: null, src: null };
+      app.tabs.push(t);
+    }
+    app.cur = app.tabs[Math.max(0, store.get("cur", 0))]?.id ?? app.tabs[0].id;
+  } else {
+    app.tabs.push({ id: ++tabSeq, name: "Sample.fn", text: SAMPLE, saved: SAMPLE, handle: null, np: null, src: null });
+    app.cur = tabSeq;
+  }
+  if (!app.panes.length || !app.panes.every(p => PANELS[p.panel])) app.panes = [{ panel: "notepad", w: 3 }, { panel: "page", w: 2 }];
+  renderTabs();
+  renderPanes();
+  compileNow();
+}
+
+start();

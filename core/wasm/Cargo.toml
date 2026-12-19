@@ -1,6 +1,6 @@
 [package]
-name = "functor-core-edit-wasm"
-description = "WebAssembly entry points for the core editor test page"
+name = "functor-core-wasm"
+description = "WebAssembly entry points of the new core: editor, drawing, documents"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -14,3 +14,4 @@ functor-defs = { path = "../defs" }
 functor-core-edit = { path = "../edit" }
 functor-core-glyph = { path = "../glyph" }
 functor-core-layout = { path = "../layout" }
+functor-core-paper = { path = "../paper" }

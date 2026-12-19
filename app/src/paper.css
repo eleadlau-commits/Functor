@@ -1,0 +1,32 @@
+.fn-paper{font:var(--doc-size,17px)/1.6 "Libre Caslon Text","STIX Two Text",Georgia,serif;color:inherit}
+.fn-paper .fn-head{text-align:center;margin-bottom:2em}
+.fn-paper .fn-title{font-size:1.9em;font-weight:400;line-height:1.15;margin:0 0 .3em}
+.fn-paper .fn-by{color:var(--mut,#555);margin:0}
+.fn-paper h2,.fn-paper h3,.fn-paper h4{font-weight:600;line-height:1.25;margin:1.6em 0 .5em;break-after:avoid}
+.fn-paper h2{font-size:1.3em}.fn-paper h3{font-size:1.1em}
+.fn-paper .fn-num{margin-right:.4em}
+.fn-paper p{margin:0 0 .8em;text-align:justify;hyphens:auto}
+.fn-paper svg.fn-math{fill:currentColor;overflow:visible}
+.fn-paper .fn-display{display:flex;justify-content:center;align-items:center;position:relative;margin:1em 0;break-inside:avoid}
+.fn-paper .fn-eqno{position:absolute;right:0}
+.fn-paper .fn-blk{margin:1em 0;break-inside:avoid-page}
+.fn-paper .fn-blk-head{font-weight:700;display:inline;margin-right:.4em}
+.fn-paper .fn-blk-head + p{display:inline}
+.fn-paper .fn-blk > p:first-of-type{display:inline}
+.fn-paper .fn-blk > :nth-child(3){margin-top:.6em}
+.fn-paper .fn-proof .fn-blk-head{font-weight:400;font-style:italic}
+.fn-paper .fn-proof > :last-child::after{content:"∎";float:right}
+.fn-paper .fn-theorem,.fn-paper .fn-lemma,.fn-paper .fn-corollary,.fn-paper .fn-proposition{font-style:italic}
+.fn-paper .fn-theorem .fn-blk-head,.fn-paper .fn-lemma .fn-blk-head{font-style:normal}
+.fn-paper table{border-collapse:collapse;margin:1em auto}
+.fn-paper th,.fn-paper td{padding:4px 12px;border-bottom:1px solid #8884}
+.fn-paper th{border-bottom:1.5px solid currentColor}
+.fn-paper code{font-family:ui-monospace,Menlo,monospace;font-size:.85em}
+.fn-paper a{color:inherit;text-decoration-color:#8888}
+.fn-paper .fn-bad{color:#b3261e}
+.fn-paper .fn-notes{font-size:.85em;border-top:1px solid #8884;margin-top:2em;padding-top:.5em}
+.fn-paper .fn-refs h2{font-size:1.1em}
+.fn-paper figure{margin:1.2em 0;text-align:center}
+.fn-paper figure img{max-width:100%}
+.fn-paper blockquote{margin:1em 2em;font-style:italic}
+.fn-paper [data-line]{cursor:default}
