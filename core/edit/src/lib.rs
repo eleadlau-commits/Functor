@@ -17,6 +17,7 @@ pub struct Editor {
     pub text: String,
     pub caret: usize,
     pub sel: Option<Span>,
+    pub on_space: bool,
     defs: Defs,
     undo: Vec<(String, usize)>,
 }
@@ -33,6 +34,7 @@ impl Editor {
             text: text.to_string(),
             caret: text.len(),
             sel: None,
+            on_space: false,
             defs,
             undo: Vec::new(),
         }
@@ -248,7 +250,24 @@ impl Editor {
             self.caret = at + 1;
             return;
         }
-        if let Some(class) = self.defs.anchor_def(c) {
+        if c == ' ' && self.on_space {
+            let u = self.unit_before(at);
+            let body = self.text[u..at].to_string();
+            if !body.is_empty() && self.defs.errors(&body).is_empty() {
+                let canon = self.defs.canonical(&body);
+                self.splice(u, at, &canon);
+                let at = u + canon.len();
+                if self.takes_input(&canon) {
+                    self.splice(at, at, SLOT);
+                    self.caret = at + 1;
+                    return;
+                }
+                self.splice(at, at, " ");
+                self.caret = at + 1;
+                return;
+            }
+        }
+        if let Some(class) = self.defs.anchor_def(c).filter(|_| !self.on_space) {
             let u = self.unit_before(at);
             self.splice(at, at, &c.to_string());
             self.caret = at + c.len_utf8();
@@ -296,7 +315,7 @@ impl Editor {
     fn takes_input(&self, body: &str) -> bool {
         let d = &self.defs;
         let with = format!("{body}{SLOT}");
-        d.errors(&with).is_empty() && d.read(&with).row.len() == d.read(body).row.len()
+        d.errors(&with).is_empty() && d.read(&with).row.len() <= d.read(body).row.len()
     }
 
     fn is_bare(&self, body: &str) -> bool {

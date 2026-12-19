@@ -145,8 +145,9 @@ fn random_keys_keep_caret_on_stops() {
         Key::Undo,
     ];
     let mut seed: u64 = 11;
-    for _ in 0..200 {
+    for round in 0..300 {
         let mut e = ed();
+        e.on_space = round % 2 == 1;
         for _ in 0..40 {
             seed = seed
                 .wrapping_mul(6364136223846793005)
@@ -190,4 +191,35 @@ fn close_bracket_moves_out_6_3() {
     let mut e = ed();
     e.type_str("x^2)+1");
     assert_eq!(e.text, "(x)^(2)+1");
+}
+
+fn sp() -> Editor {
+    let mut e = ed();
+    e.on_space = true;
+    e
+}
+
+#[test]
+fn on_space_finishes_the_unit() {
+    let mut e = sp();
+    e.type_str("a/b");
+    assert_eq!(e.text, "a/b");
+    e.type_str(" + x_i^2 ");
+    assert_eq!(e.text, "((a)/(b)) + (x)_(i)^(2) ");
+    e.key(Key::Undo);
+    assert_eq!(at(&e), "((a)/(b)) + x_i^2|");
+    let mut e = sp();
+    e.type_str("sin^2 x");
+    assert_eq!(e.text, "sin^(2)(x)");
+    let mut e = sp();
+    e.type_str("a/(b + c) ");
+    assert_eq!(e.text, "((a)/(b + c)) ");
+    let mut e = sp();
+    e.type_str("a/b");
+    e.key(Key::Home);
+    assert_eq!(e.text, "a/b");
+    let mut e = sp();
+    e.type_str("a/b/c ");
+    assert_eq!(e.text, "a/b/c ");
+    assert!(!e.defs().errors(&e.text).is_empty());
 }

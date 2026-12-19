@@ -35,6 +35,8 @@ dd{margin:0;font:15px/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:an
 #diags div{font:14px/1.4 Inter,system-ui,sans-serif;margin:2px 0}
 .e{color:var(--err)}.w{color:var(--warn)}
 details{margin-top:16px}
+.mode{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:10px;font-size:15px}
+.mode input{width:22px;height:22px}
 summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
 textarea{width:100%;min-height:110px;font:15px/1.5 ui-monospace,Menlo,monospace;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 pre{overflow-x:auto;font:13px/1.45 ui-monospace,Menlo,monospace;color:var(--mut);max-height:280px}
@@ -47,6 +49,7 @@ pre{overflow-x:auto;font:13px/1.45 ui-monospace,Menlo,monospace;color:var(--mut)
 <p>Built from your notes of 18 Dec. Type in the box below. Boxes are bracket pairs: they are objects and are never drawn. This page shows the source as boxes; drawing the formula comes later.</p>
 <div id="ed" tabindex="0" role="textbox" aria-label="Short source editor"></div>
 <input id="kb" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-hidden="true">
+<label class="mode"><input type="checkbox" id="onspace"> Boxes on space (off: boxes at once)</label>
 <div class="keys">
 <button data-k="ArrowLeft" aria-label="Left">←</button>
 <button data-k="ArrowRight" aria-label="Right">→</button>
@@ -152,6 +155,11 @@ ed.addEventListener("pointerdown", e => {
 for (const b of document.querySelectorAll("[data-k]")) if (b.tagName === "BUTTON") b.addEventListener("click", () => { key(b.dataset.k); kb.focus({ preventScroll: true }); });
 $("ex").innerHTML = examples.map((x, i) => `<button data-i="${i}"></button>`).join("");
 for (const b of $("ex").children) { b.textContent = examples[+b.dataset.i]; b.addEventListener("click", () => { call("set_text", examples[+b.dataset.i]); render(); }); }
+$("onspace").addEventListener("change", () => {
+  w.set_on_space($("onspace").checked ? 1 : 0);
+  try { localStorage.setItem("fcore-onspace", $("onspace").checked ? "1" : ""); } catch (e) {}
+  kb.focus({ preventScroll: true });
+});
 $("clear").addEventListener("click", () => { call("set_text", ""); render(); });
 let t;
 $("defs").addEventListener("input", () => {
@@ -168,6 +176,7 @@ $("defs").addEventListener("input", () => {
   let saved = "", defs = "";
   try { saved = localStorage.getItem("fcore-text") || ""; defs = localStorage.getItem("fcore-defs") || ""; } catch (e) {}
   if (defs) { $("defs").value = defs; call("set_defs", defs); }
+  try { if (localStorage.getItem("fcore-onspace")) { $("onspace").checked = true; w.set_on_space(1); } } catch (e) {}
   call("set_text", saved || "x_i^2");
   render();
   resetKb();
