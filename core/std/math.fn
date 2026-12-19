@@ -195,6 +195,7 @@ sym ?a.cases = ?a.grid.attach(left,lbrace,fit)
 sym ?a.ch "a binomial coefficient" = ?a.grid.p
 sym ?a.ip "an inner product" = ?a.angle
 sym ?d.ar?a?b?c "an arrow in a diagram" = ?d.connect(?a,?b,?c)
+sym ?a.cd?b "a diagram with arrows by cell name" = ?a.grid.connect(?b)
 
 # Types
 type fn "a function name" = sin, cos, tan, cot, sec, csc, sinh, cosh, tanh, coth, arcsin, arccos, arctan, log, ln, lg, exp, deg, dim, ker, arg, sgn, tr, rank

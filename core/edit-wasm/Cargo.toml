@@ -12,3 +12,5 @@ crate-type = ["cdylib"]
 functor-prim = { path = "../prim" }
 functor-defs = { path = "../defs" }
 functor-core-edit = { path = "../edit" }
+functor-core-glyph = { path = "../glyph" }
+functor-core-layout = { path = "../layout" }

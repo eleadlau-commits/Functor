@@ -41,12 +41,14 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
 textarea{width:100%;min-height:110px;font:15px/1.5 ui-monospace,Menlo,monospace;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 pre{overflow-x:auto;font:13px/1.45 ui-monospace,Menlo,monospace;color:var(--mut);max-height:280px}
 @media(max-width:600px){dl{grid-template-columns:minmax(0,1fr)}dt{margin-top:6px}}
+#drawing{font-size:32px;min-height:1.6em;padding:10px 0;overflow-x:auto}
+#drawing svg{max-width:none}
 </style>
 </head>
 <body>
 <main>
 <h1>Functor core editor</h1>
-<p>Built from your notes of 18 Dec. Type in the box below. A space finishes the unit before it and adds its boxes; Unbox (Shift+Backspace) takes them away. Boxes are bracket pairs: they are objects and are never drawn. This page shows the source as boxes; drawing the formula comes later.</p>
+<p>Built from your notes of 18 Dec. Type in the box below. A space finishes the unit before it and adds its boxes; Unbox (Shift+Backspace) takes them away. Boxes are bracket pairs: they are objects and are never drawn. The page shows the source as boxes, and the drawn formula under the buttons.</p>
 <div id="ed" tabindex="0" role="textbox" aria-label="Short source editor"></div>
 <input id="kb" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-hidden="true">
 <div class="keys">
@@ -59,6 +61,7 @@ pre{overflow-x:auto;font:13px/1.45 ui-monospace,Menlo,monospace;color:var(--mut)
 <button id="clear">Clear</button>
 </div>
 <div class="keys ex" id="ex"></div>
+<div id="drawing" aria-label="Drawn formula"></div>
 <dl>
 <dt>Short source</dt><dd id="text"></dd>
 <dt>Canonical</dt><dd id="canonical"></dd>
@@ -96,10 +99,12 @@ function render() {
   const s = JSON.parse(dec.decode(new Uint8Array(w.memory.buffer, w.out_ptr(), n)));
   ed.innerHTML = s.html;
   for (const k of ["text", "canonical", "pure", "long", "pure_long"]) $(k).textContent = s[k] || "—";
+  $("drawing").innerHTML = s.svg || "";
   const d = $("diags");
   d.textContent = "";
-  if (!s.diags.length) d.textContent = "None";
-  for (const x of s.diags) {
+  const all = s.diags.concat((s.draw_errors || []).map(t => ({ error: true, text: "Drawing: " + t, at: "" })));
+  if (!all.length) d.textContent = "None";
+  for (const x of all) {
     const e = document.createElement("div");
     e.className = x.error ? "e" : "w";
     e.textContent = (x.error ? "Error: " : "Warning: ") + x.text + (x.at ? "  [" + x.at + "]" : "");

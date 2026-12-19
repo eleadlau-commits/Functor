@@ -9,10 +9,14 @@ thread_local! {
     static OUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
 }
 
+fn defs(user: &str) -> Defs {
+    Defs::std_with(user, Box::new(functor_core_glyph::is_name))
+}
+
 fn with<R>(f: impl FnOnce(&mut Editor) -> R) -> R {
     ED.with(|e| {
         let mut e = e.borrow_mut();
-        let ed = e.get_or_insert_with(|| Editor::new(Defs::std()));
+        let ed = e.get_or_insert_with(|| Editor::new(defs("")));
         f(ed)
     })
 }
@@ -43,7 +47,7 @@ pub unsafe extern "C" fn set_text(ptr: *const u8, len: usize) {
 #[no_mangle]
 pub unsafe extern "C" fn set_defs(ptr: *const u8, len: usize) {
     let s = input(ptr, len);
-    with(|e| e.set_defs(Defs::std_with(&s, Box::new(|_| false))));
+    with(|e| e.set_defs(defs(&s)));
 }
 
 #[no_mangle]
@@ -111,8 +115,12 @@ pub extern "C" fn state() -> usize {
             .iter()
             .map(|x| js(&format!("line {}: {}", x.line, x.text)))
             .collect();
+        let (svg, draw_errors) = functor_core_layout::svg(&d.pure_long(t), true);
+        let draw_errors: Vec<String> = draw_errors.iter().map(|x| js(x)).collect();
         format!(
-            "{{\"html\":{},\"text\":{},\"canonical\":{},\"pure\":{},\"long\":{},\"pure_long\":{},\"diags\":[{}],\"lines\":[{}],\"objects\":{}}}",
+            "{{\"svg\":{},\"draw_errors\":[{}],\"html\":{},\"text\":{},\"canonical\":{},\"pure\":{},\"long\":{},\"pure_long\":{},\"diags\":[{}],\"lines\":[{}],\"objects\":{}}}",
+            js(&svg),
+            draw_errors.join(","),
             js(&e.html()),
             js(t),
             js(&d.canonical(t)),
