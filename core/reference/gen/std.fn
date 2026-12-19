@@ -152,6 +152,8 @@ A name with more than one letter is one unit.
 | `QQ` | the rational numbers | `QQ` | $QQ$ |
 | `RR` | the real numbers | `RR` | $RR$ |
 | `CC` | the complex numbers | `CC` | $CC$ |
+| `infinity` | infinity | `infinity` | $infinity$ |
+| `oo` | infinity | `oo` | $oo$ |
 | `oplus` | a direct sum | `oplus` | $oplus$ |
 | `ominus` |  | `ominus` | $ominus$ |
 | `otimes` | a tensor product | `otimes` | $otimes$ |

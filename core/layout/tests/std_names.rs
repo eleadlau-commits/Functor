@@ -7,7 +7,7 @@ fn common_maths_reads_without_problems() {
     for src in [
         "x in NN", "RR^n", "ZZ", "QQ", "CC", "a oplus b", "V otimes W", "a ominus b", "x odot y",
         "x notin A", "a nmid b", "A nsubseteq B", "a nequiv b", "B leftarrow A", "x uparrow", "x downarrow",
-        "f'(x)", "f' = g", "f: A to B", "x^prime", "infty", "partial", "nabla", "forall x", "exists y",
+        "f'(x)", "f' = g", "f: A to B", "x^prime", "infty", "infinity", "oo", "n to oo", "partial", "nabla", "forall x", "exists y",
         "aleph_0", "e^(i pi) + 1 = 0", "lim_(x to 0) x", "integral_0^1 f(x) d x", "sum_(i = 1)^n i",
         "a pm b", "A subseteq B", "p implies q", "p iff q", "cdots", "dots", "(n; k).ch", "rt(2)",
     ] {
