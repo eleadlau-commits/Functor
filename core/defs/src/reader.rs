@@ -229,6 +229,24 @@ fn lex(defs: &Defs, src: &str, vars: bool, diags: &mut Vec<Diag>) -> Vec<T> {
                     }
                 }
                 let s0 = at(run_start + p);
+                if take > 0 && p == 0 && take < w.len() && !defs.takes_input(&w[..take].iter().collect::<String>()) {
+                    let all: String = w.iter().collect();
+                    let cand: String = w[..take].iter().collect();
+                    let rest: String = w[take..].iter().collect();
+                    diags.push(warn(
+                        Span::new(at(run_start), at(j)),
+                        &format!("\"{all}\" is not a name, so it is read as {cand} then {rest}. Write the spaces, or define \"{all}\"."),
+                    ));
+                }
+                if take > 0 && p > 0 {
+                    let all: String = w.iter().collect();
+                    let before: String = w[..p].iter().collect();
+                    let cand: String = w[p..p + take].iter().collect();
+                    diags.push(warn(
+                        Span::new(at(run_start), at(j)),
+                        &format!("\"{all}\" is not a name, so the name {cand} is read after {before}. Write the spaces, or define \"{all}\"."),
+                    ));
+                }
                 if take > 0 {
                     if loose >= 2 {
                         diags.push(warn(

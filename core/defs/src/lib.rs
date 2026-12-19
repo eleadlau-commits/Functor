@@ -181,6 +181,43 @@ impl Defs {
         self.words.contains(w) || (self.glyph_name)(w) || functor_prim::is_value_word(w)
     }
 
+    pub fn takes_input(&self, w: &str) -> bool {
+        fn tys(n: &Node, out: &mut Vec<String>) {
+            match n {
+                Node::Atom(Base::Var { ty: Some(t), .. }, _) => out.push(t.clone()),
+                Node::Atom(..) => {}
+                Node::Pair(r, _) => r.iter().for_each(|x| tys(x, out)),
+                Node::Op { subject, input, .. } => {
+                    tys(subject, out);
+                    if let Some(i) = input {
+                        i.iter().for_each(|x| tys(x, out));
+                    }
+                }
+                Node::App { binds, .. } => binds.iter().for_each(|x| tys(x, out)),
+            }
+        }
+        let mut open: Vec<String> = self
+            .defs
+            .iter()
+            .filter_map(|d| match d.left.as_slice() {
+                [Node::Atom(Base::Var { ty: Some(t), .. }, _), Node::Atom(Base::Var { .. }, _), ..] => Some(t.clone()),
+                _ => None,
+            })
+            .collect();
+        let mut seen: HashSet<String> = HashSet::new();
+        while let Some(t) = open.pop() {
+            if !seen.insert(t.clone()) {
+                continue;
+            }
+            match self.types.get(&t).map(|x| &x.body) {
+                Some(TypeBody::Members(m)) if m.iter().any(|x| x == w) => return true,
+                Some(TypeBody::Shapes(sh)) => sh.iter().for_each(|n| tys(n, &mut open)),
+                _ => {}
+            }
+        }
+        false
+    }
+
     pub fn is_dot(&self, w: &str) -> bool {
         self.dots.contains(w) || PRIMITIVE_OPS.contains(&w)
     }

@@ -321,11 +321,17 @@ impl Cx {
         matches!(r.units.as_slice(), [u] if u.ops.is_empty() && u.base == Base::Nil)
     }
 
-    fn text(&mut self, s: &str, st: St) -> LBox {
+    fn text(&mut self, s: &str, st: St, span: Span) -> LBox {
         let mut out = LBox::default();
+        let mut at = span.start + 1;
+        let mut chars: Vec<(usize, usize, f64, f64)> = Vec::new();
         for c in s.chars() {
+            let from = at;
+            at += c.len_utf8();
+            let x0 = out.w;
             if c == ' ' {
                 out.w += 333.0 * st.scale;
+                chars.push((from, at, x0, out.w - x0));
                 continue;
             }
             let mut u = Unit::new(
@@ -349,6 +355,14 @@ impl Cx {
                 out.w += g.w;
                 out.place(g, x, 0.0);
             }
+            chars.push((from, at, x0, out.w - x0));
+        }
+        if span != Span::default() && span.end >= at {
+            let (h, d) = (out.h.max(683.0 * st.scale), out.d.max(0.0));
+            for (a, b, x, w) in chars {
+                out.marks.push(Mark { span: Span::new(a, b), x, y: 0.0, w, h, d });
+            }
+            out.marks.push(Mark { span, x: 0.0, y: 0.0, w: out.w, h, d });
         }
         out
     }
@@ -357,7 +371,7 @@ impl Cx {
         match &u.base {
             Base::Nil => (LBox::default(), Class::Ord, 0),
             Base::Var { .. } => (Self::hole(st), Class::Ord, 0),
-            Base::Text(t) => (self.text(t, st), Class::Ord, 0),
+            Base::Text(t) => (self.text(t, st, u.base_span), Class::Ord, 0),
             Base::Pair(r) => {
                 if u.ops.first().is_some_and(|o| o.name == "grid") {
                     let aligns = u
@@ -414,12 +428,12 @@ impl Cx {
                         _ => String::new(),
                     };
                     self.errors.push(format!("No glyph for `{t}`."));
-                    (self.text(&t, st), Class::Ord, 0)
+                    (self.text(&t, st, Span::default()), Class::Ord, 0)
                 }
                 Err(e) => {
                     self.errors.push(e.message);
                     let t = functor_prim::print_unit(&Unit::new(u.base.clone(), Span::default()));
-                    (self.text(&t, st), Class::Ord, 0)
+                    (self.text(&t, st, Span::default()), Class::Ord, 0)
                 }
             },
         }
