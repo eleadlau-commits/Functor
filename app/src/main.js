@@ -36,16 +36,24 @@ const PANELS = {
   std: { name: "Compiled source" },
   search: { name: "Search" },
   spelling: { name: "Spelling" },
+  reference: { name: "Reference" },
+};
+
+const ICON = {
+  fold: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 10 4-4 4 4"/></svg>',
+  unfold: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>',
+  close: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7"/></svg>',
+  grip: '<svg viewBox="0 0 16 16" aria-hidden="true" class="fill"><circle cx="6" cy="4" r="1.1"/><circle cx="10" cy="4" r="1.1"/><circle cx="6" cy="8" r="1.1"/><circle cx="10" cy="8" r="1.1"/><circle cx="6" cy="12" r="1.1"/><circle cx="10" cy="12" r="1.1"/></svg>',
 };
 
 const KEYS = [
-  ["Ctrl+K", "Open the Keep box"],
+  ["Ctrl+K", "Search or run a command"],
   ["Ctrl+N", "New tab"],
   ["Ctrl+O", "Open a file"],
   ["Ctrl+S", "Save"],
   ["Ctrl+Shift+S", "Save as"],
   ["Ctrl+W", "Close the tab"],
-  ["Ctrl+F", "Quick search"],
+  ["Ctrl+F", "Search or run a command"],
   ["Ctrl+P", "Print"],
   ["Ctrl+M", "New inline maths"],
   ["Ctrl+Shift+M", "New display maths"],
@@ -64,6 +72,7 @@ const app = {
   cur: null,
   panes: store.get("panes", [{ panel: "notepad", w: 3 }, { panel: "page", w: 2 }]),
   settings: store.get("settings", { theme: "auto", lang: "en-GB", size: 17 }),
+  bars: store.get("bars", {}),
   views: {},
   paper: null,
   search: { q: "", hits: [], at: -1 },
@@ -187,8 +196,19 @@ function renderStatus() {
   $("#st-right").innerHTML = `<button id="st-counts" class="${e ? "bad" : w ? "warn" : "ok"}" aria-label="Show errors and warnings"><span class="e">✕ ${e}</span> <span class="w">⚠ ${w}</span></button>`;
 }
 
+function paneTools(kind) {
+  const src = app.bars["src-" + kind];
+  if (kind === "notepad" || kind === "writer")
+    return `<button class="chip" data-tool="src" data-k="${kind}" aria-pressed="${!!src}" title="Show the short source under the maths you edit">Maths source</button><select class="chip" data-tool="lang" aria-label="Spelling language"><option value="en-GB"${app.settings.lang === "en-GB" ? " selected" : ""}>English (UK)</option><option value="en-US"${app.settings.lang === "en-US" ? " selected" : ""}>English (US)</option></select>`;
+  if (kind === "page") return `<button class="chip" data-tool="pdf" title="Print or save as PDF">Print</button>`;
+  if (kind === "reference") return `<button class="chip" data-tool="ref-tab" title="Open the reference in a new browser tab">Open in a tab</button>`;
+  return "";
+}
+
 function renderPanes() {
   const main = $("#panes");
+  const before = {};
+  for (const sec of main.querySelectorAll(".pane")) before[sec.dataset.k] = sec.getBoundingClientRect();
   for (const k in app.views) {
     const v = app.views[k];
     const t = tab();
@@ -198,13 +218,16 @@ function renderPanes() {
   app.views = {};
   main.innerHTML = "";
   main.style.gridTemplateColumns = app.panes.map((p, i) => `minmax(0,${p.w}fr)${i < app.panes.length - 1 ? " 6px" : ""}`).join(" ");
+  const closable = app.panes.length > 1;
   app.panes.forEach((p, i) => {
     const sec = document.createElement("section");
-    sec.className = "pane" + (PANELS[p.panel].main ? " main" : " side");
+    const isMain = PANELS[p.panel].main;
+    const folded = !!app.bars["fold-" + p.panel];
+    sec.className = "pane" + (isMain ? " main" : " side") + (folded ? " folded" : "") + (app.bars["src-" + p.panel] ? " src-on" : "");
     sec.dataset.i = i;
-    sec.innerHTML = `<header class="pane-head" draggable="true" data-i="${i}"><span class="grip" aria-hidden="true">⋮⋮</span><select aria-label="Panel in this pane" data-i="${i}">${Object.entries(PANELS)
-      .map(([k, v]) => `<option value="${k}"${k === p.panel ? " selected" : ""}>${v.name}</option>`)
-      .join("")}</select></header><div class="pane-body" id="pb-${p.panel}"></div>`;
+    sec.dataset.k = p.panel;
+    sec.setAttribute("aria-label", PANELS[p.panel].name);
+    sec.innerHTML = `<header class="pane-head" data-i="${i}"><span class="grip" title="Drag to move this panel">${ICON.grip}</span><span class="pane-title">${PANELS[p.panel].name}</span><span class="pane-tools">${paneTools(p.panel)}</span><span class="pane-end"><button class="icon ghost" data-fold="${p.panel}" aria-expanded="${!folded}" aria-label="${folded ? "Show" : "Hide"} the bar of ${PANELS[p.panel].name}" title="${folded ? "Show" : "Hide"} this bar">${folded ? ICON.unfold : ICON.fold}</button>${closable ? `<button class="icon ghost" data-close-pane="${i}" aria-label="Close ${PANELS[p.panel].name}" title="Close this panel">${ICON.close}</button>` : ""}</span></header><div class="pane-body" id="pb-${p.panel}"></div>`;
     main.append(sec);
     if (i < app.panes.length - 1) {
       const s = document.createElement("div");
@@ -217,6 +240,23 @@ function renderPanes() {
   });
   store.set("panes", app.panes);
   renderViewBar();
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    for (const sec of main.querySelectorAll(".pane")) {
+      const o = before[sec.dataset.k];
+      const n = sec.getBoundingClientRect();
+      if (o) {
+        if (Math.abs(o.left - n.left) < 1 && Math.abs(o.width - n.width) < 1) continue;
+        sec.animate([{ transform: `translate(${o.left - n.left}px,0)`, clipPath: `inset(0 ${Math.max(0, n.width - o.width)}px 0 0)` }, { transform: "none", clipPath: "inset(0 0 0 0)" }], { duration: 220, easing: "cubic-bezier(.2,.7,.2,1)" });
+      } else sec.animate([{ opacity: 0, transform: "scale(.98)" }, { opacity: 1, transform: "none" }], { duration: 200, easing: "ease-out" });
+    }
+  }
+}
+
+function closePane(i) {
+  if (app.panes.length < 2) return;
+  const [gone] = app.panes.splice(i, 1);
+  if (!app.panes.some(p => PANELS[p.panel].main)) app.panes[0].panel = gone.panel;
+  renderPanes();
 }
 
 function mountPanel(kind, el) {
@@ -227,6 +267,7 @@ function mountPanel(kind, el) {
     const st = t.st && t.st[kind];
     if (st && st.doc.toString() === t.text) app.views[kind].setState(st);
   } else if (kind === "symbols") mountSymbols(el);
+  else if (kind === "reference") el.innerHTML = `<iframe class="ref-frame" src="reference.html" title="Functor reference"></iframe>`;
   refreshPanel(kind);
 }
 
@@ -544,13 +585,16 @@ const KEEP = [
   ["Export options", () => openDialog("dlg-export")],
   ["Print", () => printPage()],
   ["Keyboard keys", () => openDialog("dlg-help")],
+  ["Reference", () => ensurePanel("reference")],
+  ["Export PDF", () => printPage()],
   ["Load the sample file", () => newTab("Sample.fn", SAMPLE)],
 ];
 
-function renderKeep(q = "") {
-  const lq = q.toLowerCase();
-  const items = KEEP.map((k, i) => [k, i]).filter(([k]) => k[0].toLowerCase().includes(lq));
-  $("#keep-list").innerHTML = items.map(([k, i], n) => `<li><button data-keep="${i}" class="${n === 0 ? "on" : ""}">${esc(k[0])}</button></li>`).join("");
+function renderCmds(q) {
+  const lq = q.replace(/^>\s*/, "").toLowerCase();
+  const items = lq ? KEEP.map((k, i) => [k, i]).filter(([k]) => k[0].toLowerCase().includes(lq)).slice(0, 6) : [];
+  $("#qs-cmds").innerHTML = items.length ? `<div class="qs-h">Commands</div>${items.map(([k, i], n) => `<button class="cmd${n === 0 ? " on" : ""}" data-keep="${i}">${esc(k[0])}</button>`).join("")}` : "";
+  return items.length;
 }
 
 function setTheme(v) {
@@ -700,22 +744,43 @@ function doExport(kind, opts = {}) {
 }
 
 function bind() {
+  const dismiss = e => {
+    const t = e.target;
+    if (!(t instanceof Element)) return;
+    if (!t.closest("#fmenu, #logo")) $("#fmenu").hidden = true;
+    if (!t.closest("#xmenu, #export")) $("#xmenu").hidden = true;
+    if (!t.closest("#qs")) $("#qs-pop").hidden = true;
+  };
+  document.addEventListener("pointerdown", dismiss, true);
+  document.addEventListener("focusin", dismiss, true);
   document.addEventListener("click", e => {
     const el = e.target.closest("button, [data-line]");
-    if (!el) {
-      if (!e.target.closest("#fmenu, #xmenu, #qs")) {
-        $("#fmenu").hidden = true;
-        $("#xmenu").hidden = true;
-        $("#qs-pop").hidden = true;
-      }
-      return;
-    }
+    if (!el) return;
     if (el.dataset.x) return closeTab(+el.dataset.x);
     if (el.classList.contains("tab-name")) return switchTab(+el.dataset.id);
     if (el.dataset.keep !== undefined) {
       closeDialogs();
+      $("#qs-pop").hidden = true;
+      $("#qs-in").value = "";
       return KEEP[+el.dataset.keep][1]();
     }
+    if (el.dataset.fold) {
+      const k = "fold-" + el.dataset.fold;
+      app.bars[k] = !app.bars[k];
+      store.set("bars", app.bars);
+      return renderPanes();
+    }
+    if (el.dataset.closePane !== undefined) return closePane(+el.dataset.closePane);
+    if (el.dataset.tool === "src") {
+      const k = "src-" + el.dataset.k;
+      app.bars[k] = !app.bars[k];
+      store.set("bars", app.bars);
+      el.setAttribute("aria-pressed", String(app.bars[k]));
+      el.closest(".pane").classList.toggle("src-on", app.bars[k]);
+      return;
+    }
+    if (el.dataset.tool === "pdf" || el.id === "pdf") return printPage();
+    if (el.dataset.tool === "ref-tab") return window.open("reference.html", "_blank", "noopener");
     if (el.dataset.hit !== undefined) {
       app.search.at = +el.dataset.hit;
       return goHit();
@@ -766,6 +831,7 @@ function bind() {
       if (m === "saveas") save(true);
       if (m === "settings") openDialog("dlg-settings");
       if (m === "help") openDialog("dlg-help");
+      if (m === "reference") ensurePanel("reference");
       if (m === "x-fn") doExport("fn");
       if (m === "x-html") doExport("html");
       if (m === "x-opts") openDialog("dlg-export");
@@ -780,7 +846,7 @@ function bind() {
   $("#scrim").addEventListener("click", closeDialogs);
   document.addEventListener("change", e => {
     const s = e.target;
-    if (s.matches(".pane-head select")) setPanel(+s.dataset.i, s.value);
+    if (s.dataset.tool === "lang") setLang(s.value);
     if (s.matches("[data-slot]")) setPanel(+s.dataset.slot, s.value);
     if (s.id === "set-theme") setTheme(s.value);
     if (s.id === "set-lang") setLang(s.value);
@@ -794,13 +860,20 @@ function bind() {
   const qs = $("#qs-in");
   qs.addEventListener("input", () => {
     app.search.at = -1;
-    runSearch(qs.value);
+    const cmd = qs.value.startsWith(">");
+    renderCmds(qs.value);
+    runSearch(cmd ? "" : qs.value);
     $("#qs-pop").hidden = !qs.value;
+    $("#qs-pop").classList.toggle("cmd-only", cmd);
     if (app.search.hits.length) goHit();
   });
   qs.addEventListener("focus", () => ($("#qs-pop").hidden = !qs.value));
   qs.addEventListener("keydown", e => {
-    if (e.key === "Enter" || e.key === "ArrowDown") {
+    const top = $("#qs-cmds .cmd.on");
+    if (e.key === "Enter" && top && (qs.value.startsWith(">") || !app.search.hits.length)) {
+      e.preventDefault();
+      top.click();
+    } else if (e.key === "Enter" || e.key === "ArrowDown") {
       e.preventDefault();
       step(e.shiftKey ? -1 : 1);
     } else if (e.key === "ArrowUp") {
@@ -823,21 +896,8 @@ function bind() {
       palQ = e.target.value;
       refreshPalette();
     }
-    if (e.target.id === "keep-q") renderKeep(e.target.value);
   });
-  $("#keep-q").addEventListener("keydown", e => {
-    const items = [...document.querySelectorAll("#keep-list button")];
-    let i = items.findIndex(b => b.classList.contains("on"));
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      e.preventDefault();
-      if (items[i]) items[i].classList.remove("on");
-      i = (i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
-      items[i]?.classList.add("on");
-    } else if (e.key === "Enter" && items[i]) {
-      e.preventDefault();
-      items[i].click();
-    }
-  });
+
   document.addEventListener("keydown", e => {
     const mod = e.ctrlKey || e.metaKey;
     const k = e.key.toLowerCase();
@@ -845,9 +905,8 @@ function bind() {
     if (!mod) return;
     if (k === "k") {
       e.preventDefault();
-      $("#keep-q").value = "";
-      renderKeep();
-      openDialog("dlg-keep");
+      qs.focus();
+      qs.select();
     } else if (k === "s") {
       e.preventDefault();
       save(e.shiftKey);
@@ -893,24 +952,81 @@ function bind() {
     if (drag) store.set("panes", app.panes);
     drag = null;
   });
-  panes.addEventListener("dragstart", e => {
+  let mv = null;
+  const snap = document.createElement("div");
+  snap.id = "snap";
+  snap.hidden = true;
+  document.body.append(snap);
+  const ghost = document.createElement("div");
+  ghost.id = "ghost";
+  ghost.hidden = true;
+  document.body.append(ghost);
+  const zoneAt = (x, y) => {
+    const sec = document.elementsFromPoint(x, y).map(n => n.closest && n.closest(".pane")).find(Boolean);
+    if (!sec) return null;
+    const r = sec.getBoundingClientRect();
+    const f = (x - r.left) / r.width;
+    const j = +sec.dataset.i;
+    const side = f < 0.3 ? "left" : f > 0.7 ? "right" : "mid";
+    if (j === mv.i && side === "mid") return null;
+    if (side !== "mid" && (j === mv.i || (side === "left" && j === mv.i + 1) || (side === "right" && j === mv.i - 1))) return null;
+    const box = side === "left" ? [r.left, r.top, r.width / 2, r.height] : side === "right" ? [r.left + r.width / 2, r.top, r.width / 2, r.height] : [r.left, r.top, r.width, r.height];
+    return { j, side, box };
+  };
+  document.addEventListener("pointerdown", e => {
     const h = e.target.closest(".pane-head");
-    if (h) e.dataTransfer.setData("text/x-pane", h.dataset.i);
+    if (!h || e.button !== 0 || e.target.closest("button, select, input")) return;
+    mv = { i: +h.dataset.i, x: e.clientX, y: e.clientY, on: false, zone: null, id: e.pointerId };
   });
-  panes.addEventListener("dragover", e => {
-    if (e.target.closest(".pane")) e.preventDefault();
-  });
-  panes.addEventListener("drop", e => {
-    const to = e.target.closest(".pane");
-    const from = e.dataTransfer.getData("text/x-pane");
-    if (!to || from === "") return;
+  document.addEventListener("pointermove", e => {
+    if (!mv || e.pointerId !== mv.id) return;
+    if (!mv.on) {
+      if (Math.hypot(e.clientX - mv.x, e.clientY - mv.y) < 6) return;
+      mv.on = true;
+      document.body.classList.add("moving");
+      document.querySelector(`.pane[data-i="${mv.i}"]`)?.classList.add("lifted");
+      ghost.textContent = PANELS[app.panes[mv.i].panel].name;
+      ghost.hidden = false;
+    }
     e.preventDefault();
-    const i = +from;
-    const j = +to.dataset.i;
-    if (i === j) return;
-    [app.panes[i], app.panes[j]] = [app.panes[j], app.panes[i]];
-    renderPanes();
+    ghost.style.transform = `translate(${e.clientX + 12}px,${e.clientY + 10}px)`;
+    const z = zoneAt(e.clientX, e.clientY);
+    mv.zone = z;
+    if (!z) {
+      snap.classList.remove("on");
+      return;
+    }
+    const [l, t, w, hh] = z.box;
+    if (snap.hidden) {
+      snap.hidden = false;
+      snap.style.cssText = `left:${l + w / 2}px;top:${t + hh / 2}px;width:0;height:0`;
+      snap.getBoundingClientRect();
+    }
+    snap.classList.add("on");
+    snap.dataset.side = z.side;
+    snap.style.cssText = `left:${l + 6}px;top:${t + 6}px;width:${w - 12}px;height:${hh - 12}px`;
   });
+  const endMove = () => {
+    if (!mv) return;
+    const m = mv;
+    mv = null;
+    if (!m.on) return;
+    document.body.classList.remove("moving");
+    ghost.hidden = true;
+    snap.classList.remove("on");
+    setTimeout(() => (snap.hidden = true), 160);
+    const z = m.zone;
+    if (!z) return renderPanes();
+    if (z.side === "mid") [app.panes[m.i], app.panes[z.j]] = [app.panes[z.j], app.panes[m.i]];
+    else {
+      const [p] = app.panes.splice(m.i, 1);
+      let j = z.j > m.i ? z.j - 1 : z.j;
+      app.panes.splice(z.side === "left" ? j : j + 1, 0, p);
+    }
+    renderPanes();
+  };
+  document.addEventListener("pointerup", endMove);
+  document.addEventListener("pointercancel", endMove);
 }
 
 function ensurePanel(kind) {

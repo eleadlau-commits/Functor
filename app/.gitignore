@@ -1,3 +1,4 @@
 node_modules/
 dist/
 public/core.wasm
+public/reference.html
