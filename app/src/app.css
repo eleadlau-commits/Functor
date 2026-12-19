@@ -158,9 +158,9 @@ select{height:32px;border:1px solid var(--line);border-radius:6px;background:var
   body{display:block;overflow:visible;background:#fff;color:#111}
   body > *:not(#print-root){display:none!important}
   #print-root{position:static;width:auto!important}
-  .pages{display:block;padding:0;background:none}
-  .page{zoom:1;box-shadow:none;width:auto;height:auto;padding:0;overflow:visible;break-after:page;background:none;color:#111}
+  .pages{display:block;padding:0;gap:0;background:none}
+  .page{zoom:1;margin:0;box-shadow:none;border-radius:0;break-after:page;break-inside:avoid;background:#fff;color:#111}
   .page:last-child{break-after:auto}
-  .page-no{display:none}
 }
+@page{size:A4;margin:0}
 body.export{display:block;overflow:auto}

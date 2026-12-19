@@ -679,6 +679,10 @@ function printPage() {
   paginate(root, app.paper ? app.paper.html : "");
   root.querySelector(".pages").style.setProperty("--zoom", "1");
   document.body.classList.add("printing");
+  const title = document.title;
+  const t = tab();
+  document.title = (app.paper && app.paper.title) || (t ? t.name.replace(/\.fn$/, "") : "Functor");
+  setTimeout(() => (document.title = title), 1000);
   try {
     window.print();
   } catch {
