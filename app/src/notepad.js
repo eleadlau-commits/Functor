@@ -1,4 +1,4 @@
-import { EditorState, StateEffect, StateField, RangeSetBuilder } from "@codemirror/state";
+import { EditorState, Facet, StateEffect, StateField, RangeSetBuilder } from "@codemirror/state";
 import { EditorView, Decoration, WidgetType, keymap, ViewPlugin } from "@codemirror/view";
 import { history, defaultKeymap, historyKeymap } from "@codemirror/commands";
 import { core, defLines } from "./core.js";
@@ -94,7 +94,10 @@ const BLOCK_NAMES = { theorem: 1, lemma: 1, corollary: 1, proposition: 1, defini
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const hide = Decoration.replace({});
 
+export const plainMode = Facet.define({ combine: v => v.some(Boolean) });
+
 function scan(state) {
+  if (state.facet(plainMode)) return scanPlain(state);
   const text = state.doc.toString();
   const defs = defLines(text);
   const edit = state.field(editField);
@@ -206,6 +209,50 @@ function scan(state) {
     }
     b.add(x.from, x.to, x.d);
   }
+  return b.finish();
+}
+
+function scanPlain(state) {
+  const defs = defLines(state.doc.toString());
+  const edit = state.field(editField);
+  const deco = [];
+  const add = (from, to, d) => deco.push({ from, to, d });
+  let display = false;
+  for (let n = 1; n <= state.doc.lines; n++) {
+    const line = state.doc.line(n);
+    const t = line.text;
+    const tt = t.trim();
+    const s = line.from + t.length - t.trimStart().length;
+    if (tt.startsWith("$$")) {
+      const rest = tt.slice(2);
+      const close = rest.indexOf("$$");
+      if (close >= 0 && !display && tt.length > 2) {
+        mathDeco(add, edit, rest.slice(0, close), true, defs, s, s + close + 4, s + 2, s + 2 + close, "one");
+        continue;
+      }
+      display = !display;
+      continue;
+    }
+    if (display) {
+      if (tt) mathDeco(add, edit, tt, true, defs, s, s + tt.length, s, s + tt.length, "row");
+      continue;
+    }
+    if (/^(sym|type|let) /.test(tt)) continue;
+    for (let i = 0; i < t.length; i++) {
+      if (t[i] === "\\") {
+        i++;
+        continue;
+      }
+      if (t[i] !== "$") continue;
+      const end = t.indexOf("$", i + 1);
+      if (end < 0) break;
+      mathDeco(add, edit, t.slice(i + 1, end), false, defs, line.from + i, line.from + end + 1, line.from + i + 1, line.from + end, "inline");
+      i = end;
+    }
+  }
+  deco.sort((a, b) => a.from - b.from);
+  const b = new RangeSetBuilder();
+  for (const x of deco) b.add(x.from, x.to, x.d);
   return b.finish();
 }
 
@@ -477,12 +524,12 @@ function wrap(view, mark) {
   return true;
 }
 
-export function newNotepad(parent, doc, onChange) {
+export function newNotepad(parent, doc, onChange, plain = false) {
   const view = new EditorView({
     parent,
     state: EditorState.create({
       doc,
-      extensions: [notepadExtensions(), EditorView.updateListener.of(u => u.docChanged && onChange(u)), EditorView.contentAttributes.of({ spellcheck: "true", "aria-label": "Notepad" })],
+      extensions: [plainMode.of(plain), notepadExtensions(), EditorView.editorAttributes.of({ class: plain ? "np-plain" : "np-writer" }), EditorView.updateListener.of(u => u.docChanged && onChange(u)), EditorView.contentAttributes.of({ spellcheck: "true", "aria-label": plain ? "Notepad" : "Writer" })],
     }),
   });
   return view;

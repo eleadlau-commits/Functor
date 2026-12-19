@@ -106,7 +106,10 @@ select{height:32px;border:1px solid var(--line);border-radius:6px;background:var
 .mf-kb{position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;border:0;padding:0}
 .cm-editor{height:100%;font-size:var(--doc-size)}
 .cm-editor.cm-focused{outline:none}
-#pb-notepad .cm-editor .cm-scroller{font-family:"Libre Caslon Text","STIX Two Text",Georgia,serif;line-height:1.65}
+#pb-writer .cm-editor .cm-scroller{font-family:"Libre Caslon Text","STIX Two Text",Georgia,serif;line-height:1.65}
+#pb-notepad .cm-editor .cm-scroller{font:15px/1.5 Consolas,"Cascadia Mono",ui-monospace,Menlo,monospace}
+#pb-notepad .cm-content{max-width:none;margin:0;padding:6px 8px 40vh}
+#pb-notepad .np-math{padding:0}
 .np-note{font-size:.8em;color:var(--mut)}
 .pane.main .cm-content{max-width:46em;margin:0 auto;padding:24px 20px 40vh}
 #pb-source .cm-editor .cm-scroller{font:14px/1.6 ui-monospace,Menlo,Consolas,monospace}

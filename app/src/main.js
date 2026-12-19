@@ -28,6 +28,7 @@ const store = {
 
 const PANELS = {
   notepad: { name: "Notepad", main: true },
+  writer: { name: "Writer", main: true },
   source: { name: "Short source", main: true },
   page: { name: "Page view" },
   problems: { name: "Errors and warnings" },
@@ -79,6 +80,12 @@ function newTab(name = "Untitled", text = "", handle = null) {
   return t;
 }
 
+const EDITORS = ["notepad", "writer", "source"];
+
+function mainView() {
+  return app.views.notepad || app.views.writer || app.views.source;
+}
+
 function tab() {
   return app.tabs.find(t => t.id === app.cur);
 }
@@ -86,15 +93,15 @@ function tab() {
 function switchTab(id) {
   const old = tab();
   if (old) {
-    if (app.views.notepad) old.np = app.views.notepad.state;
-    if (app.views.source) old.src = app.views.source.state;
+    old.st = old.st || {};
+    for (const k of EDITORS) if (app.views[k]) old.st[k] = app.views[k].state;
   }
   app.cur = id;
   const t = tab();
-  for (const k of ["notepad", "source"]) {
+  for (const k of EDITORS) {
     const v = app.views[k];
     if (!v) continue;
-    const st = k === "notepad" ? t.np : t.src;
+    const st = t.st && t.st[k];
     if (st && st.doc.toString() === t.text) v.setState(st);
     else v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: t.text }, annotations: sync.of(true) });
   }
@@ -136,8 +143,7 @@ function edited(from, u) {
   if (!t) return;
   t.text = u.state.doc.toString();
   if (!u.transactions.some(tr => tr.annotation(sync))) {
-    const other = from === "notepad" ? app.views.source : app.views.notepad;
-    if (other) other.dispatch({ changes: u.changes, annotations: sync.of(true) });
+    for (const k of EDITORS) if (k !== from && app.views[k]) app.views[k].dispatch({ changes: u.changes, annotations: sync.of(true) });
   }
   renderTabs();
   compileSoon();
@@ -186,10 +192,7 @@ function renderPanes() {
   for (const k in app.views) {
     const v = app.views[k];
     const t = tab();
-    if (t && (k === "notepad" || k === "source")) {
-      if (k === "notepad") t.np = v.state;
-      else t.src = v.state;
-    }
+    if (t && EDITORS.includes(k)) (t.st = t.st || {})[k] = v.state;
     v.destroy();
   }
   app.views = {};
@@ -218,12 +221,11 @@ function renderPanes() {
 
 function mountPanel(kind, el) {
   const t = tab();
-  if (kind === "notepad") {
-    app.views.notepad = newNotepad(el, t.text, u => edited("notepad", u));
-    if (t.np && t.np.doc.toString() === t.text) app.views.notepad.setState(t.np);
-  } else if (kind === "source") {
-    app.views.source = newSource(el, t.text, u => edited("source", u));
-    if (t.src && t.src.doc.toString() === t.text) app.views.source.setState(t.src);
+  if (EDITORS.includes(kind)) {
+    const make = kind === "source" ? newSource : (p, d, f) => newNotepad(p, d, f, kind === "notepad");
+    app.views[kind] = make(el, t.text, u => edited(kind, u));
+    const st = t.st && t.st[kind];
+    if (st && st.doc.toString() === t.text) app.views[kind].setState(st);
   } else if (kind === "symbols") mountSymbols(el);
   refreshPanel(kind);
 }
@@ -313,18 +315,17 @@ new ResizeObserver(() => {
 }).observe(document.body);
 
 function jumpLine(line, sel) {
-  const v = app.views.notepad || app.views.source;
+  const v = mainView();
   if (!v || !line) return;
   const l = v.state.doc.line(Math.min(line, v.state.doc.lines));
   const range = sel ? { anchor: l.from + sel[0], head: l.from + sel[1] } : { anchor: l.from };
   v.dispatch({ selection: range, effects: EditorView.scrollIntoView(range.anchor, { y: "center" }) });
   v.focus();
-  const other = v === app.views.notepad ? app.views.source : null;
-  if (other) other.dispatch({ selection: range, effects: EditorView.scrollIntoView(range.anchor, { y: "center" }) });
+  for (const k of EDITORS) if (app.views[k] && app.views[k] !== v) app.views[k].dispatch({ selection: range, effects: EditorView.scrollIntoView(range.anchor, { y: "center" }) });
 }
 
 function insertText(s) {
-  const v = app.views.notepad || app.views.source;
+  const v = mainView();
   if (!v) return;
   const { from, to } = v.state.selection.main;
   v.dispatch({ changes: { from, to, insert: s }, selection: { anchor: from + s.length } });
@@ -472,10 +473,10 @@ function goHit() {
   renderHits($("#qs-list"));
   renderHits(document.getElementById("sp-hits"));
   $("#qs-count").textContent = `${app.search.at + 1} of ${app.search.hits.length}`;
-  const v = app.views.source || app.views.notepad;
+  const v = app.views.source || mainView();
   const l = v.state.doc.line(h.line);
   const r = { anchor: l.from + h.at, head: l.from + h.at + app.search.q.length };
-  for (const k of ["source", "notepad"]) {
+  for (const k of EDITORS) {
     const x = app.views[k];
     if (x) x.dispatch({ selection: r, effects: EditorView.scrollIntoView(r.anchor, { y: "center" }) });
   }
@@ -801,7 +802,7 @@ function bind() {
       step(-1);
     } else if (e.key === "Escape") {
       $("#qs-pop").hidden = true;
-      (app.views.notepad || app.views.source)?.focus();
+      mainView()?.focus();
     }
   });
   $("#qs-up").addEventListener("click", () => step(-1));
