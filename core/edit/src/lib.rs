@@ -225,6 +225,13 @@ impl Editor {
         }
         let at = self.caret;
         if c == '(' {
+            let u = self.unit_before(at);
+            let body = self.text[u..at].to_string();
+            if !body.is_empty() && self.takes_input(&body) {
+                self.splice(at, at, SLOT);
+                self.caret = at + 1;
+                return;
+            }
             self.splice(at, at, "(()).p");
             self.caret = at + 1;
             return;
@@ -288,6 +295,12 @@ impl Editor {
                 self.caret = at + 1;
             }
         }
+    }
+
+    fn takes_input(&self, body: &str) -> bool {
+        let d = &self.defs;
+        let with = format!("{body}{SLOT}");
+        d.errors(&with).is_empty() && d.read(&with).row.len() == d.read(body).row.len()
     }
 
     fn is_bare(&self, body: &str) -> bool {

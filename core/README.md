@@ -20,7 +20,7 @@ Choices that are not in the notes:
 - A comma or a semicolon has one space after it in a row: `(a; b)`. In an op input there is no space: `attach(sub,n)`.
 - The warning for glued letters comes only when two or more letters have no name, so `sinx` and `fx` give no warning, and `sinxy` does.
 - `sup` is a name (`sym sup`) and a value word of `attach`. Inside a primitive op input it stays a value word.
-- The editor opens `(())` after a function name of two or more letters only, so `f` and `g` stay letters until `(` is typed.
+- The editor opens `(())` after a function name of two or more letters only, so `f` and `g` stay letters. Typing `(` right after a unit that a definition gives a variable to (`f`, `sin^2`) writes that box `(())`, not `(()).p` (E, 19 Dec).
 - One Undo takes back only the automatic change: `a/` then Undo gives `a/`.
 
 Not built yet: the full standard package, a page that shows the editor, display of the drawn result, selection by Shift, up and down keys.

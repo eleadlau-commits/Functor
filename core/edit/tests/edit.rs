@@ -145,3 +145,23 @@ fn random_keys_keep_caret_on_stops() {
         }
     }
 }
+
+#[test]
+fn bracket_after_function_opens_its_box() {
+    let mut e = ed();
+    e.type_str("f(x");
+    assert_eq!(at(&e), "f(x|)");
+    let mut e = ed();
+    e.type_str("sin");
+    e.key(Key::Undo);
+    e.type_str("^2");
+    e.key(Key::Right);
+    e.type_str("(x");
+    assert_eq!(e.text, "sin^(2)(x)");
+    let mut e = ed();
+    e.type_str("y(x");
+    assert_eq!(e.text, "y(x).p");
+    let mut e = ed();
+    e.type_str("f");
+    assert_eq!(e.text, "f");
+}
