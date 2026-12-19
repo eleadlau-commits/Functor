@@ -224,7 +224,9 @@ details.sec details.sec>.sec-body{padding:0 0 8px}
 .vchip.on::before{background:var(--acc);border-color:var(--acc);opacity:1}
 .vchip.is-main{font-weight:600}
 .vsep{flex:none;width:1px;height:18px;background:var(--line);margin:0 4px}
-body.viewing #tabs,body.viewing #plus,body.viewing #open{display:none}
+body.viewing #tabs,body.viewing #plus,body.viewing #open,body.viewing #qs{display:none}
+body.viewing .split-btn{visibility:hidden}
+body.viewing #vflip{margin-left:auto}
 body.viewing #view{color:var(--acc);background:var(--accbg)}
 #zones{position:fixed;inset:0;z-index:58;pointer-events:none;opacity:1;transition:opacity .25s}
 #zones.fade{opacity:0}

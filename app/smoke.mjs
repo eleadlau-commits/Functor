@@ -74,6 +74,7 @@ await p.waitForTimeout(250);
 if (await p.isVisible(".pane-tag") === false) fail("view mode should show the panel tags");
 const chips = await p.$$eval("#vlist .vchip", els => els.map(e => e.getBoundingClientRect()));
 for (let i = 1; i < chips.length; i++) if (chips[i].left < chips[i - 1].right - 0.5) fail("panel chips overlap");
+if (await p.isVisible("#qs-in")) fail("search should hide in view mode");
 if (await p.isHidden("#vlist")) fail("View should list the panels in the top bar");
 if ((await p.$$("#vlist .vchip")).length < 8) fail("every panel should have a chip");
 const drag = async (from, x, y) => {
