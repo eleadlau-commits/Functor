@@ -128,6 +128,8 @@ sym Ent = (E n t)
 sym MSE = (M S E)
 sym Bias = (B i a s)
 sym Ex "expectation" = (E)
+sym interr "the interior" = (i n t e r r)
+sym oppo "the opposite category" = (o p p o)
 
 # Scripts and fractions
 sym ?a^?b "a superscript" = ?a.attach(sup,?b)
@@ -201,7 +203,7 @@ type func "a function with its power or hat" = ?f:fn, ?f:fn^?p, ?f:fn.hat, ?f:fn
 sym ?a:func?x "a function applied" = ?a.role(func).attach(next,?x)
 type call "a function letter" = f, g
 sym ?a:call?x = ?a.attach(next,?x.p)
-type name "an upright name" = Hom, End, Aut, Iso, Ext, Tor, GL, SL, SO, SU, Sp, PGL, PSL, Spec, Proj, Set, Grp, Ab, Ring, Top, Vect, Mod, Cat, id, im, coker, Im, Re, mod, ord, char, Frac, Ann, Stab, Orb, Fix, Inn, Out, Ind, Res, Sym, Alt, Mat, rad, Ass, cl, bd, diam, dist, osc, Lip, dom, ran, conv, sinc, PV, Ob, Mor, Fun, Nat, Psh, Sh, Lan, Ran, null, col, row, adj, proj, Th, Gen, Con, Sub, Cn, Def, Diag, tp, acl, dcl, rk, Law, Ber, Bin, Poi, Geom, Unif, Ent, MSE, Bias, Ex
+type name "an upright name" = interr, oppo, Hom, End, Aut, Iso, Ext, Tor, GL, SL, SO, SU, Sp, PGL, PSL, Spec, Proj, Set, Grp, Ab, Ring, Top, Vect, Mod, Cat, id, im, coker, Im, Re, mod, ord, char, Frac, Ann, Stab, Orb, Fix, Inn, Out, Ind, Res, Sym, Alt, Mat, rad, Ass, cl, bd, diam, dist, osc, Lip, dom, ran, conv, sinc, PV, Ob, Mor, Fun, Nat, Psh, Sh, Lan, Ran, null, col, row, adj, proj, Th, Gen, Con, Sub, Cn, Def, Diag, tp, acl, dcl, rk, Law, Ber, Bin, Poi, Geom, Unif, Ent, MSE, Bias, Ex
 sym ?:name = ?:name.alphabet(up)
 type named "an upright name with its power" = ?f:name, ?f:name^?p, ?f:name_?p
 sym ?a:named?x "an upright name applied" = ?a.role(func).attach(next,?x.p)

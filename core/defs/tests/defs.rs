@@ -204,6 +204,8 @@ fn std_phase_5_coverage() {
         ("limsup_n", "(l i m s u p).alphabet(up).role(large).attach(sub,n)"),
         ("Ex(X)", "E.alphabet(up).role(func).attach(next,X.attach(left,lparen,fit).attach(right,rparen,fit))"),
         ("arctan(x)", "(a r c t a n).alphabet(up).role(func).attach(next,x)"),
+        ("interr(A)", "(i n t e r r).alphabet(up).role(func).attach(next,A.attach(left,lparen,fit).attach(right,rparen,fit))"),
+        ("C^oppo", "C.attach(sup,(o p p o).alphabet(up))"),
         ("x mapsto y", "x mapsto.role(rel) y"),
     ] {
         assert!(d.errors(s).is_empty(), "{s}: {:?}", d.errors(s));

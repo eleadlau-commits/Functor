@@ -23,6 +23,6 @@ Choices that are not in the notes:
 - A name waits until a space or `(` is typed. If a definition gives the unit before the caret a variable (`sin`, `f`, `sin^2`), the editor then writes that box `(())` in place of the space or bracket. Undo gives the name back with no space, as if still typing (E, 19 Dec). This replaces the 6.3 rule that `sin` opens at once.
 - One Undo takes back only the automatic change: `a/` then Undo gives `a/`.
 
-Phase 5 (19 Dec): `core/std/math.fn` holds the old std in the new syntax: marks, alphabets, shapes, fences, roots with an index, grids, ~130 names, and the types fn, func, call, name, named, op, large, int, rel and bin. `int` (interior) and `op` (opposite) are left out as words, because they are type names.
+Phase 5 (19 Dec): `core/std/math.fn` holds the old std in the new syntax: marks, alphabets, shapes, fences, roots with an index, grids, ~130 names, and the types fn, func, call, name, named, op, large, int, rel and bin. The interior is `interr` and the opposite category is `oppo` (E, 19 Dec), because `int` and `op` are type names.
 
 Not built yet: a page that shows the editor, display of the drawn result, selection by Shift, up and down keys.
