@@ -1,4 +1,4 @@
-use functor_defs::{Class, Defs};
+use functor_defs::Defs;
 use functor_prim::Span;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -18,7 +18,6 @@ pub struct Editor {
     pub text: String,
     pub caret: usize,
     pub sel: Option<Span>,
-    pub on_space: bool,
     defs: Defs,
     undo: Vec<(String, usize)>,
 }
@@ -35,7 +34,6 @@ impl Editor {
             text: text.to_string(),
             caret: text.len(),
             sel: None,
-            on_space: false,
             defs,
             undo: Vec::new(),
         }
@@ -252,7 +250,7 @@ impl Editor {
             self.caret = at + 1;
             return;
         }
-        if c == ' ' && self.on_space {
+        if c == ' ' {
             let u = self.unit_before(at);
             let body = self.text[u..at].to_string();
             if !body.is_empty() && self.defs.errors(&body).is_empty() {
@@ -265,47 +263,6 @@ impl Editor {
                     return;
                 }
                 self.splice(at, at, " ");
-                self.caret = at + 1;
-                return;
-            }
-        }
-        if let Some(class) = self.defs.anchor_def(c).filter(|_| !self.on_space) {
-            let u = self.unit_before(at);
-            self.splice(at, at, &c.to_string());
-            self.caret = at + c.len_utf8();
-            self.save();
-            let body = &self.text[u..at].to_string();
-            let (new, caret_back) = match class {
-                Class::Unit => {
-                    let left = if body.is_empty() {
-                        SLOT.to_string()
-                    } else if whole_pair(body) {
-                        body.clone()
-                    } else {
-                        format!("({body})")
-                    };
-                    (format!("({left}{c}{SLOT})"), 4)
-                }
-                _ => {
-                    let left = if body.is_empty() {
-                        SLOT.to_string()
-                    } else if self.is_bare(body) {
-                        format!("({body})")
-                    } else {
-                        body.clone()
-                    };
-                    (format!("{left}{c}{SLOT}"), 3)
-                }
-            };
-            self.splice(u, at + c.len_utf8(), &new);
-            self.caret = u + new.len() - caret_back;
-            return;
-        }
-        if c == ' ' {
-            let u = self.unit_before(at);
-            let body = self.text[u..at].to_string();
-            if !body.is_empty() && self.takes_input(&body) {
-                self.splice(at, at, SLOT);
                 self.caret = at + 1;
                 return;
             }
@@ -339,10 +296,6 @@ impl Editor {
         let d = &self.defs;
         let with = format!("{body}{SLOT}");
         d.errors(&with).is_empty() && d.read(&with).row.len() <= d.read(body).row.len()
-    }
-
-    fn is_bare(&self, body: &str) -> bool {
-        !self.defs.is_object_text(body)
     }
 
     fn unit_before(&self, at: usize) -> usize {
@@ -452,10 +405,6 @@ impl Editor {
             self.caret = a;
         }
     }
-}
-
-fn whole_pair(s: &str) -> bool {
-    s.starts_with('(') && match_close(s, 0) == Some(s.len())
 }
 
 fn match_close(t: &str, open: usize) -> Option<usize> {

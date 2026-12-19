@@ -69,11 +69,6 @@ pub unsafe extern "C" fn key(ptr: *const u8, len: usize) {
 }
 
 #[no_mangle]
-pub extern "C" fn set_on_space(on: u32) {
-    with(|e| e.on_space = on != 0);
-}
-
-#[no_mangle]
 pub extern "C" fn seek(at: usize) {
     with(|e| e.seek(at));
 }

@@ -12,23 +12,22 @@ fn at(e: &Editor) -> String {
 #[test]
 fn slash_6_3() {
     let mut e = ed();
-    e.type_str("a/");
-    assert_eq!(at(&e), "((a)/(|()))");
-    e.type_str("b");
-    assert_eq!(at(&e), "((a)/(b|))");
+    e.type_str("a/b ");
+    assert_eq!(at(&e), "((a)/(b)) |");
     assert!(e.defs().errors(&e.text).is_empty());
+    let mut e = ed();
+    e.type_str("a/(");
+    assert_eq!(at(&e), "a/(|())");
 }
 
 #[test]
 fn script_6_3() {
     let mut e = ed();
-    e.type_str("x^");
-    assert_eq!(at(&e), "(x)^(|())");
-    e.type_str("2");
-    assert_eq!(at(&e), "(x)^(2|)");
+    e.type_str("x^2 ");
+    assert_eq!(e.text, "(x)^(2) ");
     let mut e = ed();
-    e.type_str("lim_n");
-    assert_eq!(e.text, "lim_(n)");
+    e.type_str("lim_n ");
+    assert_eq!(e.text, "lim_(n) ");
 }
 
 #[test]
@@ -75,19 +74,22 @@ fn function_waits_for_space_or_bracket() {
 #[test]
 fn undo_takes_back_only_the_auto_change() {
     let mut e = ed();
-    e.type_str("a/");
+    e.type_str("a/b ");
+    e.key(Key::Undo);
+    assert_eq!(at(&e), "a/b|");
     e.key(Key::Undo);
     assert_eq!(at(&e), "a/|");
-    e.key(Key::Undo);
-    assert_eq!(at(&e), "a|");
 }
 
 #[test]
 fn delete_last_unit_leaves_empty_6_3() {
     let mut e = ed();
-    e.type_str("x^2");
+    e.type_str("x^2 ");
+    e.key(Key::Left);
+    e.key(Key::Left);
+    assert_eq!(at(&e), "(x)^(2|) ");
     e.key(Key::Backspace);
-    assert_eq!(at(&e), "(x)^(|())");
+    assert_eq!(at(&e), "(x)^(|()) ");
     e.key(Key::Backspace);
     assert_eq!(e.sel.map(|s| &e.text[s.start..s.end]), Some("(())"));
 }
@@ -147,7 +149,6 @@ fn random_keys_keep_caret_on_stops() {
     let mut seed: u64 = 11;
     for round in 0..300 {
         let mut e = ed();
-        e.on_space = round % 2 == 1;
         for _ in 0..40 {
             seed = seed
                 .wrapping_mul(6364136223846793005)
@@ -168,10 +169,8 @@ fn bracket_after_function_opens_its_box() {
     e.type_str("f(x");
     assert_eq!(at(&e), "f(x|)");
     let mut e = ed();
-    e.type_str("sin^2");
-    e.key(Key::Right);
-    e.type_str("(x");
-    assert_eq!(e.text, "sin^(2)(x)");
+    e.type_str("sin^2(x");
+    assert_eq!(e.text, "sin^2(x)");
     let mut e = ed();
     e.type_str("y(x");
     assert_eq!(e.text, "y(x).p");
@@ -186,17 +185,15 @@ fn close_bracket_moves_out_6_3() {
     e.type_str("(a)");
     assert_eq!(at(&e), "(a)|.p");
     let mut e = ed();
-    e.type_str("x^)");
-    assert_eq!(at(&e), "(x)^(())|");
+    e.type_str("a/()");
+    assert_eq!(at(&e), "a/(())|");
     let mut e = ed();
-    e.type_str("x^2)+1");
-    assert_eq!(e.text, "(x)^(2)+1");
+    e.type_str("x^(2 + 1) + y");
+    assert_eq!(e.text, "(x)^(2 + 1) + y");
 }
 
 fn sp() -> Editor {
-    let mut e = ed();
-    e.on_space = true;
-    e
+    ed()
 }
 
 #[test]
