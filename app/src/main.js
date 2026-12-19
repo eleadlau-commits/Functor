@@ -28,15 +28,14 @@ const store = {
 };
 
 const PANELS = {
-  notepad: { name: "Notepad", main: true },
-  writer: { name: "Writer", main: true },
-  source: { name: "Short source", main: true },
-  page: { name: "Page view" },
-  problems: { name: "Errors and warnings" },
-  find: { name: "Find" },
-  symbols: { name: "Symbol builder" },
-  std: { name: "Compiled source" },
-  reference: { name: "Reference" },
+  notepad: { name: "Notepad", short: "Notepad", main: true },
+  writer: { name: "Writer", short: "Writer", main: true },
+  source: { name: "Short source", short: "Source", main: true },
+  page: { name: "Page view", short: "Page" },
+  problems: { name: "Errors and warnings", short: "Errors" },
+  find: { name: "Find", short: "Find" },
+  symbols: { name: "Symbol builder", short: "Symbols" },
+  std: { name: "Compiled source", short: "Compiled" },
 };
 const OLD_KIND = { search: "find", spelling: "find", stdedit: "std" };
 
@@ -209,16 +208,6 @@ function renderStatus() {
   $("#st-right").innerHTML = `<button id="st-counts" class="${e ? "bad" : w ? "warn" : "ok"}" aria-label="Show errors and warnings"><span class="e">✕ ${e}</span> <span class="w">⚠ ${w}</span></button>`;
 }
 
-function paneTools(kind) {
-  const src = app.bars["src-" + kind];
-  if (kind === "notepad" || kind === "writer")
-    return `<button class="chip" data-tool="src" data-k="${kind}" aria-pressed="${!!src}" title="Show the short source under the maths you edit">Maths source</button><select class="chip" data-tool="lang" aria-label="Spelling language"><option value="en-GB"${app.settings.lang === "en-GB" ? " selected" : ""}>English (UK)</option><option value="en-US"${app.settings.lang === "en-US" ? " selected" : ""}>English (US)</option></select>`;
-  if (kind === "page") return `<button class="chip" data-tool="pdf" title="Print or save as PDF">Print</button>`;
-  if (kind === "std") return `<span class="chip-note" id="std-state">${store.get("std", null) ? "Std changed" : "Std as shipped"}</span><button class="chip" data-tool="std-reset" title="Go back to the standard package that comes with Functor">Reset std</button>`;
-  if (kind === "reference") return `<button class="chip" data-tool="ref-tab" title="Open the reference in a new browser tab">Open in a tab</button>`;
-  return "";
-}
-
 function shown() {
   return app.layout.cols.flatMap(c => c.rows.map(r => r.panel));
 }
@@ -240,8 +229,7 @@ function tidyLayout() {
 }
 
 function paneHtml(k, closable) {
-  const folded = !!app.bars["fold-" + k];
-  return `<header class="pane-head" data-k="${k}"><span class="grip" title="Drag to move this panel">${ICON.grip}</span><span class="pane-title">${PANELS[k].name}</span><span class="pane-tools">${paneTools(k)}</span><span class="pane-end"><button class="icon ghost" data-fold="${k}" aria-expanded="${!folded}" aria-label="${folded ? "Show" : "Hide"} the bar of ${PANELS[k].name}" title="${folded ? "Show" : "Hide"} this bar">${folded ? ICON.unfold : ICON.fold}</button>${closable ? `<button class="icon ghost" data-close-pane="${k}" aria-label="Close ${PANELS[k].name}" title="Close this panel">${ICON.close}</button>` : ""}</span></header><div class="pane-body" id="pb-${k}"></div>`;
+  return `<div class="pane-tag" data-k="${k}" title="Drag to move ${PANELS[k].name}"><span class="grip">${ICON.grip}</span>${PANELS[k].short}${closable ? `<button class="icon ghost" data-close-pane="${k}" aria-label="Close ${PANELS[k].name}" title="Close">${ICON.close}</button>` : ""}</div><div class="pane-body" id="pb-${k}"></div>`;
 }
 
 function colTemplate() {
@@ -276,7 +264,7 @@ function renderPanes() {
     c.rows.forEach((r, ri) => {
       const k = r.panel;
       const sec = document.createElement("section");
-      sec.className = "pane" + (PANELS[k].main ? " main" : " side") + (app.bars["fold-" + k] ? " folded" : "") + (app.bars["src-" + k] ? " src-on" : "");
+      sec.className = "pane" + (PANELS[k].main ? " main" : " side");
       sec.dataset.k = k;
       sec.dataset.c = ci;
       sec.dataset.r = ri;
@@ -358,7 +346,7 @@ function placePanel(k, z) {
 function renderVList() {
   const on = new Set(shown());
   $("#vlist").innerHTML = Object.entries(PANELS)
-    .map(([k, v]) => `<button class="vchip${on.has(k) ? " on" : ""}${v.main ? " is-main" : ""}" data-vchip="${k}" title="${on.has(k) ? "Drag to move, click to hide" : "Drag into the layout, or click to add"}">${v.name}</button>`)
+    .map(([k, v]) => `<button class="vchip${on.has(k) ? " on" : ""}${v.main ? " is-main" : ""}" data-vchip="${k}" title="${v.name}: ${on.has(k) ? "drag to move, click to hide" : "drag into place, or click to add"}">${v.short}</button>${k === "source" ? '<span class="vsep"></span>' : ""}`)
     .join("");
 }
 
@@ -372,7 +360,6 @@ function mountPanel(kind, el) {
   } else if (kind === "symbols") mountSymbols(el);
   else if (kind === "std") mountStd(el);
   else if (kind === "find") mountFind(el);
-  else if (kind === "reference") el.innerHTML = `<iframe class="ref-frame" src="reference.html" title="Functor reference"></iframe>`;
   refreshPanel(kind);
 }
 
@@ -403,17 +390,18 @@ function det(key, title, body, open = true, extra = "") {
 }
 
 function mountStd(el) {
-  el.innerHTML = `<div class="stdp"><p class="hint">Everything this file loads, as lines of Functor. Fold a list with its arrow.</p>${det("mine", "Definitions in this file", '<div id="std-mine"></div>')}${det(
+  el.innerHTML = `<div class="stdp">${det("mine", "This file", '<div id="std-mine"></div>')}${det(
     "stdlines",
-    "Standard package (std)",
-    '<p class="hint">Every file loads these lines first. You can edit them here: a change counts for all your files on this computer. Fold or open a section with the arrows at the left.</p><div id="std-diags"></div><div class="stde-ed"></div>'
-  )}${det("long", "Compiled maths (long source)", '<div id="std-long"></div>', false)}</div>`;
+    "Standard package",
+    '<div class="stdbar"><span class="hint">Loaded before every file. A change counts for all your files on this computer.</span><span id="std-state" class="chip-note"></span><button class="chip" data-tool="std-reset" title="Go back to the standard package that comes with Functor">Reset</button></div><div id="std-diags"></div><div class="stde-ed"></div>'
+  )}${det("long", "Long source", '<div id="std-long"></div>', false)}</div>`;
   const v = newSource(el.querySelector(".stde-ed"), core.std(), () => {
     clearTimeout(mountStd.t);
     mountStd.t = setTimeout(applyStd, 350);
   }, sectionFolding, "Standard package");
   app.views.stdlines = v;
   foldAll(v);
+  $("#std-state").textContent = store.get("std", null) ? "Changed" : "As shipped";
 }
 
 function refreshStd() {
@@ -462,7 +450,7 @@ function applyStd(text = app.views.stdlines ? app.views.stdlines.state.doc.toStr
   const diags = core.setStd(same ? "" : text);
   store.set("std", same ? null : text);
   const st = document.getElementById("std-state");
-  if (st) st.textContent = same ? "Std as shipped" : "Std changed";
+  if (st) st.textContent = same ? "As shipped" : "Changed";
   const box = document.getElementById("std-diags");
   if (box) box.innerHTML = diags.length ? `<ul class="probs">${diags.map(d => `<li><span class="e">Line ${d.line}: ${esc(d.text)}</span></li>`).join("")}</ul>` : "";
   if (quiet) return;
@@ -608,24 +596,57 @@ function insertText(s) {
 
 let symField = null;
 const UNIT_PARTS = [
-  ["Letter form", [["blackboard", ".alphabet(bb)"], ["fraktur", ".alphabet(frak)"], ["script", ".alphabet(script)"], ["bold", ".alphabet(bold)"], ["upright", ".alphabet(up)"]]],
-  ["Shape", [["turn 90°", ".deform(turn,90)"], ["flip", ".deform(flip,x)"], ["wide", ".deform(wide,2)"], ["slant", ".deform(slant,15)"], ["clip half", ".clip(right,50)"], ["fill", ".fill"]]],
-  ["Place", [["sup", ".attach(sup,())"], ["sub", ".attach(sub,())"], ["over", ".attach(over,())"], ["under", ".attach(under,())"], ["mark on top", ".attach(top,hat)"], ["circle around", ".attach(around,circle,fit)"]]],
-  ["Structure", [["role: relation", ".role(rel)"], ["role: operator", ".role(bin)"], ["role: large", ".role(large)"], ["drawn brackets", ".p"]]],
+  ["letter", "Letter", "How the base letter is drawn. Pick one.", [["blackboard", ".alphabet(bb)"], ["fraktur", ".alphabet(frak)"], ["script", ".alphabet(script)"], ["bold", ".alphabet(bold)"], ["upright", ".alphabet(up)"]]],
+  ["shape", "Shape", "Change the glyph itself.", [["turn 90°", ".deform(turn,90)"], ["flip", ".deform(flip,x)"], ["wide", ".deform(wide,2)"], ["slant", ".deform(slant,15)"], ["half", ".clip(right,50)"], ["filled", ".fill"]]],
+  ["parts", "Parts", "Put a box next to it. Type into the box after you add it.", [["power", ".attach(sup,())"], ["index", ".attach(sub,())"], ["above", ".attach(over,())"], ["below", ".attach(under,())"], ["hat", ".attach(top,hat)"], ["circle", ".attach(around,circle,fit)"], ["brackets", ".p"]]],
+  ["role", "Role", "How it is spaced in a formula. Pick one, or none for a plain symbol.", [["relation", ".role(rel)"], ["operator", ".role(bin)"], ["large", ".role(large)"]]],
 ];
+const ONE_OF = { letter: "alphabet", role: "role" };
+
+function splitChain(src) {
+  let depth = 0, start = -1;
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (c === "(") depth++;
+    else if (c === ")") depth--;
+    else if (c === "." && depth === 0 && /[A-Za-z]/.test(src[i + 1] || "")) {
+      start = i;
+      break;
+    }
+  }
+  if (start < 0) return { base: src, ops: [] };
+  const rest = src.slice(start);
+  const out = [];
+  depth = 0;
+  let from = 0;
+  for (let i = 1; i <= rest.length; i++) {
+    const c = rest[i];
+    if (c === "(") depth++;
+    else if (c === ")") depth--;
+    if (i === rest.length || (c === "." && depth === 0 && /[A-Za-z]/.test(rest[i + 1] || ""))) {
+      out.push(rest.slice(from, i));
+      from = i;
+    }
+  }
+  return { base: src.slice(0, start), ops: out };
+}
 
 function mountSymbols(el) {
-  const parts = UNIT_PARTS.map(([g, xs]) => `<div class="ugroup"><span>${g}</span>${xs.map(([n, t]) => `<button class="chip ubtn" data-unit="${esc(t)}" title="Add ${esc(t)}">${esc(n)}</button>`).join("")}</div>`).join("");
+  const parts = UNIT_PARTS.map(([id, g, help, xs]) => `<div class="ugroup" data-group="${id}"><div class="uhead"><b>${g}</b><span>${help}</span></div><div class="ubtns">${xs.map(([n, t]) => `<button class="ubtn" data-unit="${esc(t)}" title="${esc(t)}" aria-pressed="false">${esc(n)}</button>`).join("")}</div></div>`).join("");
   el.innerHTML = `<div class="symp">${det(
+    "sb-find",
+    "Find",
+    `<input id="sym-q" class="field" type="search" placeholder="Find a symbol, for example arrow or hat" aria-label="Find a symbol"><p class="hint">Click a result to put it in the text at the caret.</p><div id="sym-pal" class="pal"></div>`
+  )}${det(
     "sb-build",
-    "Build a unit",
-    `<p class="hint">Type the short source, or add parts to the unit with the buttons. A space finishes each unit.</p><div id="sym-field" class="sym-field" tabindex="-1"></div><div class="units">${parts}</div><div class="row"><button id="sym-insert">Insert in the text</button><button id="sym-to-def">Define it…</button><button id="sym-clear">Clear</button></div><div id="sym-long" class="mono"></div>`
+    "Build",
+    `<div class="symcard"><div id="sym-field" class="sym-field" tabindex="-1"></div><div id="sym-chain" class="chain" aria-label="The parts of the unit"></div></div><div class="units">${parts}</div><div class="row"><button id="sym-insert" class="primary" title="Put the unit in the text at the caret">Insert</button><button id="sym-to-def" title="Give this unit a short name">Save as a name…</button><button id="sym-clear" class="ghost" title="Go back to a plain x">Start again</button></div><div id="sym-long" class="mono"></div>`
   )}${det(
     "sb-def",
-    "Define a new symbol or type",
-    `<form id="def-form" class="defform" onsubmit="return false"><label>Kind <select name="kind"><option value="sym">sym: a short form</option><option value="type">type: a list of members</option></select></label><label><span id="def-left-l">Short form</span> <input name="left" placeholder="for example ?a.q or csum" autocomplete="off" spellcheck="false"></label><label>Meaning <input name="meaning" placeholder="optional, for example a circled sum" autocomplete="off"></label><label><span id="def-right-l">Stands for</span> <input name="right" placeholder="for example ?a.attach(top,dot)" autocomplete="off" spellcheck="false"></label></form><pre id="def-line" class="mono"></pre><div id="def-check"></div><div class="row"><button id="def-add" class="primary" disabled>Add to the file</button></div>`,
+    "Save as a name",
+    `<form id="def-form" class="defform" onsubmit="return false"><div class="kinds" role="radiogroup" aria-label="Kind of name"><label class="kind"><input type="radio" name="kind" value="sym" checked><b>Symbol</b><span>A short name for a longer source.</span></label><label class="kind"><input type="radio" name="kind" value="type"><b>Group</b><span>A name for a list of members.</span></label></div><label><span id="def-left-l">Name</span><input name="left" autocomplete="off" spellcheck="false"></label><label><span id="def-right-l">Stands for</span><input name="right" autocomplete="off" spellcheck="false"></label><label><span>Meaning</span><input name="meaning" placeholder="optional, read aloud by screen readers" autocomplete="off"></label></form><div class="defout"><pre id="def-line" class="mono"></pre><div id="def-check"></div></div><div class="row"><button id="def-add" class="primary" disabled>Add to the file</button></div>`,
     false
-  )}${det("sb-pal", "Palette", `<input id="sym-q" type="search" placeholder="Filter names, for example arrow or hat" aria-label="Filter the palette"><div id="sym-pal" class="pal"></div>`)}</div>`;
+  )}</div>`;
   const host = el.querySelector("#sym-field");
   const start = src => {
     symField = new MathField(host, {
@@ -636,9 +657,11 @@ function mountSymbols(el) {
         el.querySelector("#sym-long").textContent = s.pure_long ? "Long source: " + s.pure_long : "";
         el.dataset.src = text;
         store.set("symbol", text);
+        renderChain(el);
       },
       onExit: () => {},
     });
+    renderChain(el);
   };
   host.addEventListener("pointerdown", e => {
     if (host.classList.contains("mf")) return;
@@ -654,26 +677,56 @@ function mountSymbols(el) {
   checkDef();
 }
 
+function renderChain(el) {
+  const c = el.querySelector("#sym-chain");
+  if (!c) return;
+  const { base, ops } = splitChain(el.dataset.src || "");
+  const name = t => UNIT_PARTS.flatMap(g => g[3]).find(x => x[1] === t)?.[0];
+  c.innerHTML = `<span class="cbase" title="The base">${esc(base.trim() || "empty")}</span>${ops.map((o, i) => `<span class="cop" title="${esc(name(o) || "")}"><code>${esc(o)}</code><button class="icon" data-rmop="${i}" aria-label="Remove ${esc(o)}" title="Remove">${ICON.close}</button></span>`).join("")}`;
+  const on = new Set(ops);
+  el.querySelectorAll("[data-unit]").forEach(b => b.setAttribute("aria-pressed", on.has(b.dataset.unit) ? "true" : "false"));
+}
+
+function setSym(src) {
+  const el = document.getElementById("pb-symbols");
+  if (!el) return;
+  el.dataset.src = src;
+  store.set("symbol", src);
+  if (symField && document.querySelector("#sym-field.mf")) symStart(src);
+  else drawSym(el);
+}
+
 function drawSym(el) {
   core.setDefs(defLines(tab().text));
   const host = el.querySelector("#sym-field");
   const d = core.draw(el.dataset.src || "", true);
-  host.innerHTML = `<div class="mf-draw">${d.svg}</div><div class="hint">${d.errors.length ? esc(d.errors.join(" ")) : "Click to edit"}</div>`;
+  host.innerHTML = `<div class="mf-draw">${d.svg}</div><div class="hint">${d.errors.length ? esc(d.errors.join(" ")) : "Click to type the base"}</div>`;
   el.querySelector("#sym-long").textContent = el.dataset.src ? "Long source: " + core.long(el.dataset.src) : "";
+  renderChain(el);
 }
 
 function addUnitPart(t) {
   const el = document.getElementById("pb-symbols");
   if (!el) return;
-  let src = (el.dataset.src || "").trimEnd();
-  if (!src) src = "x";
-  if (/[ +\-=,;]/.test(src) && !/^\(.*\)$/.test(src) && t.startsWith(".")) src = `(${src})`;
+  let { base, ops } = splitChain((el.dataset.src || "").trimEnd());
+  if (!base.trim()) base = "x";
+  if (ops.includes(t)) return setSym(base + ops.filter(o => o !== t).join(""));
+  const group = UNIT_PARTS.find(g => g[3].some(x => x[1] === t))?.[0];
+  if (ONE_OF[group]) ops = ops.filter(o => !o.startsWith("." + ONE_OF[group] + "("));
+  if (/[ +\-=,;]/.test(base.trim()) && !/^\(.*\)$/.test(base.trim())) base = `(${base.trim()})`;
   const glyphOp = /^\.(alphabet|deform|clip|fill|join)\b/.test(t);
-  const later = src.search(/\.(attach|role|connect|grid|align|p\b|hat|bar|vec|dot)/);
-  el.dataset.src = glyphOp && later > 0 ? src.slice(0, later) + t + src.slice(later) : src + t;
-  store.set("symbol", el.dataset.src);
-  if (symField && document.querySelector("#sym-field.mf")) symStart(el.dataset.src);
-  else drawSym(el);
+  const at = glyphOp ? ops.findIndex(o => !/^\.(alphabet|deform|clip|fill|join)\b/.test(o)) : -1;
+  if (at >= 0) ops.splice(at, 0, t);
+  else ops.push(t);
+  setSym(base + ops.join(""));
+}
+
+function removeUnitPart(i) {
+  const el = document.getElementById("pb-symbols");
+  if (!el) return;
+  const { base, ops } = splitChain(el.dataset.src || "");
+  ops.splice(i, 1);
+  setSym(base + ops.join(""));
 }
 
 function defLine() {
@@ -691,16 +744,16 @@ function checkDef() {
   const f = document.getElementById("def-form");
   if (!f) return;
   const type = f.kind.value === "type";
-  $("#def-left-l").textContent = type ? "Type name" : "Short form";
+  $("#def-left-l").textContent = type ? "Group name" : "Name";
   $("#def-right-l").textContent = type ? "Members" : "Stands for";
-  f.left.placeholder = type ? "for example vec" : "for example ?a.q or csum";
+  f.left.placeholder = type ? "for example vec" : "csum, or ?a.q to take an input";
   f.right.placeholder = type ? "for example u, v, w" : "for example ?a.attach(top,dot)";
   const d = defLine();
   const out = $("#def-check");
   const add = $("#def-add");
   $("#def-line").textContent = d ? d.line : "";
   if (!d) {
-    out.innerHTML = '<p class="hint">Fill in the two sides. The check runs as you type.</p>';
+    out.innerHTML = `<p class="hint">${type ? "Other names can then match any member with ?a:NAME." : "Write ?a where the name takes an input. The check runs as you type."}</p>`;
     add.disabled = true;
     return;
   }
@@ -771,9 +824,9 @@ function refreshPalette() {
     return `<button class="g" data-ins="${esc(g)}" title="${esc(g)}">${d.errors.length ? esc(g) : d.svg}<span>${esc(g)}</span></button>`;
   };
   el.innerHTML =
-    (mine.length ? det("pal-mine", `Your definitions <i>${mine.length}</i>`, `<div class="forms">${mine.map(m => form({ form: m })).join("")}</div>`) : "") +
-    det("pal-forms", `Forms from the std <i>${defs.length}</i>`, `<div class="forms">${defs.slice(0, 200).map(form).join("")}</div>`, !!q) +
-    det("pal-glyphs", `Glyph names <i>${glyphs.length}</i>`, `<div class="glyphs">${(q || app.bars["open-pal-glyphs"] ? glyphs.slice(0, 240) : []).map(glyph).join("")}</div>`, !!q);
+    (mine.length ? det("pal-mine", `In this file <i>${mine.length}</i>`, `<div class="forms">${mine.map(m => form({ form: m })).join("")}</div>`) : "") +
+    det("pal-forms", `From the std <i>${defs.length}</i>`, `<div class="forms">${defs.slice(0, 200).map(form).join("")}</div>`, !!q) +
+    det("pal-glyphs", `Glyphs <i>${glyphs.length}</i>`, `<div class="glyphs">${(q || app.bars["open-pal-glyphs"] ? glyphs.slice(0, 240) : []).map(glyph).join("")}</div>`, !!q);
 }
 
 let spell = null;
@@ -892,6 +945,12 @@ function openDialog(id) {
   if (f) f.focus();
 }
 
+function openRef() {
+  const f = $("#ref-frame");
+  if (!f.getAttribute("src")) f.setAttribute("src", "reference.html");
+  openDialog("dlg-ref");
+}
+
 function closeDialogs() {
   for (const d of document.querySelectorAll(".dlg")) d.hidden = true;
   $("#scrim").hidden = true;
@@ -912,7 +971,7 @@ const KEEP = [
   ["Export options", () => openDialog("dlg-export")],
   ["Print", () => printPage()],
   ["Keyboard keys", () => openDialog("dlg-help")],
-  ["Reference", () => ensurePanel("reference")],
+  ["Reference", openRef],
   ["Edit the standard package", () => ensurePanel("std")],
   ["Find: search, spelling and contents", () => ensurePanel("find")],
   ["Symbol builder", () => ensurePanel("symbols")],
@@ -1104,12 +1163,6 @@ function bind() {
       $("#qs-in").value = "";
       return KEEP[+el.dataset.keep][1]();
     }
-    if (el.dataset.fold) {
-      const k = "fold-" + el.dataset.fold;
-      app.bars[k] = !app.bars[k];
-      store.set("bars", app.bars);
-      return renderPanes();
-    }
     if (el.dataset.closePane !== undefined) return closePanel(el.dataset.closePane);
     if (el.dataset.vchip) {
       if (vchipDragged) return;
@@ -1121,6 +1174,7 @@ function bind() {
       return ensurePanel(k);
     }
     if (el.dataset.unit) return addUnitPart(el.dataset.unit);
+    if (el.dataset.rmop !== undefined) return removeUnitPart(+el.dataset.rmop);
     if (el.id === "sym-to-def") {
       const d = document.querySelector('[data-sec="sb-def"]');
       if (d) d.open = true;
@@ -1133,15 +1187,7 @@ function bind() {
       return;
     }
     if (el.id === "def-add") return addDefToFile();
-    if (el.dataset.tool === "src") {
-      const k = "src-" + el.dataset.k;
-      app.bars[k] = !app.bars[k];
-      store.set("bars", app.bars);
-      el.setAttribute("aria-pressed", String(app.bars[k]));
-      el.closest(".pane").classList.toggle("src-on", app.bars[k]);
-      return;
-    }
-    if (el.dataset.tool === "pdf" || el.id === "pdf") return printPage();
+    if (el.id === "pdf") return printPage();
     if (el.dataset.tool === "std-reset") {
       const d = core.stdDefault();
       const sv = app.views.stdlines;
@@ -1157,7 +1203,6 @@ function bind() {
       if (h && sc) sc.scrollBy({ top: h.getBoundingClientRect().top - sc.getBoundingClientRect().top - 40, behavior: "smooth" });
       return;
     }
-    if (el.dataset.tool === "ref-tab") return window.open("reference.html", "_blank", "noopener");
     if (el.dataset.hit !== undefined) {
       app.search.at = +el.dataset.hit;
       return goHit();
@@ -1168,7 +1213,7 @@ function bind() {
       if (s.trim()) insertText(`$${s}$`);
       return;
     }
-    if (el.id === "sym-clear") return symStart && symStart("");
+    if (el.id === "sym-clear") return setSym("x");
     if (el.dataset.line !== undefined && (el.tagName === "BUTTON" || el.closest(".page"))) {
       const at = el.dataset.at;
       return jumpLine(+el.dataset.line, at !== undefined ? [+at, +at + +el.dataset.len] : null);
@@ -1198,7 +1243,7 @@ function bind() {
       if (m === "saveas") save(true);
       if (m === "settings") openDialog("dlg-settings");
       if (m === "help") openDialog("dlg-help");
-      if (m === "reference") ensurePanel("reference");
+      if (m === "reference") openRef();
       if (m === "x-fn") doExport("fn");
       if (m === "x-html") doExport("html");
       if (m === "x-opts") openDialog("dlg-export");
@@ -1213,7 +1258,6 @@ function bind() {
   $("#scrim").addEventListener("click", closeDialogs);
   document.addEventListener("change", e => {
     const s = e.target;
-    if (s.dataset.tool === "lang") setLang(s.value);
     if (s.id === "set-theme") setTheme(s.value);
     if (s.id === "set-lang") setLang(s.value);
     if (s.id === "set-size") setSize(+s.value);
@@ -1437,7 +1481,7 @@ function bindLayout() {
   const inside = (b, x, y) => x >= b[0] && x <= b[0] + b[2] && y >= b[1] && y <= b[1] + b[3];
   document.addEventListener("pointerdown", e => {
     if (e.button !== 0) return;
-    const h = e.target.closest(".pane-head");
+    const h = e.target.closest(".pane-tag");
     const chip = e.target.closest("[data-vchip]");
     if (chip) mv = { k: chip.dataset.vchip, chip, x: e.clientX, y: e.clientY, on: false, zone: null, id: e.pointerId };
     else if (h && !e.target.closest("button, select, input")) mv = { k: h.dataset.k, x: e.clientX, y: e.clientY, on: false, zone: null, id: e.pointerId };

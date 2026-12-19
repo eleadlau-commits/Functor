@@ -11,18 +11,19 @@ The app has three editors of the same text, and other panels. Keep at least one 
 | Notepad | The text as you type it, with the maths drawn. |
 | Writer | The text with its look: headings, bold, blocks. The marks are hidden. |
 | Short source | The text with line numbers and colours. |
-| Page view | The pages as they print. A bar at the top shows the current section. |
-| Errors and warnings | The problems, by line. |
+| Page | The pages as they print. A bar at the top shows the current section. |
+| Errors | The errors and warnings, by line. |
 | Find | Search, the contents of the file and spelling. |
-| Symbol builder | Build a unit from parts, define a new `sym` or `type` and check it, and the palette. |
-| Compiled source | The definitions of the file, the standard package and the long source of each formula. You can edit the standard package here. A change counts for all your files on this computer. Reset std goes back to the std of Functor. |
-| Reference | This reference. |
+| Symbols | Find: search the names of the std, of the file and of the glyphs. Build: start from a base and add a letter form, a shape, parts and a role. Each change shows as a chip that you can remove. Save as a name: make a `sym` or a `type` line, check it and add it to the file. |
+| Compiled | The definitions of the file, the standard package and the long source of each formula. You can edit the standard package here. A change counts for all your files on this computer. Reset std goes back to the std of Functor. |
 
 # Arrange the panels
 
-Press the panel icon at the top right. The top bar then lists all the panels. Click a panel to show or hide it. Drag a panel from the list, or drag a panel by its bar. While you drag, the areas where it can go show on the screen: the top or the bottom of a column, or a new column at an edge. Drop it on the middle of a panel to swap them. Flip L/R changes the left and the right. There are at most three columns and two panels in a column.
+Press the panel icon at the top right. The left part of the top bar then lists all the panels; the right part stays the same. Click a panel to show or hide it. Drag a panel from the list, or drag the tag at the top of a panel. While you drag, the areas where it can go show on the screen: the top or the bottom of a column, or a new column at an edge. Drop it on the middle of a panel to swap them. The flip button changes the left and the right. There are at most three columns and two panels in a column.
 
-Each panel has a bar with its own tools. The arrow folds the bar to a thin line; the arrow stays on the line. Lists in a panel fold with the same arrow.
+Panels have no bar. Their tags show only while you arrange the panels. Lists in a panel fold with the same arrow.
+
+The Reference opens in a window from the Functor menu or the Keep box.
 
 The search bar finds text in the file. Ctrl+F goes to it. Ctrl+K opens the Keep box with all the commands.
 
@@ -33,7 +34,7 @@ The search bar finds text in the file. Ctrl+F goes to it. Ctrl+K opens the Keep 
 | `$` | Starts inline maths. |
 | Ctrl+M | Makes inline maths. |
 | Ctrl+Shift+M | Makes display maths. |
-| Click on maths | Opens it. The Maths source tool on the bar shows the short source under it. |
+| Click on maths | Opens it. |
 | Escape, Enter or `$` | Closes the maths. |
 
 # Keys in the maths field
