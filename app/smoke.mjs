@@ -34,7 +34,7 @@ if (!(await p.textContent("#pb-notepad .cm-content")).includes("::: theorem")) f
 await p.screenshot({ path: shots + "/app-1.png" });
 const m = (await p.$$(".cm-content .np-math"))[0];
 await m.click();
-await p.waitForSelector(".np-edit .mf-src");
+await p.waitForSelector(".np-edit .mf-caret", { state: "attached" });
 if (!(await p.$(".np-edit .mf-caret"))) fail("no caret on the drawing");
 await p.keyboard.press("End");
 await p.keyboard.press("Shift+ArrowLeft");
