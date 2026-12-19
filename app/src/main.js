@@ -3,6 +3,7 @@ import { EditorView } from "@codemirror/view";
 import { load, core, defLines } from "./core.js";
 import { newNotepad, redrawAll } from "./notepad.js";
 import { newSource } from "./source.js";
+import { sectionFolding, foldAll } from "./fold.js";
 import { MathField } from "./mathfield.js";
 import { SAMPLE } from "./sample.js";
 import "./app.css";
@@ -32,32 +33,12 @@ const PANELS = {
   source: { name: "Short source", main: true },
   page: { name: "Page view" },
   problems: { name: "Errors and warnings" },
+  find: { name: "Find" },
   symbols: { name: "Symbol builder" },
   std: { name: "Compiled source" },
-  search: { name: "Search" },
-  spelling: { name: "Spelling" },
   reference: { name: "Reference" },
-  stdedit: { name: "Standard package" },
 };
-
-const POP = ["page", "problems", "std"];
-const POPPED = new URLSearchParams(location.search).get("pop");
-const chan = "BroadcastChannel" in window ? new BroadcastChannel("functor-app") : null;
-
-function popOut(kind) {
-  const u = new URL(location.href);
-  u.search = "?pop=" + kind;
-  const w = window.open(u.href, "functor-" + kind, "popup,width=820,height=900");
-  if (!w) return alertBox("The browser stopped the new window. Allow pop-ups for this page and try again.");
-  const i = app.panes.findIndex(p => p.panel === kind);
-  if (i >= 0 && app.panes.length > 1) closePane(i);
-}
-
-function sendPaper() {
-  if (!chan || POPPED || !app.paper) return;
-  const t = tab();
-  chan.postMessage({ paper: app.paper, std: core.std(), defs: t ? defLines(t.text) : "", name: t ? t.name : "" });
-}
+const OLD_KIND = { search: "find", spelling: "find", stdedit: "std" };
 
 const ICON = {
   fold: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 10 4-4 4 4"/></svg>',
@@ -67,13 +48,13 @@ const ICON = {
 };
 
 const KEYS = [
-  ["Ctrl+K", "Search or run a command"],
+  ["Ctrl+K", "Open the Keep box"],
   ["Ctrl+N", "New tab"],
   ["Ctrl+O", "Open a file"],
   ["Ctrl+S", "Save"],
   ["Ctrl+Shift+S", "Save as"],
   ["Ctrl+W", "Close the tab"],
-  ["Ctrl+F", "Search or run a command"],
+  ["Ctrl+F", "Search this file"],
   ["Ctrl+P", "Print"],
   ["Ctrl+M", "New inline maths"],
   ["Ctrl+Shift+M", "New display maths"],
@@ -87,10 +68,22 @@ const KEYS = [
   ["Ctrl+B / Ctrl+I", "Bold / italic"],
 ];
 
+function loadLayout() {
+  const l = store.get("layout", null);
+  const fix = k => OLD_KIND[k] || k;
+  if (l && Array.isArray(l.cols)) {
+    for (const c of l.cols) for (const r of c.rows) r.panel = fix(r.panel);
+    return l;
+  }
+  const old = store.get("panes", null);
+  if (Array.isArray(old) && old.length) return { cols: old.map(p => ({ w: p.w || 1, rows: [{ panel: fix(p.panel), h: 1 }] })) };
+  return { cols: [{ w: 3, rows: [{ panel: "notepad", h: 1 }] }, { w: 2, rows: [{ panel: "page", h: 1 }] }] };
+}
+
 const app = {
   tabs: [],
   cur: null,
-  panes: store.get("panes", [{ panel: "notepad", w: 3 }, { panel: "page", w: 2 }]),
+  layout: loadLayout(),
   settings: store.get("settings", { theme: "auto", lang: "en-GB", size: 17 }),
   bars: store.get("bars", {}),
   views: {},
@@ -193,9 +186,8 @@ function compileNow() {
   app.paper = core.compile(t.text);
   app.paper.ms = performance.now() - t0;
   renderStatus();
-  for (const p of app.panes) refreshPanel(p.panel);
+  for (const k of shown()) refreshPanel(k);
   if (app.search.q) runSearch(app.search.q, false);
-  sendPaper();
 }
 
 function renderTabs() {
@@ -221,16 +213,48 @@ function paneTools(kind) {
   const src = app.bars["src-" + kind];
   if (kind === "notepad" || kind === "writer")
     return `<button class="chip" data-tool="src" data-k="${kind}" aria-pressed="${!!src}" title="Show the short source under the maths you edit">Maths source</button><select class="chip" data-tool="lang" aria-label="Spelling language"><option value="en-GB"${app.settings.lang === "en-GB" ? " selected" : ""}>English (UK)</option><option value="en-US"${app.settings.lang === "en-US" ? " selected" : ""}>English (US)</option></select>`;
-  const pop = POP.includes(kind) && !POPPED ? `<button class="chip" data-tool="pop" data-k="${kind}" title="Open this panel in its own window">Pop out</button>` : "";
-  if (kind === "page") return `<button class="chip" data-tool="pdf" title="Print or save as PDF">Print</button>${pop}`;
-  if (kind === "problems") return pop;
-  if (kind === "stdedit") return `<span class="chip-note" id="std-state">${store.get("std", null) ? "Changed" : "Default"}</span><button class="chip" data-tool="std-reset" title="Go back to the standard package that comes with Functor">Reset</button>`;
+  if (kind === "page") return `<button class="chip" data-tool="pdf" title="Print or save as PDF">Print</button>`;
+  if (kind === "std") return `<span class="chip-note" id="std-state">${store.get("std", null) ? "Std changed" : "Std as shipped"}</span><button class="chip" data-tool="std-reset" title="Go back to the standard package that comes with Functor">Reset std</button>`;
   if (kind === "reference") return `<button class="chip" data-tool="ref-tab" title="Open the reference in a new browser tab">Open in a tab</button>`;
-  if (kind === "std") return pop;
   return "";
 }
 
+function shown() {
+  return app.layout.cols.flatMap(c => c.rows.map(r => r.panel));
+}
+
+function where(k) {
+  for (const [ci, c] of app.layout.cols.entries()) for (const [ri, r] of c.rows.entries()) if (r.panel === k) return [ci, ri];
+  return null;
+}
+
+function tidyLayout() {
+  const seen = new Set();
+  for (const c of app.layout.cols) c.rows = c.rows.filter(r => PANELS[r.panel] && !seen.has(r.panel) && seen.add(r.panel)).slice(0, 2);
+  app.layout.cols = app.layout.cols.filter(c => c.rows.length).slice(0, 3);
+  if (!shown().some(k => PANELS[k].main)) {
+    if (!app.layout.cols.length) app.layout.cols.push({ w: 3, rows: [] });
+    app.layout.cols[0].rows.unshift({ panel: "notepad", h: 1 });
+    app.layout.cols[0].rows = app.layout.cols[0].rows.slice(0, 2);
+  }
+}
+
+function paneHtml(k, closable) {
+  const folded = !!app.bars["fold-" + k];
+  return `<header class="pane-head" data-k="${k}"><span class="grip" title="Drag to move this panel">${ICON.grip}</span><span class="pane-title">${PANELS[k].name}</span><span class="pane-tools">${paneTools(k)}</span><span class="pane-end"><button class="icon ghost" data-fold="${k}" aria-expanded="${!folded}" aria-label="${folded ? "Show" : "Hide"} the bar of ${PANELS[k].name}" title="${folded ? "Show" : "Hide"} this bar">${folded ? ICON.unfold : ICON.fold}</button>${closable ? `<button class="icon ghost" data-close-pane="${k}" aria-label="Close ${PANELS[k].name}" title="Close this panel">${ICON.close}</button>` : ""}</span></header><div class="pane-body" id="pb-${k}"></div>`;
+}
+
+function colTemplate() {
+  const cs = app.layout.cols;
+  return cs.map((c, i) => `minmax(0,${c.w}fr)${i < cs.length - 1 ? " 6px" : ""}`).join(" ");
+}
+
+function rowTemplate(c) {
+  return c.rows.map((r, i) => `minmax(0,${r.h}fr)${i < c.rows.length - 1 ? " 6px" : ""}`).join(" ");
+}
+
 function renderPanes() {
+  tidyLayout();
   const main = $("#panes");
   const before = {};
   for (const sec of main.querySelectorAll(".pane")) before[sec.dataset.k] = sec.getBoundingClientRect();
@@ -242,68 +266,100 @@ function renderPanes() {
   }
   app.views = {};
   main.innerHTML = "";
-  main.style.gridTemplateColumns = app.panes.map((p, i) => `minmax(0,${p.w}fr)${i < app.panes.length - 1 ? " 6px" : ""}`).join(" ");
-  const closable = app.panes.length > 1;
-  app.panes.forEach((p, i) => {
-    const sec = document.createElement("section");
-    const isMain = PANELS[p.panel].main;
-    const folded = !!app.bars["fold-" + p.panel];
-    sec.className = "pane" + (isMain ? " main" : " side") + (folded ? " folded" : "") + (app.bars["src-" + p.panel] ? " src-on" : "");
-    sec.dataset.i = i;
-    sec.dataset.k = p.panel;
-    sec.setAttribute("aria-label", PANELS[p.panel].name);
-    sec.innerHTML = `<header class="pane-head" data-i="${i}"><span class="grip" title="Drag to move this panel">${ICON.grip}</span><span class="pane-title">${PANELS[p.panel].name}</span><span class="pane-tools">${paneTools(p.panel)}</span><span class="pane-end"><button class="icon ghost" data-fold="${p.panel}" aria-expanded="${!folded}" aria-label="${folded ? "Show" : "Hide"} the bar of ${PANELS[p.panel].name}" title="${folded ? "Show" : "Hide"} this bar">${folded ? ICON.unfold : ICON.fold}</button>${closable ? `<button class="icon ghost" data-close-pane="${i}" aria-label="Close ${PANELS[p.panel].name}" title="Close this panel">${ICON.close}</button>` : ""}</span></header><div class="pane-body" id="pb-${p.panel}"></div>`;
-    main.append(sec);
-    if (i < app.panes.length - 1) {
+  main.style.gridTemplateColumns = colTemplate();
+  const closable = shown().length > 1;
+  app.layout.cols.forEach((c, ci) => {
+    const col = document.createElement("div");
+    col.className = "col";
+    col.dataset.c = ci;
+    col.style.gridTemplateRows = rowTemplate(c);
+    c.rows.forEach((r, ri) => {
+      const k = r.panel;
+      const sec = document.createElement("section");
+      sec.className = "pane" + (PANELS[k].main ? " main" : " side") + (app.bars["fold-" + k] ? " folded" : "") + (app.bars["src-" + k] ? " src-on" : "");
+      sec.dataset.k = k;
+      sec.dataset.c = ci;
+      sec.dataset.r = ri;
+      sec.setAttribute("aria-label", PANELS[k].name);
+      sec.innerHTML = paneHtml(k, closable);
+      col.append(sec);
+      if (ri < c.rows.length - 1) {
+        const h = document.createElement("div");
+        h.className = "hsplit";
+        h.dataset.c = ci;
+        h.setAttribute("role", "separator");
+        col.append(h);
+      }
+    });
+    main.append(col);
+    if (ci < app.layout.cols.length - 1) {
       const s = document.createElement("div");
       s.className = "split";
-      s.dataset.i = i;
+      s.dataset.i = ci;
       s.setAttribute("role", "separator");
       main.append(s);
     }
-    mountPanel(p.panel, sec.querySelector(".pane-body"));
   });
-  if (!POPPED) store.set("panes", app.panes);
-  renderViewBar();
+  for (const sec of main.querySelectorAll(".pane")) mountPanel(sec.dataset.k, sec.querySelector(".pane-body"));
+  store.set("layout", app.layout);
+  renderVList();
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
     for (const sec of main.querySelectorAll(".pane")) {
       const o = before[sec.dataset.k];
       const n = sec.getBoundingClientRect();
       if (o) {
-        if (Math.abs(o.left - n.left) < 1 && Math.abs(o.width - n.width) < 1) continue;
-        sec.animate([{ transform: `translate(${o.left - n.left}px,0)`, clipPath: `inset(0 ${Math.max(0, n.width - o.width)}px 0 0)` }, { transform: "none", clipPath: "inset(0 0 0 0)" }], { duration: 220, easing: "cubic-bezier(.2,.7,.2,1)" });
-      } else sec.animate([{ opacity: 0, transform: "scale(.98)" }, { opacity: 1, transform: "none" }], { duration: 200, easing: "ease-out" });
+        if (Math.abs(o.left - n.left) < 1 && Math.abs(o.top - n.top) < 1 && Math.abs(o.width - n.width) < 1 && Math.abs(o.height - n.height) < 1) continue;
+        sec.animate(
+          [{ transformOrigin: "0 0", transform: `translate(${o.left - n.left}px,${o.top - n.top}px) scale(${o.width / n.width},${o.height / n.height})`, opacity: 0.7 }, { transformOrigin: "0 0", transform: "none", opacity: 1 }],
+          { duration: 240, easing: "cubic-bezier(.2,.8,.2,1)" }
+        );
+      } else sec.animate([{ opacity: 0, transform: "scale(.96)" }, { opacity: 1, transform: "none" }], { duration: 220, easing: "cubic-bezier(.2,.8,.2,1)" });
     }
   }
 }
 
-function mountStd(el) {
-  el.innerHTML = `<div class="stde"><p class="hint">Every file loads these lines first. A change counts for all your files on this computer. A sym or type line in a file wins over a line here.</p><div id="std-diags"></div><div class="stde-ed"></div></div>`;
-  app.views.stdedit = newSource(el.querySelector(".stde-ed"), core.std(), () => {
-    clearTimeout(mountStd.t);
-    mountStd.t = setTimeout(applyStd, 350);
-  });
-}
-
-function applyStd(text = app.views.stdedit ? app.views.stdedit.state.doc.toString() : null, quiet = false) {
-  if (text === null) return;
-  const same = text === core.stdDefault();
-  const diags = core.setStd(same ? "" : text);
-  store.set("std", same ? null : text);
-  const st = document.getElementById("std-state");
-  if (st) st.textContent = same ? "Default" : "Changed";
-  const box = document.getElementById("std-diags");
-  if (box) box.innerHTML = diags.length ? `<ul class="probs">${diags.map(d => `<li><span class="e">Line ${d.line}: ${esc(d.text)}</span></li>`).join("")}</ul>` : "";
-  if (quiet) return;
-  redrawAll([app.views.notepad, app.views.writer]);
-  compileNow();
-}
-
-function closePane(i) {
-  if (app.panes.length < 2) return;
-  const [gone] = app.panes.splice(i, 1);
-  if (!app.panes.some(p => PANELS[p.panel].main)) app.panes[0].panel = gone.panel;
+function closePanel(k) {
+  const w = where(k);
+  if (!w || shown().length < 2) return;
+  app.layout.cols[w[0]].rows.splice(w[1], 1);
   renderPanes();
+}
+
+function placePanel(k, z) {
+  if (z.kind === "swap") {
+    const t = where(z.ref);
+    if (!t || z.ref === k) return;
+    const f = where(k);
+    if (f) app.layout.cols[f[0]].rows[f[1]].panel = z.ref;
+    app.layout.cols[t[0]].rows[t[1]].panel = k;
+    return renderPanes();
+  }
+  const f = where(k);
+  if (f) {
+    if (z.kind === "split" && z.ref === k) return;
+    app.layout.cols[f[0]].rows.splice(f[1], 1);
+    app.layout.cols = app.layout.cols.filter(c => c.rows.length);
+  }
+  const t = where(z.ref);
+  if (!t) {
+    app.layout.cols.push({ w: 2, rows: [{ panel: k, h: 1 }] });
+    return renderPanes();
+  }
+  if (z.kind === "split") {
+    const c = app.layout.cols[t[0]];
+    c.rows.splice(z.pos === "top" ? 0 : c.rows.length, 0, { panel: k, h: 1 });
+  } else if (z.kind === "newcol") {
+    if (app.layout.cols.length >= 3) return renderPanes();
+    app.layout.cols.splice(z.side === "before" ? t[0] : t[0] + 1, 0, { w: 2, rows: [{ panel: k, h: 1 }] });
+  }
+  renderPanes();
+}
+
+function renderVList() {
+  const on = new Set(shown());
+  $("#vlist").innerHTML = Object.entries(PANELS)
+    .map(([k, v]) => `<button class="vchip${on.has(k) ? " on" : ""}${v.main ? " is-main" : ""}" data-vchip="${k}" title="${on.has(k) ? "Drag to move, click to hide" : "Drag into the layout, or click to add"}">${v.name}</button>`)
+    .join("");
 }
 
 function mountPanel(kind, el) {
@@ -314,7 +370,8 @@ function mountPanel(kind, el) {
     const st = t.st && t.st[kind];
     if (st && st.doc.toString() === t.text) app.views[kind].setState(st);
   } else if (kind === "symbols") mountSymbols(el);
-  else if (kind === "stdedit") mountStd(el);
+  else if (kind === "std") mountStd(el);
+  else if (kind === "find") mountFind(el);
   else if (kind === "reference") el.innerHTML = `<iframe class="ref-frame" src="reference.html" title="Functor reference"></iframe>`;
   refreshPanel(kind);
 }
@@ -332,18 +389,106 @@ function refreshPanel(kind) {
           .join("")}</ul>`
       : `<p class="hint">No errors or warnings.</p>`;
   } else if (kind === "std") {
-    const mine = defLines(tab().text);
-    el.innerHTML = `<div class="stdp"><h3>Your definitions</h3>${mine ? `<pre>${esc(mine)}</pre>` : '<p class="hint">This file has no sym or type lines. Add one anywhere, for example <code>sym ?a.q = ?a.attach(top,dot)</code>.</p>'}<h3>Outline</h3>${
-      app.paper.outline.length ? `<ul class="outline">${app.paper.outline.map(h => `<li style="padding-left:${(h.level - 1) * 14}px"><button data-line="${h.line}">${esc(h.text)}</button></li>`).join("")}</ul>` : '<p class="hint">No headings yet.</p>'
-    }<h3>Standard package (std)</h3><p class="hint">Every file loads this first. It is the same file as <code>core/std/math.fn</code>.</p><pre class="std">${esc(core.std())}</pre></div>`;
-  } else if (kind === "search") {
-    el.innerHTML = `<div class="searchp"><input id="sp-q" type="search" placeholder="Search this file" aria-label="Search this file" value="${esc(app.search.q)}"><div id="sp-hits"></div></div>`;
-    renderHits(el.querySelector("#sp-hits"));
-  } else if (kind === "spelling") {
-    runSpelling(el);
+    refreshStd();
+  } else if (kind === "find") {
+    refreshFind();
   } else if (kind === "symbols") {
     refreshPalette();
   }
+}
+
+function det(key, title, body, open = true, extra = "") {
+  const o = app.bars["open-" + key];
+  return `<details class="sec" data-sec="${key}"${(o === undefined ? open : o) ? " open" : ""}><summary>${title}${extra}</summary><div class="sec-body">${body}</div></details>`;
+}
+
+function mountStd(el) {
+  el.innerHTML = `<div class="stdp"><p class="hint">Everything this file loads, as lines of Functor. Fold a list with its arrow.</p>${det("mine", "Definitions in this file", '<div id="std-mine"></div>')}${det(
+    "stdlines",
+    "Standard package (std)",
+    '<p class="hint">Every file loads these lines first. You can edit them here: a change counts for all your files on this computer. Fold or open a section with the arrows at the left.</p><div id="std-diags"></div><div class="stde-ed"></div>'
+  )}${det("long", "Compiled maths (long source)", '<div id="std-long"></div>', false)}</div>`;
+  const v = newSource(el.querySelector(".stde-ed"), core.std(), () => {
+    clearTimeout(mountStd.t);
+    mountStd.t = setTimeout(applyStd, 350);
+  }, sectionFolding, "Standard package");
+  app.views.stdlines = v;
+  foldAll(v);
+}
+
+function refreshStd() {
+  const box = document.getElementById("std-mine");
+  if (!box) return;
+  const t = tab();
+  const mine = defLines(t.text).split("\n").filter(Boolean);
+  box.innerHTML = mine.length
+    ? `<ul class="deflist">${mine.map(l => `<li><code>${esc(l)}</code></li>`).join("")}</ul>`
+    : '<p class="hint">This file has no sym or type lines. Make one in the Symbol builder, or type one anywhere, for example <code>sym ?a.q = ?a.attach(top,dot)</code>.</p>';
+  const lb = document.getElementById("std-long");
+  if (lb && lb.closest("details").open) {
+    core.setDefs(defLines(t.text));
+    const ms = mathsOf(t.text).slice(0, 300);
+    lb.innerHTML = ms.length ? `<table class="longt"><tr><th>Line</th><th>Short</th><th>Long</th></tr>${ms.map(m => `<tr><td><button data-line="${m.line}">${m.line}</button></td><td><code>${esc(m.src)}</code></td><td><code>${esc(core.long(m.src))}</code></td></tr>`).join("")}</table>` : '<p class="hint">No maths yet.</p>';
+  }
+}
+
+function mathsOf(text) {
+  const out = [];
+  let block = null;
+  text.split("\n").forEach((l, i) => {
+    const t = l.trim();
+    if (block) {
+      if (t.startsWith("$$")) block = null;
+      else if (t) out.push({ line: i + 1, src: t });
+      return;
+    }
+    if (t.startsWith("$$")) {
+      const m = t.slice(2).match(/^(.*?)\$\$/);
+      if (m) out.push({ line: i + 1, src: m[1].trim() });
+      else block = true;
+      return;
+    }
+    if (/^(sym|type) /.test(t)) return;
+    const re = /(?<!\\)\$([^$]+)\$/g;
+    let m;
+    while ((m = re.exec(l))) out.push({ line: i + 1, src: m[1].trim() });
+  });
+  return out;
+}
+
+function applyStd(text = app.views.stdlines ? app.views.stdlines.state.doc.toString() : null, quiet = false) {
+  if (text === null) return;
+  const same = text === core.stdDefault();
+  const diags = core.setStd(same ? "" : text);
+  store.set("std", same ? null : text);
+  const st = document.getElementById("std-state");
+  if (st) st.textContent = same ? "Std as shipped" : "Std changed";
+  const box = document.getElementById("std-diags");
+  if (box) box.innerHTML = diags.length ? `<ul class="probs">${diags.map(d => `<li><span class="e">Line ${d.line}: ${esc(d.text)}</span></li>`).join("")}</ul>` : "";
+  if (quiet) return;
+  redrawAll([app.views.notepad, app.views.writer]);
+  compileNow();
+}
+
+function myStdLines() {
+  const mine = store.get("std", null);
+  if (!mine) return [];
+  const base = new Set(core.stdDefault().split("\n").map(l => l.trim()));
+  return mine.split("\n").map(l => l.trim()).filter(l => /^(sym|type) /.test(l) && !base.has(l));
+}
+
+function mountFind(el) {
+  el.innerHTML = `<div class="findp">${det("search", "Search", `<input id="sp-q" type="search" placeholder="Search this file" aria-label="Search this file" value="${esc(app.search.q)}"><div id="sp-hits"></div>`)}${det("outline", "Contents", '<div id="find-outline"></div>')}${det("spell", "Spelling", '<div id="find-spell"></div>', false)}</div>`;
+}
+
+function refreshFind() {
+  const o = document.getElementById("find-outline");
+  if (!o) return;
+  renderHits(document.getElementById("sp-hits"));
+  const ol = app.paper.outline;
+  o.innerHTML = ol.length ? `<ul class="outline">${ol.map(h => `<li style="padding-left:${(h.level - 1) * 14}px"><button data-line="${h.line}">${esc(h.text)}</button></li>`).join("")}</ul>` : '<p class="hint">No headings yet.</p>';
+  const sp = document.getElementById("find-spell");
+  if (sp && sp.closest("details").open) runSpelling(sp);
 }
 
 const PAGE = { w: 794, h: 1123, pad: 94 };
@@ -462,8 +607,25 @@ function insertText(s) {
 }
 
 let symField = null;
+const UNIT_PARTS = [
+  ["Letter form", [["blackboard", ".alphabet(bb)"], ["fraktur", ".alphabet(frak)"], ["script", ".alphabet(script)"], ["bold", ".alphabet(bold)"], ["upright", ".alphabet(up)"]]],
+  ["Shape", [["turn 90°", ".deform(turn,90)"], ["flip", ".deform(flip,x)"], ["wide", ".deform(wide,2)"], ["slant", ".deform(slant,15)"], ["clip half", ".clip(right,50)"], ["fill", ".fill"]]],
+  ["Place", [["sup", ".attach(sup,())"], ["sub", ".attach(sub,())"], ["over", ".attach(over,())"], ["under", ".attach(under,())"], ["mark on top", ".attach(top,hat)"], ["circle around", ".attach(around,circle,fit)"]]],
+  ["Structure", [["role: relation", ".role(rel)"], ["role: operator", ".role(bin)"], ["role: large", ".role(large)"], ["drawn brackets", ".p"]]],
+];
+
 function mountSymbols(el) {
-  el.innerHTML = `<div class="symp"><p class="hint">Build a unit symbol. Type its short source; a space finishes each unit.</p><div id="sym-field" class="sym-field" tabindex="-1"></div><div class="row"><button id="sym-insert">Insert in the text</button><button id="sym-clear">Clear</button></div><div id="sym-long" class="mono"></div><h3>Palette</h3><input id="sym-q" type="search" placeholder="Filter names, for example arrow or hat" aria-label="Filter the palette"><div id="sym-pal" class="pal"></div></div>`;
+  const parts = UNIT_PARTS.map(([g, xs]) => `<div class="ugroup"><span>${g}</span>${xs.map(([n, t]) => `<button class="chip ubtn" data-unit="${esc(t)}" title="Add ${esc(t)}">${esc(n)}</button>`).join("")}</div>`).join("");
+  el.innerHTML = `<div class="symp">${det(
+    "sb-build",
+    "Build a unit",
+    `<p class="hint">Type the short source, or add parts to the unit with the buttons. A space finishes each unit.</p><div id="sym-field" class="sym-field" tabindex="-1"></div><div class="units">${parts}</div><div class="row"><button id="sym-insert">Insert in the text</button><button id="sym-to-def">Define it…</button><button id="sym-clear">Clear</button></div><div id="sym-long" class="mono"></div>`
+  )}${det(
+    "sb-def",
+    "Define a new symbol or type",
+    `<form id="def-form" class="defform" onsubmit="return false"><label>Kind <select name="kind"><option value="sym">sym: a short form</option><option value="type">type: a list of members</option></select></label><label><span id="def-left-l">Short form</span> <input name="left" placeholder="for example ?a.q or csum" autocomplete="off" spellcheck="false"></label><label>Meaning <input name="meaning" placeholder="optional, for example a circled sum" autocomplete="off"></label><label><span id="def-right-l">Stands for</span> <input name="right" placeholder="for example ?a.attach(top,dot)" autocomplete="off" spellcheck="false"></label></form><pre id="def-line" class="mono"></pre><div id="def-check"></div><div class="row"><button id="def-add" class="primary" disabled>Add to the file</button></div>`,
+    false
+  )}${det("sb-pal", "Palette", `<input id="sym-q" type="search" placeholder="Filter names, for example arrow or hat" aria-label="Filter the palette"><div id="sym-pal" class="pal"></div>`)}</div>`;
   const host = el.querySelector("#sym-field");
   const start = src => {
     symField = new MathField(host, {
@@ -484,9 +646,107 @@ function mountSymbols(el) {
     start(el.dataset.src || "");
   });
   el.dataset.src = store.get("symbol", "x.hat");
-  core.setDefs(defLines(tab().text));
-  host.innerHTML = `<div class="mf-draw">${core.draw(el.dataset.src, true).svg}</div><div class="hint">Click to edit</div>`;
+  drawSym(el);
   symStart = start;
+  const f = el.querySelector("#def-form");
+  f.addEventListener("input", checkDef);
+  f.addEventListener("change", checkDef);
+  checkDef();
+}
+
+function drawSym(el) {
+  core.setDefs(defLines(tab().text));
+  const host = el.querySelector("#sym-field");
+  const d = core.draw(el.dataset.src || "", true);
+  host.innerHTML = `<div class="mf-draw">${d.svg}</div><div class="hint">${d.errors.length ? esc(d.errors.join(" ")) : "Click to edit"}</div>`;
+  el.querySelector("#sym-long").textContent = el.dataset.src ? "Long source: " + core.long(el.dataset.src) : "";
+}
+
+function addUnitPart(t) {
+  const el = document.getElementById("pb-symbols");
+  if (!el) return;
+  let src = (el.dataset.src || "").trimEnd();
+  if (!src) src = "x";
+  if (/[ +\-=,;]/.test(src) && !/^\(.*\)$/.test(src) && t.startsWith(".")) src = `(${src})`;
+  const glyphOp = /^\.(alphabet|deform|clip|fill|join)\b/.test(t);
+  const later = src.search(/\.(attach|role|connect|grid|align|p\b|hat|bar|vec|dot)/);
+  el.dataset.src = glyphOp && later > 0 ? src.slice(0, later) + t + src.slice(later) : src + t;
+  store.set("symbol", el.dataset.src);
+  if (symField && document.querySelector("#sym-field.mf")) symStart(el.dataset.src);
+  else drawSym(el);
+}
+
+function defLine() {
+  const f = document.getElementById("def-form");
+  if (!f) return null;
+  const v = Object.fromEntries(new FormData(f));
+  const left = (v.left || "").trim();
+  const right = (v.right || "").trim();
+  if (!left || !right) return null;
+  const m = (v.meaning || "").trim().replace(/"/g, "'");
+  return { kind: v.kind, left, right, line: `${v.kind} ${left}${m ? ` "${m}"` : ""} = ${right}` };
+}
+
+function checkDef() {
+  const f = document.getElementById("def-form");
+  if (!f) return;
+  const type = f.kind.value === "type";
+  $("#def-left-l").textContent = type ? "Type name" : "Short form";
+  $("#def-right-l").textContent = type ? "Members" : "Stands for";
+  f.left.placeholder = type ? "for example vec" : "for example ?a.q or csum";
+  f.right.placeholder = type ? "for example u, v, w" : "for example ?a.attach(top,dot)";
+  const d = defLine();
+  const out = $("#def-check");
+  const add = $("#def-add");
+  $("#def-line").textContent = d ? d.line : "";
+  if (!d) {
+    out.innerHTML = '<p class="hint">Fill in the two sides. The check runs as you type.</p>';
+    add.disabled = true;
+    return;
+  }
+  const file = defLines(tab().text);
+  const errs = core.checkDef(d.line).map(x => ({ e: true, t: x.text }));
+  const warn = [];
+  if (!type && !/^\?/.test(d.left) && /\?/.test(d.left) === false && /[^A-Za-z0-9]/.test(d.left)) warn.push("A short form with signs and no hole is rare. Check that this is what you want.");
+  if (/\?[a-z]+/.test(d.right) && !/\?/.test(d.left)) errs.push({ e: true, t: "The right side has a hole that the left side does not have." });
+  const holesL = new Set(d.left.match(/\?[a-z]+/g) || []);
+  for (const h of d.right.match(/\?[a-z]+/g) || []) if (!holesL.has(h)) errs.push({ e: true, t: `The hole ${h} is not on the left side.` });
+  const fileLefts = file.split("\n").map(l => l.match(/^(?:sym|type) (\S+)/)).filter(Boolean).map(m => m[1]);
+  const stdLefts = core.words().defs.map(x => x.form);
+  if (fileLefts.includes(d.left)) warn.push(`This file already defines ${d.left}. The new line replaces it.`);
+  else if (stdLefts.includes(d.left)) warn.push(`The std already has ${d.left}. Your line will replace the std line in this file.`);
+  let preview = "";
+  if (!errs.length) {
+    core.setDefs(file + "\n" + d.line);
+    const ex = type ? d.right.split(",")[0].trim() : d.left.replace(/\?([a-z]+)(:[a-z]+)?/g, (_, n) => ({ a: "x", b: "y", c: "z", n: "2", x: "t" })[n] || "u");
+    const r = core.draw(ex, true);
+    for (const e of r.errors) errs.push({ e: true, t: `Drawing ${ex}: ${e}` });
+    if (!r.errors.length) preview = `<div class="defprev"><span class="hint">${esc(ex)} draws as</span> <span class="mf-draw">${r.svg}</span></div>`;
+    core.setDefs(file);
+  }
+  out.innerHTML =
+    (errs.length || warn.length
+      ? `<ul class="probs">${errs.map(x => `<li><span class="e">Error: ${esc(x.t)}</span></li>`).join("")}${warn.map(x => `<li><span class="w">Note: ${esc(x)}</span></li>`).join("")}</ul>`
+      : '<p class="hint ok">No problems found.</p>') + preview;
+  add.disabled = errs.length > 0;
+}
+
+function addDefToFile() {
+  const d = defLine();
+  const v = mainView();
+  if (!d || !v) return;
+  const text = v.state.doc.toString();
+  let at = 0;
+  const fm = text.match(/^---\n[\s\S]*?\n---\n/);
+  if (fm) at = fm[0].length;
+  const lines = text.slice(at).split("\n");
+  let k = 0;
+  while (k < lines.length && (lines[k].trim() === "" || /^(sym|type|let) /.test(lines[k].trim()))) k++;
+  let pos = at + lines.slice(0, k).join("\n").length;
+  while (pos > at && text[pos - 1] === "\n" && text[pos - 2] === "\n") pos--;
+  const insert = (pos > at && text[pos - 1] !== "\n" ? "\n" : "") + d.line + "\n";
+  v.dispatch({ changes: { from: pos, insert } });
+  alertBox("Added to the file: " + d.line);
 }
 
 let symStart = null;
@@ -501,17 +761,19 @@ function refreshPalette() {
   if (!el) return;
   const w = core.words();
   const q = palQ.toLowerCase();
-  const defs = w.defs.filter(d => !q || d.form.toLowerCase().includes(q) || (d.meaning || "").toLowerCase().includes(q)).slice(0, 80);
-  const glyphs = w.glyphs.filter(g => !q || g.toLowerCase().includes(q)).slice(0, 160);
+  const defs = w.defs.filter(d => !q || d.form.toLowerCase().includes(q) || (d.meaning || "").toLowerCase().includes(q));
+  const glyphs = w.glyphs.filter(g => !q || g.toLowerCase().includes(q));
+  const mine = defLines(tab().text).split("\n").filter(Boolean).map(l => l.match(/^(?:sym|type) (\S+)/)?.[1]).filter(Boolean);
   core.setDefs(defLines(tab().text));
+  const form = d => `<button class="form" data-ins="${esc(d.form.replace(/\?[a-z]+(:[a-z]+)?/g, "()"))}" title="${esc(d.meaning || "")}"><code>${esc(d.form)}</code>${d.meaning ? `<span>${esc(d.meaning)}</span>` : ""}</button>`;
+  const glyph = g => {
+    const d = core.draw(g, false);
+    return `<button class="g" data-ins="${esc(g)}" title="${esc(g)}">${d.errors.length ? esc(g) : d.svg}<span>${esc(g)}</span></button>`;
+  };
   el.innerHTML =
-    `<h4>Forms from the std</h4><div class="forms">${defs.map(d => `<button class="form" data-ins="${esc(d.form.replace(/\?[a-z]+/g, "()"))}" title="${esc(d.meaning || "")}"><code>${esc(d.form)}</code>${d.meaning ? `<span>${esc(d.meaning)}</span>` : ""}</button>`).join("")}</div>` +
-    `<h4>Glyph names</h4><div class="glyphs">${glyphs
-      .map(g => {
-        const d = core.draw(g, false);
-        return `<button class="g" data-ins="${esc(g)}" title="${esc(g)}">${d.errors.length ? esc(g) : d.svg}<span>${esc(g)}</span></button>`;
-      })
-      .join("")}</div>`;
+    (mine.length ? det("pal-mine", `Your definitions <i>${mine.length}</i>`, `<div class="forms">${mine.map(m => form({ form: m })).join("")}</div>`) : "") +
+    det("pal-forms", `Forms from the std <i>${defs.length}</i>`, `<div class="forms">${defs.slice(0, 200).map(form).join("")}</div>`, !!q) +
+    det("pal-glyphs", `Glyph names <i>${glyphs.length}</i>`, `<div class="glyphs">${(q || app.bars["open-pal-glyphs"] ? glyphs.slice(0, 240) : []).map(glyph).join("")}</div>`, !!q);
 }
 
 let spell = null;
@@ -615,29 +877,6 @@ function goHit() {
   if (sel) sel.scrollIntoView({ block: "nearest" });
 }
 
-function renderViewBar() {
-  const vb = $("#viewbar");
-  vb.innerHTML = `<span class="vb-title">Work panels</span>${app.panes
-    .map(
-      (p, i) =>
-        `<label class="vb-slot">${app.panes.length === 1 ? "Pane" : ["Left", app.panes.length === 3 ? "Middle" : "Right", "Right"][i]}<select data-slot="${i}">${Object.entries(PANELS)
-          .map(([k, v]) => `<option value="${k}"${k === p.panel ? " selected" : ""}>${v.name}</option>`)
-          .join("")}</select></label>`
-    )
-    .join("")}<span class="vb-sep"></span><button data-vb="add"${app.panes.length >= 3 ? " disabled" : ""}>Add a pane</button><button data-vb="remove"${app.panes.length <= 1 ? " disabled" : ""}>Remove a pane</button><button data-vb="flip"${app.panes.length < 2 ? " disabled" : ""}>Flip L/R</button><button data-vb="done" class="primary">Done</button>`;
-}
-
-function setPanel(i, kind) {
-  const j = app.panes.findIndex(p => p.panel === kind);
-  if (j >= 0 && j !== i) app.panes[j].panel = app.panes[i].panel;
-  app.panes[i].panel = kind;
-  if (!app.panes.some(p => PANELS[p.panel].main)) {
-    alertBox("Keep at least one main pane: the Notepad or the short source.");
-    app.panes[i].panel = j >= 0 ? app.panes[j].panel : "notepad";
-  }
-  renderPanes();
-}
-
 function alertBox(msg) {
   const t = $("#toast");
   t.textContent = msg;
@@ -669,21 +908,21 @@ const KEEP = [
   ["Dark mode", () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark")],
   ["Language: English (UK)", () => setLang("en-GB")],
   ["Language: English (US)", () => setLang("en-US")],
-  ["View: work panels", () => toggleView(true)],
+  ["View: arrange the panels", () => toggleView(true)],
   ["Export options", () => openDialog("dlg-export")],
   ["Print", () => printPage()],
   ["Keyboard keys", () => openDialog("dlg-help")],
   ["Reference", () => ensurePanel("reference")],
-  ["Edit the standard package", () => ensurePanel("stdedit")],
-  ["Export PDF", () => printPage()],
+  ["Edit the standard package", () => ensurePanel("std")],
+  ["Find: search, spelling and contents", () => ensurePanel("find")],
+  ["Symbol builder", () => ensurePanel("symbols")],
   ["Load the sample file", () => newTab("Sample.fn", SAMPLE)],
 ];
 
-function renderCmds(q) {
-  const lq = q.replace(/^>\s*/, "").toLowerCase();
-  const items = lq ? KEEP.map((k, i) => [k, i]).filter(([k]) => k[0].toLowerCase().includes(lq)).slice(0, 6) : [];
-  $("#qs-cmds").innerHTML = items.length ? `<div class="qs-h">Commands</div>${items.map(([k, i], n) => `<button class="cmd${n === 0 ? " on" : ""}" data-keep="${i}">${esc(k[0])}</button>`).join("")}` : "";
-  return items.length;
+function renderKeep(q = "") {
+  const lq = q.toLowerCase();
+  const items = KEEP.map((k, i) => [k, i]).filter(([k]) => k[0].toLowerCase().includes(lq));
+  $("#keep-list").innerHTML = items.map(([k, i], n) => `<li><button data-keep="${i}" class="${n === 0 ? "on" : ""}">${esc(k[0])}</button></li>`).join("");
 }
 
 function setTheme(v) {
@@ -701,7 +940,7 @@ function setLang(v) {
   store.set("settings", app.settings);
   const s = $("#set-lang");
   if (s) s.value = v;
-  if (app.panes.some(p => p.panel === "spelling")) refreshPanel("spelling");
+  if (shown().includes("find")) refreshPanel("find");
 }
 
 function setSize(v) {
@@ -710,11 +949,15 @@ function setSize(v) {
   store.set("settings", app.settings);
 }
 
-function toggleView(on) {
+function toggleView(on = !document.body.classList.contains("viewing")) {
   document.body.classList.toggle("viewing", on);
-  $("#viewbar").hidden = !on;
-  $("#topbar").hidden = on;
-  if (on) renderViewBar();
+  $("#vlist").hidden = !on;
+  $("#vflip").hidden = !on;
+  $("#view").setAttribute("aria-pressed", String(on));
+  if (on) {
+    renderVList();
+    flashZones();
+  }
 }
 
 async function openFile() {
@@ -824,10 +1067,18 @@ function printPage() {
   setTimeout(() => document.body.classList.remove("printing"), 500);
 }
 
+function withMyStd(text) {
+  const lines = myStdLines();
+  if (!lines.length) return text;
+  const fm = text.match(/^---\n[\s\S]*?\n---\n/);
+  const at = fm ? fm[0].length : 0;
+  return text.slice(0, at) + lines.join("\n") + "\n" + (text.slice(at).startsWith("\n") ? "" : "\n") + text.slice(at);
+}
+
 function doExport(kind, opts = {}) {
   const t = tab();
   const base = (t.name || "Untitled").replace(/\.fn$/, "");
-  if (kind === "fn") download(base + ".fn", t.text, "text/plain");
+  if (kind === "fn") download(base + ".fn", opts.mystd ? withMyStd(t.text) : t.text, "text/plain");
   else if (kind === "html") download(base + ".html", pageHtml(opts), "text/html");
   else if (kind === "print") printPage();
 }
@@ -859,7 +1110,29 @@ function bind() {
       store.set("bars", app.bars);
       return renderPanes();
     }
-    if (el.dataset.closePane !== undefined) return closePane(+el.dataset.closePane);
+    if (el.dataset.closePane !== undefined) return closePanel(el.dataset.closePane);
+    if (el.dataset.vchip) {
+      if (vchipDragged) return;
+      const k = el.dataset.vchip;
+      if (shown().includes(k)) {
+        if (PANELS[k].main && shown().filter(x => PANELS[x].main).length < 2) return alertBox("Keep at least one main panel: the Notepad, the Writer or the short source.");
+        return closePanel(k);
+      }
+      return ensurePanel(k);
+    }
+    if (el.dataset.unit) return addUnitPart(el.dataset.unit);
+    if (el.id === "sym-to-def") {
+      const d = document.querySelector('[data-sec="sb-def"]');
+      if (d) d.open = true;
+      const f = document.getElementById("def-form");
+      if (f) {
+        f.right.value = symSrc();
+        if (!f.left.value) f.left.focus();
+        checkDef();
+      }
+      return;
+    }
+    if (el.id === "def-add") return addDefToFile();
     if (el.dataset.tool === "src") {
       const k = "src-" + el.dataset.k;
       app.bars[k] = !app.bars[k];
@@ -871,7 +1144,11 @@ function bind() {
     if (el.dataset.tool === "pdf" || el.id === "pdf") return printPage();
     if (el.dataset.tool === "std-reset") {
       const d = core.stdDefault();
-      if (app.views.stdedit) app.views.stdedit.dispatch({ changes: { from: 0, to: app.views.stdedit.state.doc.length, insert: d } });
+      const sv = app.views.stdlines;
+      if (sv) {
+        sv.dispatch({ changes: { from: 0, to: sv.state.doc.length, insert: d } });
+        foldAll(sv);
+      }
       return applyStd(d);
     }
     if (el.dataset.here !== undefined) {
@@ -880,7 +1157,6 @@ function bind() {
       if (h && sc) sc.scrollBy({ top: h.getBoundingClientRect().top - sc.getBoundingClientRect().top - 40, behavior: "smooth" });
       return;
     }
-    if (el.dataset.tool === "pop") return popOut(el.dataset.k);
     if (el.dataset.tool === "ref-tab") return window.open("reference.html", "_blank", "noopener");
     if (el.dataset.hit !== undefined) {
       app.search.at = +el.dataset.hit;
@@ -893,23 +1169,8 @@ function bind() {
       return;
     }
     if (el.id === "sym-clear") return symStart && symStart("");
-    if (el.dataset.vb) {
-      const v = el.dataset.vb;
-      if (v === "done") return toggleView(false);
-      if (v === "add" && app.panes.length < 3) {
-        const free = Object.keys(PANELS).find(k => !app.panes.some(p => p.panel === k));
-        app.panes.push({ panel: free, w: 2 });
-      }
-      if (v === "remove" && app.panes.length > 1) {
-        app.panes.pop();
-        if (!app.panes.some(p => PANELS[p.panel].main)) app.panes[0].panel = "notepad";
-      }
-      if (v === "flip") app.panes.reverse();
-      return renderPanes();
-    }
     if (el.dataset.line !== undefined && (el.tagName === "BUTTON" || el.closest(".page"))) {
       const at = el.dataset.at;
-      if (POPPED) return chan && chan.postMessage({ jump: +el.dataset.line, at: at !== undefined ? [+at, +at + +el.dataset.len] : null });
       return jumpLine(+el.dataset.line, at !== undefined ? [+at, +at + +el.dataset.len] : null);
     }
     const id = el.id;
@@ -921,7 +1182,11 @@ function bind() {
       $("#fmenu").hidden = true;
     } else if (id === "plus") newTab();
     else if (id === "open") openFile();
-    else if (id === "view") toggleView(true);
+    else if (id === "view") toggleView();
+    else if (id === "vflip") {
+      app.layout.cols.reverse();
+      renderPanes();
+    }
     else if (id === "st-counts") ensurePanel("problems");
     else if (el.dataset.m) {
       $("#fmenu").hidden = true;
@@ -934,7 +1199,6 @@ function bind() {
       if (m === "settings") openDialog("dlg-settings");
       if (m === "help") openDialog("dlg-help");
       if (m === "reference") ensurePanel("reference");
-      if (m === "stdedit") ensurePanel("stdedit");
       if (m === "x-fn") doExport("fn");
       if (m === "x-html") doExport("html");
       if (m === "x-opts") openDialog("dlg-export");
@@ -943,14 +1207,13 @@ function bind() {
     else if (id === "x-go") {
       const f = new FormData($("#x-form"));
       closeDialogs();
-      doExport(f.get("fmt"), { size: f.get("size"), margin: f.get("margin") });
+      doExport(f.get("fmt"), { size: f.get("size"), margin: f.get("margin"), mystd: f.get("mystd") === "1" });
     }
   });
   $("#scrim").addEventListener("click", closeDialogs);
   document.addEventListener("change", e => {
     const s = e.target;
     if (s.dataset.tool === "lang") setLang(s.value);
-    if (s.matches("[data-slot]")) setPanel(+s.dataset.slot, s.value);
     if (s.id === "set-theme") setTheme(s.value);
     if (s.id === "set-lang") setLang(s.value);
     if (s.id === "set-size") setSize(+s.value);
@@ -963,20 +1226,13 @@ function bind() {
   const qs = $("#qs-in");
   qs.addEventListener("input", () => {
     app.search.at = -1;
-    const cmd = qs.value.startsWith(">");
-    renderCmds(qs.value);
-    runSearch(cmd ? "" : qs.value);
+    runSearch(qs.value);
     $("#qs-pop").hidden = !qs.value;
-    $("#qs-pop").classList.toggle("cmd-only", cmd);
     if (app.search.hits.length) goHit();
   });
   qs.addEventListener("focus", () => ($("#qs-pop").hidden = !qs.value));
   qs.addEventListener("keydown", e => {
-    const top = $("#qs-cmds .cmd.on");
-    if (e.key === "Enter" && top && (qs.value.startsWith(">") || !app.search.hits.length)) {
-      e.preventDefault();
-      top.click();
-    } else if (e.key === "Enter" || e.key === "ArrowDown") {
+    if (e.key === "Enter" || e.key === "ArrowDown") {
       e.preventDefault();
       step(e.shiftKey ? -1 : 1);
     } else if (e.key === "ArrowUp") {
@@ -999,6 +1255,35 @@ function bind() {
       palQ = e.target.value;
       refreshPalette();
     }
+    if (e.target.id === "keep-q") renderKeep(e.target.value);
+  });
+  document.addEventListener(
+    "toggle",
+    e => {
+      const d = e.target;
+      if (!(d instanceof HTMLDetailsElement) || !d.dataset.sec) return;
+      app.bars["open-" + d.dataset.sec] = d.open;
+      store.set("bars", app.bars);
+      if (!d.open) return;
+      if (d.dataset.sec === "pal-glyphs" && !d.querySelector(".g")) refreshPalette();
+      if (d.dataset.sec === "spell") runSpelling(document.getElementById("find-spell"));
+      if (d.dataset.sec === "long") refreshStd();
+      if (d.dataset.sec === "stdlines" && app.views.stdlines) app.views.stdlines.requestMeasure();
+    },
+    true
+  );
+  $("#keep-q").addEventListener("keydown", e => {
+    const items = [...document.querySelectorAll("#keep-list button")];
+    let i = items.findIndex(b => b.classList.contains("on"));
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (items[i]) items[i].classList.remove("on");
+      i = (i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+      items[i]?.classList.add("on");
+    } else if (e.key === "Enter" && items[i]) {
+      e.preventDefault();
+      items[i].click();
+    }
   });
 
   document.addEventListener("keydown", e => {
@@ -1008,8 +1293,9 @@ function bind() {
     if (!mod) return;
     if (k === "k") {
       e.preventDefault();
-      qs.focus();
-      qs.select();
+      $("#keep-q").value = "";
+      renderKeep();
+      openDialog("dlg-keep");
     } else if (k === "s") {
       e.preventDefault();
       save(e.shiftKey);
@@ -1031,29 +1317,113 @@ function bind() {
       printPage();
     }
   });
+  bindLayout();
+}
+
+let vchipDragged = false;
+
+function flashZones() {
+  const zs = zonesNow(null);
+  const layer = zoneLayer();
+  layer.innerHTML = zs.filter(z => z.show).map(zoneHtml).join("");
+  layer.hidden = false;
+  layer.classList.remove("fade");
+  clearTimeout(flashZones.t);
+  flashZones.t = setTimeout(() => {
+    layer.classList.add("fade");
+    setTimeout(() => {
+      if (layer.classList.contains("fade")) layer.hidden = true;
+    }, 400);
+  }, 900);
+}
+
+function zoneHtml(z) {
+  const [l, t, w, h] = z.show;
+  return `<div class="zone${z.kind === "newcol" ? " edge" : ""}" style="left:${l + 4}px;top:${t + 4}px;width:${w - 8}px;height:${h - 8}px"><span>${z.label}</span></div>`;
+}
+
+function zoneLayer() {
+  let l = document.getElementById("zones");
+  if (!l) {
+    l = document.createElement("div");
+    l.id = "zones";
+    l.hidden = true;
+    document.body.append(l);
+  }
+  return l;
+}
+
+function zonesNow(k) {
+  const out = [];
+  const cols = [...document.querySelectorAll("#panes > .col")];
+  const n = cols.length;
+  cols.forEach((col, ci) => {
+    const R = col.getBoundingClientRect();
+    const rows = app.layout.cols[ci].rows;
+    const top = rows[0].panel;
+    if (rows.length === 1) {
+      const h = R.height;
+      const self = top === k;
+      if (!self) {
+        out.push({ kind: "split", ref: top, pos: "top", box: [R.left, R.top, R.width, h / 2], show: [R.left + 34, R.top, R.width - 68, h / 2], hit: [R.left + 28, R.top, R.width - 56, h * 0.4], label: "Top" });
+        out.push({ kind: "swap", ref: top, box: [R.left, R.top, R.width, h], hit: [R.left + 28, R.top + h * 0.4, R.width - 56, h * 0.2], label: "Swap with " + PANELS[top].name });
+        out.push({ kind: "split", ref: top, pos: "bottom", box: [R.left, R.top + h / 2, R.width, h / 2], show: [R.left + 34, R.top + h / 2, R.width - 68, h / 2], hit: [R.left + 28, R.top + h * 0.6, R.width - 56, h * 0.4], label: "Bottom" });
+      }
+    } else {
+      for (const sec of col.querySelectorAll(".pane")) {
+        const r = sec.getBoundingClientRect();
+        const p = sec.dataset.k;
+        if (p === k) continue;
+        out.push({ kind: "swap", ref: p, box: [r.left, r.top, r.width, r.height], show: [r.left + 34, r.top, r.width - 68, r.height], hit: [r.left + 28, r.top, r.width - 56, r.height], label: (k && where(k) ? "Swap with " : "Replace ") + PANELS[p].name });
+      }
+    }
+    if (n < 3) {
+      const third = Math.min(R.width / 2, 260);
+      if (ci === 0) out.push({ kind: "newcol", ref: top, side: "before", box: [R.left, R.top, third, R.height], show: [R.left, R.top, 34, R.height], hit: [R.left, R.top, 28, R.height], label: "+" });
+      out.push({ kind: "newcol", ref: top, side: "after", box: [R.right - third, R.top, third, R.height], show: [R.right - 34, R.top, 34, R.height], hit: [R.right - 28, R.top, 34, R.height], label: "+" });
+    }
+  });
+  return out;
+}
+
+function bindLayout() {
   const panes = $("#panes");
-  let drag = null;
+  let size = null;
   panes.addEventListener("pointerdown", e => {
-    const s = e.target.closest(".split");
+    const s = e.target.closest(".split, .hsplit");
     if (!s) return;
-    const i = +s.dataset.i;
     const a = s.previousElementSibling.getBoundingClientRect();
     const b = s.nextElementSibling.getBoundingClientRect();
-    drag = { i, x: e.clientX, wa: a.width, wb: b.width, sum: app.panes[i].w + app.panes[i + 1].w };
+    if (s.classList.contains("split")) {
+      const i = +s.dataset.i;
+      const cs = app.layout.cols;
+      size = { col: true, i, p: e.clientX, a: a.width, b: b.width, sum: cs[i].w + cs[i + 1].w };
+    } else {
+      const c = app.layout.cols[+s.dataset.c];
+      size = { col: false, c: +s.dataset.c, p: e.clientY, a: a.height, b: b.height, sum: c.rows[0].h + c.rows[1].h };
+    }
     s.setPointerCapture(e.pointerId);
   });
   panes.addEventListener("pointermove", e => {
-    if (!drag) return;
-    const dx = e.clientX - drag.x;
-    const wa = Math.max(160, drag.wa + dx);
-    const wb = Math.max(160, drag.wb - dx);
-    app.panes[drag.i].w = (drag.sum * wa) / (wa + wb);
-    app.panes[drag.i + 1].w = (drag.sum * wb) / (wa + wb);
-    panes.style.gridTemplateColumns = app.panes.map((p, i) => `minmax(0,${p.w}fr)${i < app.panes.length - 1 ? " 6px" : ""}`).join(" ");
+    if (!size) return;
+    const d = (size.col ? e.clientX : e.clientY) - size.p;
+    const a = Math.max(140, size.a + d);
+    const b = Math.max(140, size.b - d);
+    if (size.col) {
+      const cs = app.layout.cols;
+      cs[size.i].w = (size.sum * a) / (a + b);
+      cs[size.i + 1].w = (size.sum * b) / (a + b);
+      panes.style.gridTemplateColumns = colTemplate();
+    } else {
+      const c = app.layout.cols[size.c];
+      c.rows[0].h = (size.sum * a) / (a + b);
+      c.rows[1].h = (size.sum * b) / (a + b);
+      panes.querySelector(`.col[data-c="${size.c}"]`).style.gridTemplateRows = rowTemplate(c);
+    }
   });
   panes.addEventListener("pointerup", () => {
-    if (drag) store.set("panes", app.panes);
-    drag = null;
+    if (size) store.set("layout", app.layout);
+    size = null;
   });
   let mv = null;
   const snap = document.createElement("div");
@@ -1064,37 +1434,39 @@ function bind() {
   ghost.id = "ghost";
   ghost.hidden = true;
   document.body.append(ghost);
-  const zoneAt = (x, y) => {
-    const sec = document.elementsFromPoint(x, y).map(n => n.closest && n.closest(".pane")).find(Boolean);
-    if (!sec) return null;
-    const r = sec.getBoundingClientRect();
-    const f = (x - r.left) / r.width;
-    const j = +sec.dataset.i;
-    const side = f < 0.3 ? "left" : f > 0.7 ? "right" : "mid";
-    if (j === mv.i && side === "mid") return null;
-    if (side !== "mid" && (j === mv.i || (side === "left" && j === mv.i + 1) || (side === "right" && j === mv.i - 1))) return null;
-    const box = side === "left" ? [r.left, r.top, r.width / 2, r.height] : side === "right" ? [r.left + r.width / 2, r.top, r.width / 2, r.height] : [r.left, r.top, r.width, r.height];
-    return { j, side, box };
-  };
+  const inside = (b, x, y) => x >= b[0] && x <= b[0] + b[2] && y >= b[1] && y <= b[1] + b[3];
   document.addEventListener("pointerdown", e => {
+    if (e.button !== 0) return;
     const h = e.target.closest(".pane-head");
-    if (!h || e.button !== 0 || e.target.closest("button, select, input")) return;
-    mv = { i: +h.dataset.i, x: e.clientX, y: e.clientY, on: false, zone: null, id: e.pointerId };
+    const chip = e.target.closest("[data-vchip]");
+    if (chip) mv = { k: chip.dataset.vchip, chip, x: e.clientX, y: e.clientY, on: false, zone: null, id: e.pointerId };
+    else if (h && !e.target.closest("button, select, input")) mv = { k: h.dataset.k, x: e.clientX, y: e.clientY, on: false, zone: null, id: e.pointerId };
+    vchipDragged = false;
   });
   document.addEventListener("pointermove", e => {
     if (!mv || e.pointerId !== mv.id) return;
     if (!mv.on) {
       if (Math.hypot(e.clientX - mv.x, e.clientY - mv.y) < 6) return;
       mv.on = true;
+      vchipDragged = !!mv.chip;
+      mv.zones = zonesNow(mv.k);
       document.body.classList.add("moving");
-      document.querySelector(`.pane[data-i="${mv.i}"]`)?.classList.add("lifted");
-      ghost.textContent = PANELS[app.panes[mv.i].panel].name;
+      document.querySelector(`.pane[data-k="${mv.k}"]`)?.classList.add("lifted");
+      ghost.innerHTML = `<b>${PANELS[mv.k].name}</b><span>${PANELS[mv.k].main ? "Main panel" : "Side panel"}</span>`;
       ghost.hidden = false;
+      const layer = zoneLayer();
+      clearTimeout(flashZones.t);
+      layer.classList.remove("fade");
+      layer.innerHTML = mv.zones.filter(z => z.show).map(zoneHtml).join("");
+      layer.hidden = false;
     }
     e.preventDefault();
-    ghost.style.transform = `translate(${e.clientX + 12}px,${e.clientY + 10}px)`;
-    const z = zoneAt(e.clientX, e.clientY);
+    ghost.style.transform = `translate(${e.clientX - 70}px,${e.clientY - 40}px)`;
+    const z = mv.zones.find(z => inside(z.hit, e.clientX, e.clientY)) || null;
+    const overBar = !z && document.body.classList.contains("viewing") && !mv.chip && e.target.closest && document.elementFromPoint(e.clientX, e.clientY)?.closest("#topbar");
     mv.zone = z;
+    mv.remove = !!overBar;
+    ghost.classList.toggle("remove", !!overBar);
     if (!z) {
       snap.classList.remove("on");
       return;
@@ -1106,7 +1478,6 @@ function bind() {
       snap.getBoundingClientRect();
     }
     snap.classList.add("on");
-    snap.dataset.side = z.side;
     snap.style.cssText = `left:${l + 6}px;top:${t + 6}px;width:${w - 12}px;height:${hh - 12}px`;
   });
   const endMove = () => {
@@ -1118,26 +1489,29 @@ function bind() {
     ghost.hidden = true;
     snap.classList.remove("on");
     setTimeout(() => (snap.hidden = true), 160);
-    const z = m.zone;
-    if (!z) return renderPanes();
-    if (z.side === "mid") [app.panes[m.i], app.panes[z.j]] = [app.panes[z.j], app.panes[m.i]];
-    else {
-      const [p] = app.panes.splice(m.i, 1);
-      let j = z.j > m.i ? z.j - 1 : z.j;
-      app.panes.splice(z.side === "left" ? j : j + 1, 0, p);
-    }
-    renderPanes();
+    const layer = zoneLayer();
+    layer.classList.add("fade");
+    setTimeout(() => (layer.hidden = true), 250);
+    document.querySelector(".pane.lifted")?.classList.remove("lifted");
+    if (m.remove) return closePanel(m.k);
+    if (m.zone) placePanel(m.k, m.zone);
   };
   document.addEventListener("pointerup", endMove);
   document.addEventListener("pointercancel", endMove);
 }
 
 function ensurePanel(kind) {
-  if (app.panes.some(p => p.panel === kind)) return refreshPanel(kind);
-  if (app.panes.length < 3) app.panes.push({ panel: kind, w: 2 });
+  if (shown().includes(kind)) return refreshPanel(kind);
+  const cs = app.layout.cols;
+  if (cs.length < 3) cs.push({ w: 2, rows: [{ panel: kind, h: 1 }] });
   else {
-    const i = app.panes.findIndex(p => !PANELS[p.panel].main && p.panel !== kind);
-    app.panes[i >= 0 ? i : app.panes.length - 1].panel = kind;
+    const c = [...cs].reverse().find(c => c.rows.length === 1 && !PANELS[c.rows[0].panel].main);
+    if (c) c.rows.push({ panel: kind, h: 1 });
+    else {
+      const side = [...cs].reverse().flatMap(c => c.rows).find(r => !PANELS[r.panel].main);
+      if (side) side.panel = kind;
+      else cs[cs.length - 1].rows.push({ panel: kind, h: 1 });
+    }
   }
   renderPanes();
 }
@@ -1146,34 +1520,7 @@ function renderHelp() {
   $("#help-keys").innerHTML = KEYS.map(([k, v]) => `<tr><td><kbd>${esc(k)}</kbd></td><td>${esc(v)}</td></tr>`).join("");
 }
 
-async function startPopped() {
-  document.body.classList.add("popped");
-  setTheme(app.settings.theme);
-  setSize(app.settings.size);
-  bind();
-  app.panes = [{ panel: POPPED, w: 1 }];
-  document.title = PANELS[POPPED] ? PANELS[POPPED].name + " · Functor" : "Functor";
-  await load(new URL("core.wasm", document.baseURI).href);
-  app.tabs.push({ id: ++tabSeq, name: "", text: "", saved: "", handle: null });
-  app.cur = tabSeq;
-  renderPanes();
-  $("#st-left").textContent = "Waiting for the main window…";
-  if (!chan) return;
-  chan.onmessage = e => {
-    const m = e.data;
-    if (!m.paper) return;
-    if (m.std !== core.std()) core.setStd(m.std === core.stdDefault() ? "" : m.std);
-    tab().text = m.defs;
-    tab().name = m.name;
-    app.paper = m.paper;
-    $("#st-left").textContent = m.name;
-    for (const p of app.panes) refreshPanel(p.panel);
-  };
-  chan.postMessage({ hello: true });
-}
-
 async function start() {
-  if (POPPED && PANELS[POPPED]) return startPopped();
   setTheme(app.settings.theme);
   setLang(app.settings.lang);
   setSize(app.settings.size);
@@ -1194,16 +1541,10 @@ async function start() {
     app.tabs.push({ id: ++tabSeq, name: "Sample.fn", text: SAMPLE, saved: SAMPLE, handle: null, np: null, src: null });
     app.cur = tabSeq;
   }
-  if (!app.panes.length || !app.panes.every(p => PANELS[p.panel])) app.panes = [{ panel: "notepad", w: 3 }, { panel: "page", w: 2 }];
+  if (!app.layout || !app.layout.cols || !app.layout.cols.length) app.layout = { cols: [{ w: 3, rows: [{ panel: "notepad", h: 1 }] }, { w: 2, rows: [{ panel: "page", h: 1 }] }] };
   renderTabs();
   renderPanes();
   compileNow();
-  if (chan)
-    chan.onmessage = e => {
-      const m = e.data;
-      if (m.hello) sendPaper();
-      if (m.jump) jumpLine(m.jump, m.at);
-    };
 }
 
 start();

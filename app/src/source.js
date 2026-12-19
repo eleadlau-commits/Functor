@@ -56,7 +56,7 @@ const highlight = ViewPlugin.fromClass(
   { decorations: v => v.decorations }
 );
 
-export function newSource(parent, doc, onChange) {
+export function newSource(parent, doc, onChange, extra = [], label = "Short source") {
   return new EditorView({
     parent,
     state: EditorState.create({
@@ -70,7 +70,8 @@ export function newSource(parent, doc, onChange) {
         EditorView.lineWrapping,
         highlight,
         EditorView.updateListener.of(u => u.docChanged && onChange(u)),
-        EditorView.contentAttributes.of({ spellcheck: "false", "aria-label": "Short source" }),
+        EditorView.contentAttributes.of({ spellcheck: "false", "aria-label": label }),
+        ...extra,
       ],
     }),
   });

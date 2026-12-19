@@ -88,3 +88,4 @@
 .fn-paper.fn-has-notes .fn-blk{position:relative}
 .fn-paper.fn-has-notes .fn-blk > p:first-of-type,.fn-paper.fn-has-notes .fn-blk-head + p{position:static}
 .fn-style-quiet.fn-has-notes .fn-blk:not(.fn-proof,.fn-quote,.fn-note) .fn-side{left:calc(100% + 26px)}
+.fn-paper .fn-proof > .fn-display:last-child::after{position:absolute;right:0;bottom:.2em;float:none}

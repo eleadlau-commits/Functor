@@ -44,6 +44,8 @@ export const core = {
   words: () => json(w.words()),
   std: () => out(w.std_text()),
   stdDefault: () => out(w.std_default()),
+  long: src => out(pass("long_of", src)),
+  checkDef: text => json(pass("check_def", text)),
   setStd(text) {
     defsNow = null;
     return json(pass("set_std", text));

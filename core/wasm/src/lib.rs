@@ -246,3 +246,24 @@ fn marks_js(marks: &[functor_core_layout::Mark]) -> String {
         .collect();
     format!("[{}]", rows.join(","))
 }
+
+#[no_mangle]
+pub unsafe extern "C" fn long_of(ptr: *const u8, len: usize) -> usize {
+    let s = input(ptr, len);
+    let out = with(|e| functor_prim::print(&e.defs().pure_long(&s)));
+    put(out)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn check_def(ptr: *const u8, len: usize) -> usize {
+    let s = input(ptr, len);
+    let d = defs(&s);
+    let base = (functor_defs::std_text() + "\n").lines().count();
+    let rows: Vec<String> = d
+        .diags
+        .iter()
+        .filter(|x| x.line > base)
+        .map(|x| format!("{{\"line\":{},\"text\":{}}}", x.line - base, js(&x.text)))
+        .collect();
+    put(format!("[{}]", rows.join(",")))
+}

@@ -2,22 +2,29 @@
 title: The editor
 ---
 
-# Panes
+# Panels
 
-The app has three editors of the same text, and other panes. Choose the panes with View. Drag a pane by its bar: drop it on the middle of a pane to swap them, or on the left or right half to put it there. Each pane has a bar with its own tools. The arrow folds the bar.
+The app has three editors of the same text, and other panels. Keep at least one main panel: the Notepad, the Writer or the short source.
 
-| Pane | Shows |
+| Panel | Shows |
 |:--|:--|
 | Notepad | The text as you type it, with the maths drawn. |
 | Writer | The text with its look: headings, bold, blocks. The marks are hidden. |
 | Short source | The text with line numbers and colours. |
 | Page view | The pages as they print. A bar at the top shows the current section. |
-| Standard package | The std lines. A change counts for all your files on this computer. Reset goes back to the std of Functor. |
+| Errors and warnings | The problems, by line. |
+| Find | Search, the contents of the file and spelling. |
+| Symbol builder | Build a unit from parts, define a new `sym` or `type` and check it, and the palette. |
+| Compiled source | The definitions of the file, the standard package and the long source of each formula. You can edit the standard package here. A change counts for all your files on this computer. Reset std goes back to the std of Functor. |
 | Reference | This reference. |
 
-The page view, the errors and the compiled source can open in a window of their own with Pop out.
+# Arrange the panels
 
-The search bar finds text in the file and runs commands. Start with `>` to see only commands. Ctrl+K and Ctrl+F go to it.
+Press the panel icon at the top right. The top bar then lists all the panels. Click a panel to show or hide it. Drag a panel from the list, or drag a panel by its bar. While you drag, the areas where it can go show on the screen: the top or the bottom of a column, or a new column at an edge. Drop it on the middle of a panel to swap them. Flip L/R changes the left and the right. There are at most three columns and two panels in a column.
+
+Each panel has a bar with its own tools. The arrow folds the bar to a thin line; the arrow stays on the line. Lists in a panel fold with the same arrow.
+
+The search bar finds text in the file. Ctrl+F goes to it. Ctrl+K opens the Keep box with all the commands.
 
 # Maths in the Notepad and the Writer
 
