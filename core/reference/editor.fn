@@ -19,7 +19,7 @@ The app has three editors of the same text, and other panels. Keep at least one 
 
 # Arrange the panels
 
-Press the panel icon at the top right. The left part of the top bar then lists all the panels; search and Export hide, and the view icon stays in place. Click a panel to show or hide it. Drag a panel from the list, or drag the tag at the top of a panel. While you drag, the areas where it can go show on the screen: the top or the bottom of a column, or a new column at an edge. Drop it on the middle of a panel to swap them. The flip button changes the left and the right. There are at most three columns and two panels in a column.
+Press the panel icon at the top right. The left part of the top bar then lists all the panels; search and Export hide, and the view icon stays in place. Click a panel to show or hide it. Drag a panel from the list, or drag the tag at the top of a panel. While you drag, the areas where it can go show on the screen: the top or the bottom of a column, or a new column at an edge. Drop it on the middle of a panel to swap them. Flip, in the place of Export, changes the left and the right. There are at most three columns and two panels in a column.
 
 Panels have no bar. Their tags show only while you arrange the panels. Lists in a panel fold with the same arrow.
 

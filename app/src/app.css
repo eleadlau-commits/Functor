@@ -226,7 +226,8 @@ details.sec details.sec>.sec-body{padding:0 0 8px}
 .vsep{flex:none;width:1px;height:18px;background:var(--line);margin:0 4px}
 body.viewing #tabs,body.viewing #plus,body.viewing #open,body.viewing #qs{display:none}
 body.viewing .split-btn{visibility:hidden}
-body.viewing #vflip{margin-left:auto}
+body.viewing #vlist{margin-left:auto}
+body.viewing .split-btn{pointer-events:none}
 body.viewing #view{color:var(--acc);background:var(--accbg)}
 #zones{position:fixed;inset:0;z-index:58;pointer-events:none;opacity:1;transition:opacity .25s}
 #zones.fade{opacity:0}
@@ -315,3 +316,9 @@ body.viewing .pane-body{opacity:.55;filter:saturate(.6);transition:opacity .15s}
 .defout .hint,.symp .sec-body>.hint{padding:0;margin:4px 0 8px}
 .symp .row{margin:0 0 6px}
 .np-note{margin-left:.35em}
+#logo,#plus,#open,#view,#vflip,.split-btn,.split-btn button{flex:none}
+#qs{min-width:120px}
+.endslot{display:grid;flex:none}
+.endslot>*{grid-area:1/1}
+#vflip{justify-self:stretch;display:flex;align-items:center;justify-content:center;gap:6px;height:32px;border:1px solid var(--line);background:var(--bg);font-weight:500}
+#vflip svg{width:15px;height:15px}
