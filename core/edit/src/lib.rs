@@ -268,33 +268,17 @@ impl Editor {
             self.caret = u + new.len() - caret_back;
             return;
         }
-        self.splice(at, at, &c.to_string());
-        self.caret = at + c.len_utf8();
-        if c.is_alphabetic() {
-            let after = self.text[self.caret..].chars().next();
-            if after.is_some_and(|x| x.is_alphanumeric() || x == '(') {
-                return;
-            }
-            let start = self.text[..self.caret]
-                .char_indices()
-                .rev()
-                .take_while(|(_, x)| x.is_alphabetic())
-                .last()
-                .map(|(k, _)| k)
-                .unwrap_or(self.caret);
-            let w = self.text[start..self.caret].to_string();
-            let whole = self
-                .defs
-                .atoms(&self.text)
-                .iter()
-                .any(|a| a.start == start && a.end == self.caret);
-            if whole && self.defs.opens_input(&w) {
-                self.save();
-                let at = self.caret;
+        if c == ' ' {
+            let u = self.unit_before(at);
+            let body = self.text[u..at].to_string();
+            if !body.is_empty() && self.takes_input(&body) {
                 self.splice(at, at, SLOT);
                 self.caret = at + 1;
+                return;
             }
         }
+        self.splice(at, at, &c.to_string());
+        self.caret = at + c.len_utf8();
     }
 
     fn takes_input(&self, body: &str) -> bool {

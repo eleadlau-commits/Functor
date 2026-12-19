@@ -42,19 +42,34 @@ fn bracket_6_3() {
 }
 
 #[test]
-fn function_6_3() {
+fn function_waits_for_space_or_bracket() {
     let mut e = ed();
     e.type_str("sin");
+    assert_eq!(at(&e), "sin|");
+    e.type_str(" ");
     assert_eq!(at(&e), "sin(|())");
     e.type_str("x");
     assert_eq!(e.text, "sin(x)");
     let mut e = ed();
-    e.type_str("sin");
+    e.type_str("sin ");
     e.key(Key::Undo);
     assert_eq!(at(&e), "sin|");
+    e.type_str("h");
+    assert_eq!(e.text, "sinh");
     let mut e = ed();
-    e.type_str("lim");
-    assert_eq!(e.text, "lim");
+    e.type_str("sin^2");
+    e.key(Key::Right);
+    e.type_str(" x");
+    assert_eq!(e.text, "sin^(2)(x)");
+    let mut e = ed();
+    e.type_str("f x");
+    assert_eq!(e.text, "f(x)");
+    let mut e = ed();
+    e.type_str("lim x");
+    assert_eq!(e.text, "lim x");
+    let mut e = ed();
+    e.type_str("a + b");
+    assert_eq!(e.text, "a + b");
 }
 
 #[test]
@@ -152,9 +167,7 @@ fn bracket_after_function_opens_its_box() {
     e.type_str("f(x");
     assert_eq!(at(&e), "f(x|)");
     let mut e = ed();
-    e.type_str("sin");
-    e.key(Key::Undo);
-    e.type_str("^2");
+    e.type_str("sin^2");
     e.key(Key::Right);
     e.type_str("(x");
     assert_eq!(e.text, "sin^(2)(x)");
