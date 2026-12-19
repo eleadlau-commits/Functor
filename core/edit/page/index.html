@@ -56,6 +56,7 @@ pre{overflow-x:auto;font:13px/1.45 ui-monospace,Menlo,monospace;color:var(--mut)
 <button data-k="Backspace">⌫</button>
 <button data-k="Delete">Del</button>
 <button data-k="Undo">Undo</button>
+<button data-k="Unbox" title="Shift+Backspace">Unbox</button>
 <button id="clear">Clear</button>
 </div>
 <div class="keys ex" id="ex"></div>
@@ -135,7 +136,8 @@ kb.addEventListener("input", () => {
 });
 kb.addEventListener("keydown", e => {
   const m = { ArrowLeft: 1, ArrowRight: 1, Home: 1, End: 1, Delete: 1 };
-  if (m[e.key]) { e.preventDefault(); key(e.key); }
+  if (e.key === "Backspace" && e.shiftKey) { e.preventDefault(); key("Unbox"); }
+  else if (m[e.key]) { e.preventDefault(); key(e.key); }
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); key("Undo"); }
 });
 kb.addEventListener("focus", () => ed.classList.add("focus"));

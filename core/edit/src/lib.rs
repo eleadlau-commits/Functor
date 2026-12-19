@@ -11,6 +11,7 @@ pub enum Key {
     Home,
     End,
     Undo,
+    Unbox,
 }
 
 pub struct Editor {
@@ -181,6 +182,7 @@ impl Editor {
                 self.sel = None;
                 self.caret = self.text.len();
             }
+            Key::Unbox => self.unbox(),
             Key::Undo => {
                 self.sel = None;
                 if let Some((t, c)) = self.undo.pop() {
@@ -310,6 +312,27 @@ impl Editor {
         }
         self.splice(at, at, &c.to_string());
         self.caret = at + c.len_utf8();
+    }
+
+    fn unbox(&mut self) {
+        self.sel = None;
+        let mut at = self.caret;
+        while at > 0 && self.text[..at].ends_with(' ') {
+            at -= 1;
+        }
+        let u = self.unit_before(at);
+        let body = self.text[u..at].to_string();
+        if body.is_empty() {
+            return;
+        }
+        let pure = self.defs.pure(&body);
+        if pure == body {
+            return;
+        }
+        self.save();
+        let end = self.caret;
+        self.splice(u, end, &pure);
+        self.caret = u + pure.len();
     }
 
     fn takes_input(&self, body: &str) -> bool {

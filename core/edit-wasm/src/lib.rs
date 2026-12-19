@@ -57,6 +57,7 @@ pub unsafe extern "C" fn key(ptr: *const u8, len: usize) {
         "Home" => Key::Home,
         "End" => Key::End,
         "Undo" => Key::Undo,
+        "Unbox" => Key::Unbox,
         _ => {
             for c in s.chars() {
                 with(|e| e.key(Key::Char(c)));

@@ -223,3 +223,17 @@ fn on_space_finishes_the_unit() {
     assert_eq!(e.text, "a/b/c ");
     assert!(!e.defs().errors(&e.text).is_empty());
 }
+
+#[test]
+fn unbox_turns_a_unit_back_into_text() {
+    let mut e = sp();
+    e.type_str("a/b + x_i^2 ");
+    e.key(Key::Unbox);
+    assert_eq!(at(&e), "((a)/(b)) + x_i^2|");
+    e.type_str("3 ");
+    assert_eq!(e.text, "((a)/(b)) + (x)_(i)^(23) ");
+    e.key(Key::Home);
+    e.key(Key::Right);
+    e.key(Key::Unbox);
+    assert_eq!(e.text, "((a)/(b)) + (x)_(i)^(23) ");
+}
