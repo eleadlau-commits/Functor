@@ -1,8 +1,8 @@
-use functor_glyphs::{build, Built, ALPHABETS, DEFORMS, SIDES};
-use functor_units::{parse, Names};
+use functor_core_glyph::{build, is_name, Built, GlyphError, ALPHABETS, DEFORMS, SIDES};
+use functor_prim::{read, Options};
 
-fn one(src: &str) -> Result<Option<Built>, functor_glyphs::GlyphError> {
-    let p = parse(src, &Names::basic());
+fn one(src: &str) -> Result<Option<Built>, GlyphError> {
+    let p = read(src, &Options { vars: false, is_name: &is_name });
     assert!(p.diags.is_empty(), "{src}: {:?}", p.diags);
     build(&p.row.units[0])
 }
@@ -110,7 +110,7 @@ fn join_takes_many_units() {
     let three = ink("integral.join(integral, integral)");
     assert!(three.2 - three.0 > 2.0 * (one.2 - one.0));
     assert_eq!(ok("a.join(e)").glyph.items.len(), 2);
-    assert_eq!(ok("nil.join(a, e)").glyph.items.len(), 2);
+    assert_eq!(ok("().join(a, e)").glyph.items.len(), 2);
 }
 
 #[test]
@@ -158,8 +158,8 @@ fn symbols_follow_the_fallback_rule() {
 
 #[test]
 fn bad_values_give_clear_errors() {
-    assert!(fails("x.deform(zap, 2)").contains("not a deform kind"));
-    assert!(fails("x.alphabet(zap)").contains("not an alphabet"));
+    assert!(fails("x.deform(q, 2)").contains("not a deform kind"));
+    assert!(fails("x.alphabet(q)").contains("not an alphabet"));
     assert!(fails("x.clip(up, 2)").contains("not a side"));
     assert!(fails("x.deform(scale)").contains("needs a number"));
     assert!(fails("x.alphabet(cal)").contains("no cal form of x"));

@@ -57,9 +57,8 @@ dependencies = [
 name = "functor-core-glyph"
 version = "0.1.15"
 dependencies = [
- "functor-glyphs",
  "functor-prim",
- "functor-units",
+ "functor-symbols",
 ]
 
 [[package]]
@@ -67,30 +66,6 @@ name = "functor-defs"
 version = "0.1.15"
 dependencies = [
  "functor-prim",
-]
-
-[[package]]
-name = "functor-edit"
-version = "0.1.15"
-dependencies = [
- "functor-glyphs",
- "functor-templates",
- "functor-units",
-]
-
-[[package]]
-name = "functor-edit-wasm"
-version = "0.1.15"
-dependencies = [
- "functor-edit",
-]
-
-[[package]]
-name = "functor-glyphs"
-version = "0.1.15"
-dependencies = [
- "functor-symbols",
- "functor-units",
 ]
 
 [[package]]
@@ -125,17 +100,6 @@ dependencies = [
 
 [[package]]
 name = "functor-symbols"
-version = "0.1.15"
-
-[[package]]
-name = "functor-templates"
-version = "0.1.15"
-dependencies = [
- "functor-units",
-]
-
-[[package]]
-name = "functor-units"
 version = "0.1.15"
 
 [[package]]

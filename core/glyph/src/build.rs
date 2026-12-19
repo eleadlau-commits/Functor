@@ -3,7 +3,7 @@ use std::rc::Rc;
 use functor_symbols::deform::{self, Axis};
 use functor_symbols::glyph::{self, font_glyph, path_points, Affine, Glyph, Item, Shape};
 use functor_symbols::symbols;
-use functor_units::{Base, Op, Row, Unit};
+use functor_prim::{Base, Op, Row, Unit};
 
 pub const ALPHABETS: &[&str] = &[
     "up", "italic", "bold", "frak", "script", "cal", "bb", "sans", "mono",
@@ -353,11 +353,11 @@ fn side_by_side(parts: Vec<Glyph>) -> Glyph {
 }
 
 fn word(r: &Row) -> Option<String> {
-    if r.units.len() != 1 || !r.units[0].chain.is_empty() || r.units[0].has_slots() {
+    if r.units.len() != 1 || !r.units[0].ops.is_empty() {
         return None;
     }
     match &r.units[0].base {
-        Base::Word(w) | Base::Name(w) => Some(w.clone()),
+        Base::Name(w) => Some(w.clone()),
         Base::Letter(c) => Some(c.to_string()),
         _ => None,
     }
@@ -366,11 +366,11 @@ fn word(r: &Row) -> Option<String> {
 fn number(r: &Row) -> Option<f64> {
     match r.units.as_slice() {
         [u] => match &u.base {
-            Base::Number(n) if u.chain.is_empty() && !u.has_slots() => n.parse().ok(),
+            Base::Number(n) if u.ops.is_empty() => n.parse().ok(),
             _ => None,
         },
         [s, u] => match (&s.base, &u.base) {
-            (Base::Sign('-'), Base::Number(n)) if u.chain.is_empty() && !u.has_slots() => {
+            (Base::Sign('-'), Base::Number(n)) if u.ops.is_empty() => {
                 n.parse::<f64>().ok().map(|v| -v)
             }
             _ => None,
@@ -379,8 +379,8 @@ fn number(r: &Row) -> Option<f64> {
     }
 }
 
-fn args(op: &Op) -> &[Row] {
-    op.args.as_deref().unwrap_or(&[])
+fn args(op: &Op) -> Vec<Row> {
+    op.input.as_ref().map(functor_prim::args).unwrap_or_default()
 }
 
 fn about_centre(g: &Glyph, m: [f64; 4]) -> Glyph {
@@ -634,7 +634,7 @@ fn inside(a: (f64, f64, f64, f64), b: (f64, f64, f64, f64)) -> bool {
 }
 
 fn apply_fill(g: &Glyph, op: &Op, i: usize) -> Result<Glyph, GlyphError> {
-    if op.args.is_some() {
+    if op.input.is_some() {
         return Err(err(i, "`.fill` takes no input."));
     }
     let mut changed = false;
@@ -680,7 +680,7 @@ fn apply_join(g: &Glyph, op: &Op, i: usize) -> Result<Glyph, GlyphError> {
         ));
     }
     let mut out = g.clone();
-    for r in a {
+    for r in &a {
         let [u] = r.units.as_slice() else {
             return Err(err(i, "Each input of `.join` is one unit."));
         };
@@ -688,7 +688,7 @@ fn apply_join(g: &Glyph, op: &Op, i: usize) -> Result<Glyph, GlyphError> {
         let Some(b) = built else {
             return Err(err(i, "This unit has no glyph to join."));
         };
-        if b.used < u.chain.len() || u.has_slots() {
+        if b.used < u.ops.len() {
             return Err(err(
                 i,
                 "A unit inside `.join` can use only glyph operations.",
@@ -704,28 +704,16 @@ fn apply_join(g: &Glyph, op: &Op, i: usize) -> Result<Glyph, GlyphError> {
 }
 
 fn recipe(u: &Unit, used: usize) -> String {
-    let mut p = Unit {
-        chain: u.chain[..used].to_vec(),
-        sub: None,
-        sup: None,
-        ..u.clone()
-    };
-    p.glued = false;
-    let row = Row {
-        units: vec![p],
-        span: Default::default(),
-    };
-    format!(
-        "next1:{}",
-        functor_units::print(&functor_units::plain(&row))
-    )
+    let mut p = functor_prim::plain_unit(u);
+    p.ops.truncate(used);
+    format!("core1:{}", functor_prim::print_unit(&p))
 }
 
 pub fn build(u: &Unit) -> Result<Option<Built>, GlyphError> {
     let Some((srcs, default_italic)) = sources(&u.base) else {
         return Ok(None);
     };
-    let used = u.chain.iter().take_while(|o| is_glyph_op(&o.name)).count();
+    let used = u.ops.iter().take_while(|o| is_glyph_op(&o.name)).count();
     let key = recipe(u, used);
     let mut failure = None;
     let g = glyph::cached(&key, || match build_chain(u, &srcs, default_italic, used) {
@@ -754,12 +742,12 @@ fn build_chain(
         italic: None,
     };
     let mut k = 0;
-    while k < used && u.chain[k].name == "alphabet" {
-        set_style(&mut st, &u.chain[k], k)?;
+    while k < used && u.ops[k].name == "alphabet" {
+        set_style(&mut st, &u.ops[k], k)?;
         k += 1;
     }
     let first_alpha = u
-        .chain
+        .ops
         .iter()
         .position(|o| o.name == "alphabet")
         .unwrap_or(0);
@@ -770,7 +758,7 @@ fn build_chain(
         .map_err(|m| err(if k > 0 { k - 1 } else { first_alpha }, m))?;
     let mut g = side_by_side(parts);
     g.italic = default_italic && st.italic != Some(false) && st.fam == "serif";
-    for (i, op) in u.chain.iter().enumerate().take(used).skip(k) {
+    for (i, op) in u.ops.iter().enumerate().take(used).skip(k) {
         g = match op.name.as_str() {
             "alphabet" => {
                 let mut s2 = Style {
@@ -809,7 +797,7 @@ fn build_chain(
 
 fn set_style(st: &mut Style, op: &Op, i: usize) -> Result<(), GlyphError> {
     let a = args(op);
-    let [r] = a else {
+    let [r] = a.as_slice() else {
         return Err(err(
             i,
             "`.alphabet` takes one input, such as `.alphabet(frak)`.",
