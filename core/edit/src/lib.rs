@@ -160,6 +160,9 @@ impl Editor {
 
     fn press(&mut self, k: Key) {
         match k {
+            Key::Char(')') if self.sel.is_none() && self.close_ahead().is_some() => {
+                self.caret = self.close_ahead().unwrap();
+            }
             Key::Char(c) => {
                 self.save();
                 self.insert(c);
@@ -184,6 +187,15 @@ impl Editor {
                 }
             }
         }
+    }
+
+    fn close_ahead(&self) -> Option<usize> {
+        if let Some(s) = self.slot_at(self.caret) {
+            return Some(s + 4);
+        }
+        self.text[self.caret..]
+            .starts_with(')')
+            .then_some(self.caret + 1)
     }
 
     fn save(&mut self) {

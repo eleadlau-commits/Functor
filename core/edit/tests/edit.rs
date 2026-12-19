@@ -178,3 +178,16 @@ fn bracket_after_function_opens_its_box() {
     e.type_str("f");
     assert_eq!(e.text, "f");
 }
+
+#[test]
+fn close_bracket_moves_out_6_3() {
+    let mut e = ed();
+    e.type_str("(a)");
+    assert_eq!(at(&e), "(a)|.p");
+    let mut e = ed();
+    e.type_str("x^)");
+    assert_eq!(at(&e), "(x)^(())|");
+    let mut e = ed();
+    e.type_str("x^2)+1");
+    assert_eq!(e.text, "(x)^(2)+1");
+}

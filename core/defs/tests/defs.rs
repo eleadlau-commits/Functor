@@ -98,7 +98,7 @@ fn errors_6_2() {
         "sin.hat(x)",
         "sin^2.hat(x)",
         "sin_k(x)",
-        "x.nothing",
+        "x.qq",
         "x.turn",
     ] {
         assert!(!d.errors(s).is_empty(), "{s} should be an error");
@@ -180,5 +180,33 @@ fn canonical_is_idempotent_on_mixes() {
         assert_eq!(long(&d, &c), long(&d, &s), "{s}");
         let p = d.pure(&s);
         assert_eq!(long(&d, &p), long(&d, &s), "pure {s}");
+    }
+}
+
+#[test]
+fn std_phase_5_coverage() {
+    let d = d();
+    for (s, l) in [
+        ("Hom(X, Y)", "(H o m).alphabet(up).role(func).attach(next,(X, Y).attach(left,lparen,fit).attach(right,rparen,fit))"),
+        ("GL_n(R.bb)", "(G L).alphabet(up).attach(sub,n).role(func).attach(next,R.alphabet(bb).attach(left,lparen,fit).attach(right,rparen,fit))"),
+        ("rt_3(x)", "x.attach(left,radical.attach(presup,3),fit)"),
+        ("rt(x)", "x.attach(left,radical,fit)"),
+        ("norm(v)", "v.attach(left,dvbar,fit).attach(right,dvbar,fit)"),
+        ("sum_(i eq 1)^n", "sum.role(large).attach(sub,(i eq.role(rel) 1)).attach(sup,n)"),
+        ("integral_0^1", "integral.role(large,side).attach(sub,0).attach(sup,1)"),
+        ("a cup b", "a cup.role(bin) b"),
+        ("x.ddot", "x.attach(top,ddot)"),
+        ("x.tall2", "x.deform(tall,2)"),
+        ("(a, b; c, d).mat", "(a, b; c, d).grid.attach(left,lparen,fit).attach(right,rparen,fit)"),
+        ("(1, x; 0, 1).vmat", "(1, x; 0, 1).grid.attach(left,vbar,fit).attach(right,vbar,fit)"),
+        ("(n; k).ch", "(n; k).grid.attach(left,lparen,fit).attach(right,rparen,fit)"),
+        ("(u, v).ip", "(u, v).attach(left,langle,fit).attach(right,rangle,fit)"),
+        ("limsup_n", "(l i m s u p).alphabet(up).role(large).attach(sub,n)"),
+        ("Ex(X)", "E.alphabet(up).role(func).attach(next,X.attach(left,lparen,fit).attach(right,rparen,fit))"),
+        ("arctan(x)", "(a r c t a n).alphabet(up).role(func).attach(next,x)"),
+        ("x mapsto y", "x mapsto.role(rel) y"),
+    ] {
+        assert!(d.errors(s).is_empty(), "{s}: {:?}", d.errors(s));
+        assert_eq!(long(&d, s), l, "{s}");
     }
 }
