@@ -42,7 +42,6 @@ class MathWidget extends WidgetType {
       el.classList.add("np-bad");
       el.title = d.errors.join("\n");
     } else el.title = this.src;
-    el.dataset.from = this.from;
     return el;
   }
   ignoreEvent() {
@@ -61,7 +60,7 @@ class EditWidget extends WidgetType {
   }
   toDOM() {
     const el = document.createElement("span");
-    el.className = this.open.display ? "np-edit np-display" : "np-edit";
+    el.className = this.open.display ? "np-math np-edit np-display" : "np-math np-edit";
     queueMicrotask(() => this.open.mount(el));
     return el;
   }
@@ -509,8 +508,7 @@ export function notepadExtensions(onSave) {
         const m = e.target.closest(".np-math");
         if (!m) return false;
         e.preventDefault();
-        const pos = +m.dataset.from;
-        const w = mathAt(view, pos, 1);
+        const w = mathAt(view, view.posAtDOM(m), 1);
         if (w) openMath(view, w, true);
         return true;
       },

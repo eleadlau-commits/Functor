@@ -7,6 +7,7 @@ use std::cell::RefCell;
 thread_local! {
     static ED: RefCell<Option<Editor>> = const { RefCell::new(None) };
     static OUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+    static DISPLAY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 fn defs(user: &str) -> Defs {
@@ -36,6 +37,11 @@ pub unsafe extern "C" fn dealloc(ptr: *mut u8, len: usize) {
 
 unsafe fn input(ptr: *const u8, len: usize) -> String {
     String::from_utf8_lossy(std::slice::from_raw_parts(ptr, len)).into_owned()
+}
+
+#[no_mangle]
+pub extern "C" fn set_display(display: u32) {
+    DISPLAY.with(|d| d.set(display != 0));
 }
 
 #[no_mangle]
@@ -120,7 +126,7 @@ pub extern "C" fn state() -> usize {
             .iter()
             .map(|x| js(&format!("line {}: {}", x.line, x.text)))
             .collect();
-        let (svg, draw_errors, marks) = functor_core_layout::svg_marks(&d.pure_long(t), true);
+        let (svg, draw_errors, marks) = functor_core_layout::svg_marks(&d.expand(&r), DISPLAY.with(|x| x.get()));
         let draw_errors: Vec<String> = draw_errors.iter().map(|x| js(x)).collect();
         format!(
             "{{\"sel\":{},\"marks\":{},\"caret\":{},\"svg\":{},\"draw_errors\":[{}],\"html\":{},\"text\":{},\"canonical\":{},\"pure\":{},\"long\":{},\"pure_long\":{},\"diags\":[{}],\"lines\":[{}],\"objects\":{}}}",

@@ -114,13 +114,12 @@ body.moving iframe{pointer-events:none}
 .pal .glyphs{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:4px}
 .pal .g{display:grid;justify-items:center;gap:2px;font-size:20px;padding:6px 2px;border:1px solid var(--line)}
 .pal .g span{font-size:10px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.mf{display:inline-flex;flex-direction:column;align-items:flex-start;gap:4px;border:1.5px solid var(--acc);border-radius:8px;padding:4px 8px;background:var(--accbg);vertical-align:middle;position:relative}
-.mf-bad{border-color:var(--err)}
+.mf{position:relative;border-radius:3px;box-shadow:0 0 0 1px color-mix(in srgb,var(--acc) 50%,transparent);background:color-mix(in srgb,var(--acc) 6%,transparent)}
+.mf-bad{box-shadow:0 0 0 1px color-mix(in srgb,var(--err) 60%,transparent)}
 .mf-caret{stroke:var(--ink);stroke-width:45;stroke-linecap:round;animation:blink 1s steps(1) infinite}
 .mf-sel{fill:color-mix(in srgb,var(--acc) 28%,transparent);stroke:none}
 .mf-box{fill:none;stroke:var(--acc);stroke-width:22;stroke-dasharray:60 50;opacity:.7}
 @media(prefers-reduced-motion:reduce){.mf-caret{animation:none}}
-.mf-draw{font-size:1.15em;line-height:1}
 .mf-src{display:none;font:15px/1.8 "STIX Two Math","Cambria Math",Georgia,serif;color:var(--ink)}
 .mf-src b.box{font-weight:400;display:inline-block;border:1.5px solid color-mix(in srgb,var(--acc) 55%,transparent);border-radius:5px;padding:0 3px;margin:0 1px;min-width:.7em;line-height:1.3}
 .mf-src b.empty{min-width:.9em;height:1.1em;vertical-align:middle;border-style:dashed}
@@ -167,7 +166,6 @@ body.moving iframe{pointer-events:none}
 .np-bullet{display:inline-block;width:1.2em;margin-left:-1.2em;color:var(--mut)}
 .np-quote{border-left:3px solid var(--line);padding-left:12px;color:var(--mut)}
 .np-table{font:13px ui-monospace,Menlo,monospace}
-.np-edit{display:inline-block;vertical-align:middle}
 .pages{--zoom:1;padding:16px;background:var(--bar);min-height:100%;display:grid;justify-content:center;gap:16px}
 .page{zoom:var(--zoom);width:794px;height:1123px;padding:94px;background:var(--paper);box-shadow:0 1px 4px #0002,0 8px 24px #0001;position:relative;overflow:hidden}
 .page.measure{height:auto;visibility:hidden}
@@ -322,3 +320,4 @@ body.viewing .pane-body{opacity:.55;filter:saturate(.6);transition:opacity .15s}
 .endslot>*{grid-area:1/1}
 #vflip{justify-self:stretch;display:flex;align-items:center;justify-content:center;gap:6px;height:32px;border:1px solid var(--line);background:var(--bg);font-weight:500}
 #vflip svg{width:15px;height:15px}
+.sym-field.mf{box-shadow:none;background:none}

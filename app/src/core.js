@@ -37,6 +37,7 @@ export const core = {
     pass("set_defs", text);
   },
   setText: s => pass("set_text", s),
+  setDisplay: d => w.set_display(d ? 1 : 0),
   key: k => pass("key", k),
   seek: at => w.seek(at),
   state: () => json(w.state()),

@@ -16,7 +16,7 @@ export class MathField {
     this.onExit = onExit;
     this.live = live;
     host.classList.add("mf");
-    host.innerHTML = `<div class="mf-draw"></div><div class="mf-src" aria-label="Short source"></div><input class="mf-kb" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Maths input">`;
+    host.innerHTML = `<span class="mf-draw"></span><span class="mf-src" aria-label="Short source"></span><input class="mf-kb" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Maths input">`;
     this.draw = host.querySelector(".mf-draw");
     this.src = host.querySelector(".mf-src");
     this.kb = host.querySelector(".mf-kb");
@@ -25,6 +25,7 @@ export class MathField {
     if (active && active !== this) active.close(false);
     active = this;
     core.setDefs(defs);
+    core.setDisplay(display);
     core.setText(src);
     this.bind();
     this.render();

@@ -171,6 +171,27 @@ await p.emulateMedia({ media: "screen" });
 const pdfText = pdf.toString("latin1");
 const boxes = pdfText.match(/\/MediaBox ?\[0 0 594\.9\d* 841\.9\d*\]/g) || [];
 if (boxes.length < 2) fail("the PDF should have two or more A4 pages, found " + boxes.length);
+for (const k of ["writer", "notepad"]) {
+  await p.evaluate(k => localStorage.setItem("functor-app.layout", JSON.stringify({ cols: [{ w: 3, rows: [{ panel: k, h: 1 }] }] })), k);
+  await p.reload();
+  await p.waitForSelector(`#pb-${k} .np-math svg`);
+  await p.waitForTimeout(500);
+  for (let i = 0; i < 6; i++) {
+    const m = (await p.$$(`#pb-${k} .np-math:not(.np-edit)`))[i];
+    if (!m) break;
+    await m.evaluate(e => { const sc = e.closest(".cm-scroller"); sc.scrollTop += e.getBoundingClientRect().top - sc.getBoundingClientRect().top - sc.clientHeight / 2; });
+    await p.waitForTimeout(60);
+    const a = await p.evaluate(e => { const r = e.querySelector("svg")?.getBoundingClientRect(); return r && [r.x, r.y, r.width, r.height]; }, m);
+    if (!a) continue;
+    await p.mouse.click(a[0] + 2, a[1] + a[3] / 2);
+    await p.waitForSelector(".np-edit .mf-draw svg", { timeout: 1500 }).catch(() => {});
+    const e = await p.evaluate(() => { const r = document.querySelector(".np-edit .mf-draw svg")?.getBoundingClientRect(); return r && [r.x, r.y, r.width, r.height]; });
+    if (!e) await p.screenshot({ path: shots + "/fail-edit.png" });
+    if (!e || a.some((v, j) => Math.abs(v - e[j]) > 0.6)) fail(`${k}: maths ${i} moves or changes size when it opens: ${a} -> ${e} ${await m.evaluate(x => x.title)} ${await p.evaluate(([x, y]) => document.elementFromPoint(x, y)?.outerHTML.slice(0, 90), [a[0] + 2, a[1] + a[3] / 2])}`);
+    await p.keyboard.press("Escape");
+    await p.waitForTimeout(80);
+  }
+}
 if (errors.length) fail("page errors: " + errors.join("\n"));
 await b.close();
 server.close();
