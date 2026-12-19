@@ -1,3 +1,5 @@
+use std::cell::RefCell;
+use std::rc::Rc;
 use std::collections::HashMap;
 
 use functor_core_layout as layout;
@@ -59,6 +61,55 @@ enum Block {
 struct Target {
     text: String,
     id: String,
+}
+
+struct Drawn {
+    boxed: layout::LBox,
+    rel_at: Option<f64>,
+    diags: Vec<(bool, String)>,
+    svg: std::cell::OnceCell<String>,
+}
+
+#[derive(Default)]
+struct Memo {
+    defs: String,
+    old: HashMap<(String, bool), Rc<Drawn>>,
+    new: HashMap<(String, bool), Rc<Drawn>>,
+}
+
+thread_local! {
+    static MEMO: RefCell<Memo> = RefCell::new(Memo::default());
+}
+
+fn memo_start(defs: &str) {
+    MEMO.with(|m| {
+        let mut m = m.borrow_mut();
+        if m.defs != defs {
+            m.defs = defs.to_string();
+            m.old.clear();
+            m.new.clear();
+        } else {
+            let new = std::mem::take(&mut m.new);
+            m.old = new;
+        }
+    });
+}
+
+fn memo_get(key: &(String, bool)) -> Option<Rc<Drawn>> {
+    MEMO.with(|m| {
+        let mut m = m.borrow_mut();
+        let hit = m.new.get(key).cloned().or_else(|| m.old.get(key).cloned());
+        if let Some(h) = &hit {
+            m.new.insert(key.clone(), h.clone());
+        }
+        hit
+    })
+}
+
+fn memo_put(key: (String, bool), d: Rc<Drawn>) {
+    MEMO.with(|m| {
+        m.borrow_mut().new.insert(key, d);
+    });
 }
 
 struct Ctx {
@@ -182,6 +233,7 @@ pub fn compile(src: &str) -> Paper {
             seen_text = true;
         }
     }
+    memo_start(&def_text);
     let defs = Defs::std_with(&def_text, Box::new(is_name));
     let offset = (functor_defs::STD.to_string() + "\n").lines().count();
     for d in &defs.diags {
@@ -447,30 +499,43 @@ impl Ctx {
         self.labels.insert(l.to_string(), Target { text, id });
     }
 
+    fn drawn(&mut self, src: &str, display: bool, line: usize) -> Rc<Drawn> {
+        let key = (src.to_string(), display);
+        let d = memo_get(&key).unwrap_or_else(|| {
+            let short = self.defs.read(src);
+            let mut diags: Vec<(bool, String)> = short
+                .diags
+                .iter()
+                .map(|d| {
+                    let at = src.get(d.span.start..d.span.end).unwrap_or("");
+                    (d.level == Level::Error, if at.is_empty() { d.text.clone() } else { format!("{} [{}]", d.text, at) })
+                })
+                .collect();
+            let long = self.defs.expand(&short);
+            let out = layout::layout(&long, display);
+            diags.extend(out.errors.into_iter().map(|e| (true, e)));
+            let d = Rc::new(Drawn { boxed: out.boxed, rel_at: out.rel_at, diags, svg: Default::default() });
+            memo_put(key, d.clone());
+            d
+        });
+        for (error, text) in &d.diags {
+            self.diags.push(Diag { line, error: *error, text: text.clone() });
+        }
+        d
+    }
+
     fn math(&mut self, src: &str, display: bool, line: usize) -> (layout::LBox, Option<f64>) {
-        let short = self.defs.read(src);
-        for d in &short.diags {
-            let at = src.get(d.span.start..d.span.end).unwrap_or("");
-            self.diags.push(Diag {
-                line,
-                error: d.level == Level::Error,
-                text: if at.is_empty() { d.text.clone() } else { format!("{} [{}]", d.text, at) },
-            });
-        }
-        let long = self.defs.expand(&short);
-        let out = layout::layout(&long, display);
-        for e in out.errors {
-            self.diags.push(Diag { line, error: true, text: e });
-        }
-        (out.boxed, out.rel_at)
+        let d = self.drawn(src, display, line);
+        (d.boxed.clone(), d.rel_at)
     }
 
     fn math_html(&mut self, src: &str, display: bool, line: usize) -> String {
-        let (b, _) = self.math(src, display, line);
+        let d = self.drawn(src, display, line);
+        let svg = d.svg.get_or_init(|| layout::render(&d.boxed, display));
         format!(
             "<span class=\"fn-m\" data-src=\"{}\" data-line=\"{line}\">{}</span>",
             esc(src),
-            layout::render(&b, display)
+            svg
         )
     }
 
@@ -482,7 +547,7 @@ impl Ctx {
         let mut ital = false;
         while i < c.len() {
             let ch = c[i];
-            let rest: String = c[i..].iter().collect();
+            let at = |p: &str| p.chars().enumerate().all(|(k, x)| c.get(i + k) == Some(&x));
             if ch == '\\' && i + 1 < c.len() && "$*`@[{\\".contains(c[i + 1]) {
                 out.push_str(&esc(&c[i + 1].to_string()));
                 i += 2;
@@ -505,7 +570,7 @@ impl Ctx {
                     continue;
                 }
             }
-            if rest.starts_with("**") {
+            if at("**") {
                 out.push_str(if bold { "</strong>" } else { "<strong>" });
                 bold = !bold;
                 i += 2;
@@ -517,7 +582,7 @@ impl Ctx {
                 i += 1;
                 continue;
             }
-            if rest.starts_with("^[") {
+            if at("^[") {
                 if let Some(end) = find_close(&c, i + 1) {
                     let note: String = c[i + 2..end].iter().collect();
                     let body = self.inline(&note, line);
@@ -528,7 +593,7 @@ impl Ctx {
                     continue;
                 }
             }
-            if rest.starts_with("[@") {
+            if at("[@") {
                 if let Some(end) = c[i..].iter().position(|x| *x == ']') {
                     let inner: String = c[i + 1..i + end].iter().collect();
                     let mut nums = Vec::new();
@@ -558,6 +623,7 @@ impl Ctx {
                 }
             }
             if ch == '[' {
+                let rest: String = c[i..].iter().collect();
                 if let Some(mid) = rest.find("](") {
                     if let Some(end) = rest[mid..].find(')') {
                         let text = &rest[1..mid];
@@ -606,7 +672,13 @@ impl Ctx {
                 i += 1;
                 continue;
             }
-            out.push_str(&esc(&ch.to_string()));
+            match ch {
+                '<' => out.push_str("&lt;"),
+                '>' => out.push_str("&gt;"),
+                '&' => out.push_str("&amp;"),
+                '"' => out.push_str("&quot;"),
+                _ => out.push(ch),
+            }
             i += 1;
         }
         if bold {

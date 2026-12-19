@@ -101,7 +101,7 @@ impl LBox {
                     if g.items.is_empty() {
                         continue;
                     }
-                    g.ink_box()
+                    ink(g)
                 }
                 Draw::Rule(w, h) => (0.0, 0.0, *w, *h),
                 Draw::Line(x0, y0, x1, y1) => (x0.min(*x1), y0.min(*y1), x0.max(*x1), y0.max(*y1)),
@@ -787,7 +787,7 @@ impl Cx {
             }
             if let (a, Draw::G(g)) = &x.items[0] {
                 let k = a.0[0];
-                let gw = g.ink_box();
+                let gw = ink(g);
                 let factor = want / ((gw.2 - gw.0) * k);
                 let ng = deform::grown(g, Axis::X, factor);
                 let ni = ng.ink_box();
@@ -853,7 +853,7 @@ impl Cx {
         };
         let k = a.0[0];
         if radical {
-            let (_, iy0, _, iy1) = g.ink_box();
+            let (_, iy0, _, iy1) = ink(g);
             let ih = (iy1 - iy0) * k;
             let (ng, km) = if need > ih {
                 (deform::grown(g, Axis::Y, need / ih), k)
@@ -1205,8 +1205,8 @@ fn starts_name(r: &Row, n: &str) -> bool {
     matches!(r.units.as_slice(), [u] if u.base == Base::Name(n.into()))
 }
 
-fn italic_correction(g: &Glyph) -> f64 {
-    let (_, _, x1, _) = g.ink_box();
+fn italic_correction(g: &Rc<Glyph>) -> f64 {
+    let (_, _, x1, _) = ink(g);
     if x1.is_finite() {
         (x1 - g.w).max(0.0)
     } else {
@@ -1215,11 +1215,12 @@ fn italic_correction(g: &Glyph) -> f64 {
 }
 
 fn f(x: f64) -> String {
-    let v = (x * 10.0).round() / 10.0;
-    if v == v.trunc() {
-        format!("{}", v as i64)
+    let t = (x * 10.0).round() as i64;
+    let (sign, a) = if t < 0 { ("-", -t) } else { ("", t) };
+    if a % 10 == 0 {
+        if a == 0 { "0".to_string() } else { format!("{sign}{}", a / 10) }
     } else {
-        format!("{v}")
+        format!("{sign}{}.{}", a / 10, a % 10)
     }
 }
 
@@ -1254,6 +1255,21 @@ pub fn stack(rows: Vec<(LBox, Option<f64>)>) -> LBox {
     out
 }
 
+fn ink(g: &Rc<Glyph>) -> (f64, f64, f64, f64) {
+    INK.with(|c| {
+        let mut c = c.borrow_mut();
+        if c.len() > 50000 {
+            c.clear();
+        }
+        c.entry(Rc::as_ptr(g) as usize).or_insert_with(|| (g.clone(), g.ink_box())).1
+    })
+}
+
+thread_local! {
+    static INK: std::cell::RefCell<std::collections::HashMap<usize, (Rc<Glyph>, (f64, f64, f64, f64))>> = Default::default();
+    static GLYPH_SVG: std::cell::RefCell<std::collections::HashMap<usize, (Rc<Glyph>, String)>> = Default::default();
+}
+
 pub fn render(b: &LBox, display: bool) -> String {
     let pad = 40.0;
     let (w, h, d) = (b.w.max(1.0), b.h.max(0.0), b.d.max(0.0));
@@ -1261,7 +1277,26 @@ pub fn render(b: &LBox, display: bool) -> String {
     let flip = Affine([1.0, 0.0, 0.0, -1.0, 0.0, 0.0]);
     for (a, draw) in &b.items {
         match draw {
-            Draw::G(g) => g.to_svg_group(&mut body, a.then(flip)),
+            Draw::G(g) => {
+                let m = a.then(flip).0;
+                body.push_str(&format!(
+                    "<g transform=\"matrix({} {} {} {} {} {})\">",
+                    f(m[0]), f(m[1]), f(m[2]), f(m[3]), f(m[4]), f(m[5])
+                ));
+                GLYPH_SVG.with(|c| {
+                    let mut c = c.borrow_mut();
+                    if c.len() > 20000 {
+                        c.clear();
+                    }
+                    let e = c.entry(Rc::as_ptr(g) as usize).or_insert_with(|| {
+                        let mut s = String::new();
+                        g.to_svg_group(&mut s, Affine([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]));
+                        (g.clone(), s)
+                    });
+                    body.push_str(&e.1);
+                });
+                body.push_str("</g>");
+            }
             Draw::Rule(rw, rh) => {
                 let m = a.then(flip).0;
                 body.push_str(&format!(
