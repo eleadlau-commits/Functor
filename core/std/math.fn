@@ -131,9 +131,28 @@ sym Ex "expectation" = (E)
 sym interr "the interior" = (i n t e r r)
 sym oppo "the opposite category" = (o p p o)
 
+# Number sets and signs made from others
+sym NN "the natural numbers" = N.alphabet(bb)
+sym ZZ "the integers" = Z.alphabet(bb)
+sym QQ "the rational numbers" = Q.alphabet(bb)
+sym RR "the real numbers" = R.alphabet(bb)
+sym CC "the complex numbers" = C.alphabet(bb)
+sym oplus "a direct sum" = plus.attach(around,circle,fit)
+sym ominus = minus.attach(around,circle,fit)
+sym otimes "a tensor product" = times.attach(around,circle,fit)
+sym odot = cdot.attach(around,circle,fit)
+sym notin "not an element of" = in.attach(center,slash)
+sym nmid "does not divide" = mid.attach(center,slash)
+sym nsubseteq = subseteq.attach(center,slash)
+sym nequiv = equiv.attach(center,slash)
+sym leftarrow = arrow.deform(flip,x)
+sym uparrow = arrow.deform(turn,90)
+sym downarrow = arrow.deform(turn,-90)
+
 # Scripts and fractions
 sym ?a^?b "a superscript" = ?a.attach(sup,?b)
 sym ?a_?b "a subscript" = ?a.attach(sub,?b)
+sym ?a' "a prime" = ?a.attach(sup,prime)
 sym ?a/?b "a fraction" = (?a; ?b).grid.attach(center,rule,fit)
 
 # Marks
@@ -204,6 +223,7 @@ type func "a function with its power or hat" = ?f:fn, ?f:fn^?p, ?f:fn.hat, ?f:fn
 sym ?a:func?x "a function applied" = ?a.role(func).attach(next,?x)
 type call "a function letter" = f, g
 sym ?a:call?x = ?a.attach(next,?x.p)
+sym ?a:call'?x "a derivative applied" = ?a.attach(sup,prime).attach(next,?x.p)
 type name "an upright name" = interr, oppo, Hom, End, Aut, Iso, Ext, Tor, GL, SL, SO, SU, Sp, PGL, PSL, Spec, Proj, Set, Grp, Ab, Ring, Top, Vect, Mod, Cat, id, im, coker, Im, Re, mod, ord, char, Frac, Ann, Stab, Orb, Fix, Inn, Out, Ind, Res, Sym, Alt, Mat, rad, Ass, cl, bd, diam, dist, osc, Lip, dom, ran, conv, sinc, PV, Ob, Mor, Fun, Nat, Psh, Sh, Lan, Ran, null, col, row, adj, proj, Th, Gen, Con, Sub, Cn, Def, Diag, tp, acl, dcl, rk, Law, Ber, Bin, Poi, Geom, Unif, Ent, MSE, Bias, Ex
 sym ?:name = ?:name.alphabet(up)
 type named "an upright name with its power" = ?f:name, ?f:name^?p, ?f:name_?p
@@ -214,7 +234,7 @@ type large "a big operator" = sum, prod, coprod, bigcup, bigcap, bigoplus, bigot
 sym ?:large = ?:large.role(large)
 type int "an integral" = integral, oint
 sym ?:int = ?:int.role(large,side)
-type rel "a relation" = eq, lt, gt, le, ge, ne, to, in, approx, equiv, cong, sim, simeq, propto, subset, subseteq, supset, supseteq, mapsto, implies, iff, perp, parallel, prec, succ
+type rel "a relation" = notin, nmid, nsubseteq, nequiv, leftarrow, uparrow, downarrow, tofro, gets, models, proves, asymp, eq, lt, gt, le, ge, ne, to, in, approx, equiv, cong, sim, simeq, propto, subset, subseteq, supset, supseteq, mapsto, implies, iff, perp, parallel, prec, succ
 sym ?:rel = ?:rel.role(rel)
-type bin "a binary operation" = plus, minus, times, cdot, div, pm, mp, cup, cap, setminus, circ, wedge, vee
+type bin "a binary operation" = oplus, ominus, otimes, odot, uplus, sqcup, sqcap, ltimes, rtimes, plus, minus, times, cdot, div, pm, mp, cup, cap, setminus, circ, wedge, vee
 sym ?:bin = ?:bin.role(bin)

@@ -297,6 +297,9 @@ fn pick(src: Src, st: Style, default_italic: bool) -> Pick {
 const SLANT: f64 = 12.0;
 
 fn font(cp: u32) -> Option<Glyph> {
+    if cp == 0x2026 && font_glyph(cp, false).is_none() {
+        return Some(Glyph::from_font(0x2E, false)?.repeat(3));
+    }
     font_glyph(cp, false)?;
     Glyph::from_font(cp, false)
 }

@@ -667,7 +667,7 @@ impl Defs {
         match (pat, node) {
             (Node::Atom(Base::Var { name, ty }, _), _) => {
                 if let Node::Atom(Base::Sign(c), _) = node {
-                    if self.anchor_signs.contains(c) {
+                    if self.anchor_signs.contains(c) || matches!(c, ':' | ',' | ';' | '\'') {
                         return false;
                     }
                 }
