@@ -41,6 +41,7 @@ pub struct Unit {
     pub ops: Vec<Op>,
     pub span: Span,
     pub glued: bool,
+    pub base_span: Span,
 }
 
 impl Unit {
@@ -50,6 +51,7 @@ impl Unit {
             ops: Vec::new(),
             span,
             glued: false,
+            base_span: span,
         }
     }
 
@@ -111,5 +113,6 @@ pub fn plain_unit(u: &Unit) -> Unit {
             .collect(),
         span: Span::default(),
         glued: false,
+        base_span: Span::default(),
     }
 }

@@ -234,3 +234,35 @@ fn unbox_turns_a_unit_back_into_text() {
     e.key(Key::Unbox);
     assert_eq!(e.text, "((a)/(b)) + (x)_(i)^(23) ");
 }
+
+#[test]
+fn typing_after_drawn_brackets_goes_after_p() {
+    let mut e = ed();
+    e.type_str("(a+b)/c");
+    assert!(!e.text.contains("c.p"), "{}", e.text);
+    let mut e = ed();
+    e.type_str("(a)+b");
+    assert!(e.text.starts_with("(a).p"), "{}", e.text);
+    let mut e = ed();
+    e.type_str("(a).hat");
+    assert!(e.text.starts_with("(a).p.hat") || e.text.starts_with("(a).hat"), "{}", e.text);
+}
+
+#[test]
+fn shift_selects_whole_units() {
+    let mut e = Editor::with_text(Defs::std(), "a + x_i^2");
+    let mut seen = Vec::new();
+    for _ in 0..6 {
+        e.key(Key::SelLeft);
+        let s = e.sel.unwrap();
+        seen.push(e.text[s.start..s.end].to_string());
+    }
+    assert_eq!(seen[0], "2");
+    assert!(seen.contains(&"x_i^2".to_string()), "{seen:?}");
+    assert!(!seen.iter().any(|x| x == "i^2" || x == "_i^2" || x == "^2"), "{seen:?}");
+    assert_eq!(seen[5], "a + x_i^2");
+    e.key(Key::SelAll);
+    assert_eq!(e.sel.map(|s| (s.start, s.end)), Some((0, e.text.len())));
+    e.key(Key::Char('y'));
+    assert_eq!(e.text, "y");
+}

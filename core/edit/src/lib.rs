@@ -12,12 +12,18 @@ pub enum Key {
     End,
     Undo,
     Unbox,
+    SelLeft,
+    SelRight,
+    SelHome,
+    SelEnd,
+    SelAll,
 }
 
 pub struct Editor {
     pub text: String,
     pub caret: usize,
     pub sel: Option<Span>,
+    anchor: usize,
     defs: Defs,
     undo: Vec<(String, usize)>,
 }
@@ -34,6 +40,7 @@ impl Editor {
             text: text.to_string(),
             caret: text.len(),
             sel: None,
+            anchor: 0,
             defs,
             undo: Vec::new(),
         }
@@ -181,6 +188,7 @@ impl Editor {
                 self.caret = self.text.len();
             }
             Key::Unbox => self.unbox(),
+            Key::SelLeft | Key::SelRight | Key::SelHome | Key::SelEnd | Key::SelAll => self.select(k),
             Key::Undo => {
                 self.sel = None;
                 if let Some((t, c)) = self.undo.pop() {
@@ -189,6 +197,54 @@ impl Editor {
                 }
             }
         }
+    }
+
+    fn select(&mut self, k: Key) {
+        if self.sel.is_none() {
+            self.anchor = self.caret;
+        }
+        let stops = self.stops();
+        let head = match k {
+            Key::SelLeft => stops.iter().rev().copied().find(|&s| s < self.caret).unwrap_or(self.caret),
+            Key::SelRight => stops.iter().copied().find(|&s| s > self.caret).unwrap_or(self.caret),
+            Key::SelHome => 0,
+            Key::SelEnd => self.text.len(),
+            _ => {
+                self.anchor = 0;
+                self.text.len()
+            }
+        };
+        self.caret = head;
+        let (mut a, mut b) = (self.anchor.min(head), self.anchor.max(head));
+        if a == b {
+            self.sel = None;
+            return;
+        }
+        let mut spans = self.defs.objects(&self.text);
+        spans.extend(self.defs.atoms(&self.text));
+        let wholes = self.defs.wholes(&self.text);
+        loop {
+            let cross = spans
+                .iter()
+                .copied()
+                .find(|o| (o.start < a && a < o.end && b > o.end) || (o.start < b && b < o.end && a < o.start));
+            let split = wholes
+                .iter()
+                .find(|(o, parts)| {
+                    o.start <= a && b <= o.end && (o.start, o.end) != (a, b)
+                        && !parts.iter().any(|p| p.start <= a && b <= p.end)
+                })
+                .map(|(o, _)| *o);
+            match cross.or(split) {
+                Some(o) => {
+                    a = a.min(o.start);
+                    b = b.max(o.end);
+                }
+                None => break,
+            }
+        }
+        self.caret = if head >= self.anchor { b } else { a };
+        self.sel = Some(Span::new(a, b));
     }
 
     fn close_ahead(&self) -> Option<usize> {
@@ -236,6 +292,12 @@ impl Editor {
         if let Some(s) = self.slot_at(self.caret) {
             self.splice(s, s + 4, "()");
             self.caret = s + 1;
+        }
+        if c != '.' && self.text[..self.caret].ends_with(')') {
+            let rest = &self.text[self.caret..];
+            if rest.starts_with(".p") && !rest[2..].starts_with(|c: char| c.is_alphanumeric()) {
+                self.caret += 2;
+            }
         }
         let at = self.caret;
         if c == '(' {

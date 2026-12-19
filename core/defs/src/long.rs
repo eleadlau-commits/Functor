@@ -62,6 +62,7 @@ fn subst(
     depth: usize,
     value: bool,
 ) -> Unit {
+    let bare_var = matches!(u.base, Base::Var { .. }) && u.ops.is_empty();
     let mut cur = match &u.base {
         Base::Var { name, .. } => env
             .get(name)
@@ -119,7 +120,9 @@ fn subst(
             });
         }
     }
-    cur.span = span;
+    if !bare_var {
+        cur.span = span;
+    }
     cur
 }
 
@@ -171,6 +174,7 @@ fn pure_unit(u: &Unit) -> Unit {
             ops,
             span: u.span,
             glued: u.glued,
+            base_span: u.base_span,
         };
     }
     Unit {
@@ -178,6 +182,7 @@ fn pure_unit(u: &Unit) -> Unit {
         ops,
         span: u.span,
         glued: u.glued,
+        base_span: u.base_span,
     }
 }
 

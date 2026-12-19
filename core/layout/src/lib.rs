@@ -217,6 +217,17 @@ pub fn svg(row: &Row, display: bool) -> (String, Vec<String>) {
     (render(&out.boxed, display), out.errors)
 }
 
+pub fn svg_marks(row: &Row, display: bool) -> (String, Vec<String>, Vec<Mark>) {
+    let out = layout(row, display);
+    let marks = out
+        .boxed
+        .marks
+        .iter()
+        .map(|m| Mark { span: m.span, x: m.x, y: -(m.y + m.h), w: m.w, h: m.h, d: m.d })
+        .collect();
+    (render(&out.boxed, display), out.errors, marks)
+}
+
 struct Item {
     b: LBox,
     left: Class,
@@ -412,6 +423,9 @@ impl Cx {
         let (mut b, class, used) = self.base(u, st);
         if let Some((need, radical, depth)) = self.fit.take() {
             b = self.fit_y(b, need, radical, depth, st);
+        }
+        if u.base_span != Span::default() && u.base_span != u.span {
+            b.marks.push(Mark { span: u.base_span, x: 0.0, y: 0.0, w: b.w, h: b.h, d: b.d });
         }
         let mut left = class;
         let mut right = class;

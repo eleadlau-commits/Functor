@@ -93,6 +93,10 @@ select{height:32px;border:1px solid var(--line);border-radius:6px;background:var
 .pal .g span{font-size:10px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .mf{display:inline-flex;flex-direction:column;align-items:flex-start;gap:4px;border:1.5px solid var(--acc);border-radius:8px;padding:4px 8px;background:var(--accbg);vertical-align:middle;position:relative}
 .mf-bad{border-color:var(--err)}
+.mf-caret{stroke:var(--ink);stroke-width:45;stroke-linecap:round;animation:blink 1s steps(1) infinite}
+.mf-sel{fill:color-mix(in srgb,var(--acc) 28%,transparent);stroke:none}
+.mf-box{fill:none;stroke:var(--acc);stroke-width:22;stroke-dasharray:60 50;opacity:.7}
+@media(prefers-reduced-motion:reduce){.mf-caret{animation:none}}
 .mf-draw{font-size:1.15em;line-height:1}
 .mf-src{font:15px/1.8 "STIX Two Math","Cambria Math",Georgia,serif;color:var(--ink)}
 .mf-src b.box{font-weight:400;display:inline-block;border:1.5px solid color-mix(in srgb,var(--acc) 55%,transparent);border-radius:5px;padding:0 3px;margin:0 1px;min-width:.7em;line-height:1.3}

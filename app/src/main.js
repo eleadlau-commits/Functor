@@ -349,8 +349,10 @@ function mountSymbols(el) {
       onExit: () => {},
     });
   };
-  host.addEventListener("pointerdown", () => {
-    if (!host.classList.contains("mf")) start(el.dataset.src || "");
+  host.addEventListener("pointerdown", e => {
+    if (host.classList.contains("mf")) return;
+    e.preventDefault();
+    start(el.dataset.src || "");
   });
   el.dataset.src = store.get("symbol", "x.hat");
   core.setDefs(defLines(tab().text));

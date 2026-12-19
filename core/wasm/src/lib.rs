@@ -62,6 +62,11 @@ pub unsafe extern "C" fn key(ptr: *const u8, len: usize) {
         "End" => Key::End,
         "Undo" => Key::Undo,
         "Unbox" => Key::Unbox,
+        "Shift+ArrowLeft" => Key::SelLeft,
+        "Shift+ArrowRight" => Key::SelRight,
+        "Shift+Home" => Key::SelHome,
+        "Shift+End" => Key::SelEnd,
+        "SelectAll" => Key::SelAll,
         _ => {
             for c in s.chars() {
                 with(|e| e.key(Key::Char(c)));
@@ -115,10 +120,12 @@ pub extern "C" fn state() -> usize {
             .iter()
             .map(|x| js(&format!("line {}: {}", x.line, x.text)))
             .collect();
-        let (svg, draw_errors) = functor_core_layout::svg(&d.pure_long(t), true);
+        let (svg, draw_errors, marks) = functor_core_layout::svg_marks(&d.pure_long(t), true);
         let draw_errors: Vec<String> = draw_errors.iter().map(|x| js(x)).collect();
         format!(
-            "{{\"caret\":{},\"svg\":{},\"draw_errors\":[{}],\"html\":{},\"text\":{},\"canonical\":{},\"pure\":{},\"long\":{},\"pure_long\":{},\"diags\":[{}],\"lines\":[{}],\"objects\":{}}}",
+            "{{\"sel\":{},\"marks\":{},\"caret\":{},\"svg\":{},\"draw_errors\":[{}],\"html\":{},\"text\":{},\"canonical\":{},\"pure\":{},\"long\":{},\"pure_long\":{},\"diags\":[{}],\"lines\":[{}],\"objects\":{}}}",
+            e.sel.map(|s| format!("[{},{}]", s.start, s.end)).unwrap_or("null".into()),
+            marks_js(&marks),
             e.caret,
             js(&svg),
             draw_errors.join(","),
@@ -185,9 +192,9 @@ pub unsafe extern "C" fn draw(ptr: *const u8, len: usize, display: u32) -> usize
         let d = e.defs();
         let short = d.read(&src);
         let mut errs: Vec<String> = short.diags.iter().filter(|x| x.level == Level::Error).map(|x| js(&x.text)).collect();
-        let (svg, more) = functor_core_layout::svg(&d.expand(&short), display != 0);
+        let (svg, more, marks) = functor_core_layout::svg_marks(&d.expand(&short), display != 0);
         errs.extend(more.iter().map(|x| js(x)));
-        format!("{{\"svg\":{},\"errors\":[{}]}}", js(&svg), errs.join(","))
+        format!("{{\"svg\":{},\"errors\":[{}],\"marks\":{}}}", js(&svg), errs.join(","), marks_js(&marks))
     });
     put(s)
 }
@@ -214,4 +221,12 @@ pub extern "C" fn words() -> usize {
 #[no_mangle]
 pub extern "C" fn std_text() -> usize {
     put(functor_defs::STD.to_string())
+}
+
+fn marks_js(marks: &[functor_core_layout::Mark]) -> String {
+    let rows: Vec<String> = marks
+        .iter()
+        .map(|m| format!("[{},{},{:.0},{:.0},{:.0},{:.0}]", m.span.start, m.span.end, m.x, m.y, m.w, m.h + m.d))
+        .collect();
+    format!("[{}]", rows.join(","))
 }

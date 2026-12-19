@@ -224,4 +224,33 @@ impl Defs {
         out.dedup();
         out
     }
+
+    pub fn wholes(&self, src: &str) -> Vec<(Span, Vec<Span>)> {
+        fn walk(n: &Node, out: &mut Vec<(Span, Vec<Span>)>) {
+            match n {
+                Node::Atom(..) => {}
+                Node::Pair(row, _) => row.iter().for_each(|c| walk(c, out)),
+                Node::Op { subject, input, span, .. } => {
+                    let mut parts = vec![subject.span()];
+                    if let Some(r) = input {
+                        if let (Some(f), Some(l)) = (r.first(), r.last()) {
+                            parts.push(Span::new(f.span().start, l.span().end));
+                        }
+                    }
+                    out.push((*span, parts));
+                    walk(subject, out);
+                    input.iter().flatten().for_each(|c| walk(c, out));
+                }
+                Node::App { binds, span, .. } => {
+                    out.push((*span, binds.iter().map(|b| b.span()).collect()));
+                    binds.iter().for_each(|b| walk(b, out));
+                }
+            }
+        }
+        let mut out = Vec::new();
+        for n in &self.read(src).row {
+            walk(n, &mut out);
+        }
+        out
+    }
 }
