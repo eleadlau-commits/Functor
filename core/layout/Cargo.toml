@@ -1,0 +1,14 @@
+[package]
+name = "functor-core-layout"
+description = "Layout of the pure long source: attach, grid, connect, role, space, align"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+functor-prim = { path = "../prim" }
+functor-core-glyph = { path = "../glyph" }
+functor-symbols = { path = "../../crates/functor-symbols" }
+
+[dev-dependencies]
+functor-defs = { path = "../defs" }

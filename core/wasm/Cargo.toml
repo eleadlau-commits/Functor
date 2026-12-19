@@ -1,0 +1,17 @@
+[package]
+name = "functor-core-wasm"
+description = "WebAssembly entry points of the new core: editor, drawing, documents"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+functor-prim = { path = "../prim" }
+functor-defs = { path = "../defs" }
+functor-core-edit = { path = "../edit" }
+functor-core-glyph = { path = "../glyph" }
+functor-core-layout = { path = "../layout" }
+functor-core-paper = { path = "../paper" }

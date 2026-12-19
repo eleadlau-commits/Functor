@@ -1,0 +1,41 @@
+---
+title: From LaTeX
+---
+
+Each row gives a LaTeX command and its Functor form.
+
+| LaTeX | Functor | Drawn |
+|:--|:--|:--|
+| `\frac{a}{b}` | `a/b` | $a/b$ |
+| `\sqrt{x}` | `rt(x)` | $rt(x)$ |
+| `\sqrt[3]{x}` | `rt_3(x)` | $rt_3(x)$ |
+| `x^{n+1}` | `x^(n + 1)` | $x^(n + 1)$ |
+| `\left( a + b \right)` | `(a + b).p` | $(a + b).p$ |
+| `\left| x \right|` | `abs(x)` | $abs(x)$ |
+| `\| v \|` | `norm(v)` | $norm(v)$ |
+| `\lfloor x \rfloor` | `fl(x)` | $fl(x)$ |
+| `\hat{x}` | `x.hat` | $x.hat$ |
+| `\bar{x}` | `x.bar` | $x.bar$ |
+| `\vec{v}` | `v.vec` | $v.vec$ |
+| `\mathbb{R}` | `RR` or `R.bb` | $RR$ |
+| `\mathfrak{g}` | `g.frak` | $g.frak$ |
+| `\mathcal{A}` | `A.cal` | $A.cal$ |
+| `\mathbf{v}` | `v.bold` | $v.bold$ |
+| `\mathrm{d}` | `d.up` | $d.up$ |
+| `\sum_{i=1}^n` | `sum_(i eq 1)^n` | $sum_(i eq 1)^n$ |
+| `\int_0^1` | `integral_0^1` | $integral_0^1$ |
+| `\lim_{x \to 0}` | `lim_(x to 0)` | $lim_(x to 0)$ |
+| `\binom{n}{k}` | `(n; k).ch` | $(n; k).ch$ |
+| `\begin{pmatrix} a & b \\ c & d \end{pmatrix}` | `(a, b; c, d).mat` | $(a, b; c, d).mat$ |
+| `\begin{cases} ... \end{cases}` | `(x, x > 0; 0, x le 0).cases` | $(x, x > 0; 0, x le 0).cases$ |
+| `\leq`, `\geq`, `\neq` | `le`, `ge`, `ne` | $a le b ge c ne d$ |
+| `\to`, `\mapsto` | `to`, `mapsto` | $f: A to B$ |
+| `\in`, `\notin` | `in`, `notin` | $x in A$, $y notin A$ |
+| `\infty` | `infty` | $infty$ |
+| `\partial`, `\nabla` | `partial`, `nabla` | $partial f$, $nabla f$ |
+| `\oplus`, `\otimes` | `oplus`, `otimes` | $a oplus b$, $a otimes b$ |
+| `\langle x, y \rangle` | `(x, y).ip` | $(x, y).ip$ |
+| `\cdots`, `\ldots` | `cdots`, `dots` | $1 + cdots + n$ |
+| `\operatorname{Hom}` | `Hom` | $Hom(A, B)$ |
+| `\sin^2 x` | `sin^2(x)` | $sin^2(x)$ |
+| `f'(x)` | `f'(x)` | $f'(x)$ |

@@ -1,0 +1,60 @@
+---
+title: The editor
+---
+
+# Panels
+
+The app has three editors of the same text, and other panels. Keep at least one main panel: the Notepad, the Writer or the short source.
+
+| Panel | Shows |
+|:--|:--|
+| Notepad | The text as you type it, with the maths drawn. |
+| Writer | The text with its look: headings, bold, blocks. The marks are hidden. |
+| Short source | The text with line numbers and colours. |
+| Page | The pages as they print. A bar at the top shows the current section. |
+| Errors | The errors and warnings, by line. |
+| Find | Search, the contents of the file and spelling. |
+| Symbols | Find: search the names of the std, of the file and of the glyphs. Build: start from a base and add a letter form, a shape, parts and a role. Each change shows as a chip that you can remove. Save as a name: make a `sym` or a `type` line, check it and add it to the file. |
+| Compiled | The definitions of the file, the standard package and the long source of each formula. You can edit the standard package here. A change counts for all your files on this computer. Reset std goes back to the std of Functor. |
+
+# Arrange the panels
+
+Press the panel icon at the top right. The left part of the top bar then lists all the panels; search and Export hide, and the view icon stays in place. Click a panel to show or hide it. Drag a panel from the list, or drag the tag at the top of a panel. While you drag, the areas where it can go show on the screen: the top or the bottom of a column, or a new column at an edge. Drop it on the middle of a panel to swap them. Flip, in the place of Export, changes the left and the right. There are at most three columns and two panels in a column.
+
+Panels have no bar. Their tags show only while you arrange the panels. Lists in a panel fold with the same arrow.
+
+The Reference opens in a window from the Functor menu or the Keep box.
+
+The search bar finds text in the file. Ctrl+F goes to it. Ctrl+K opens the Keep box with all the commands.
+
+# Maths in the Notepad and the Writer
+
+| Key | Action |
+|:--|:--|
+| `$` | Starts inline maths. |
+| Ctrl+M | Makes inline maths. |
+| Ctrl+Shift+M | Makes display maths. |
+| Click on maths | Opens it. |
+| `"` in maths | Starts text, such as `I_"st"`. While you edit, the text shows as a box and the caret moves letter by letter. |
+| Escape, Enter or `$` | Closes the maths. |
+
+# Keys in the maths field
+
+The caret is in the drawing. A dashed box shows the part that the caret is in.
+
+| Key | Action |
+|:--|:--|
+| Space | Finishes the unit before the caret. Its canonical form is written. |
+| `(` | Writes a drawn bracket pair, `().p`, with the caret inside. |
+| `/` | Makes a fraction from the unit before the caret. |
+| Left, Right | Move one place. At the end, they leave the maths. |
+| Up, Down | Move to the row above or below, such as from the denominator to the numerator. |
+| Home, End | Go to the start or the end. |
+| Shift with an arrow, Home or End | Selects. A selection grows to whole units. |
+| Ctrl+A | Selects all. |
+| Backspace, Delete | Delete. Next to a unit with parts, the first press selects it and the second deletes it. |
+| Shift+Backspace | Unbox: shows the pure form of the unit. |
+| Ctrl+Z | Undo. One Undo takes back one change. |
+| Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut and paste as short source. |
+
+A name waits until you type a space or `(`. A letter after a name stays a letter.

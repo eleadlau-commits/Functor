@@ -1,0 +1,62 @@
+---
+title: Units, rows and brackets
+---
+
+# Units
+
+A unit is one thing that you can select. These are units:
+
+| Kind | Source | Drawn |
+|:--|:--|:--|
+| A letter | `x` | $x$ |
+| A number | `12.5` | $12.5$ |
+| A sign | `+` | $+$ |
+| A glyph name | `alpha` | $alpha$ |
+| A name from a definition | `sin` | $sin$ |
+| A unit with operations | `x.hat` | $x.hat$ |
+| A unit with scripts | `x_i^2` | $x_i^2$ |
+| A bracket pair | `(a + b)` | $(a + b)$ |
+
+A digit run is one unit: `12` is one number. Letters with no name are read one by one: `ab` is `a b`, and you get a warning. The canonical form adds the space.
+
+A name with more than one letter is one unit only when a glyph or a definition has that name. Write `l i m` to get three letters.
+
+A name glued to letters is read as the name, then the letters. A function name takes them as its input: `sinx` is `sin(x)`. Any other name gives a warning: `xin` is read as `xi n`, and `xtr` as `x tr`. Write the spaces.
+
+# Rows
+
+A row is units in a line. A space between two units does not change the meaning. The canonical form puts one space between units, and no space inside a unit.
+
+| Source | Canonical |
+|:--|:--|
+| `a+b` | `a + b` |
+| `x .hat` | `x.hat` |
+
+# Operations
+
+An operation follows a dot: `x.hat`, `x.bold`. An operation can take inputs in round brackets: `x.attach(top,hat)`. Operations go in a chain from left to right: `x.bold.hat`.
+
+# Bracket pairs
+
+Round brackets make one object from the units inside. The brackets are never drawn.
+
+| Source | Drawn |
+|:--|:--|
+| `(a + b).hat` | $(a + b).hat$ |
+| `(a + b)^2` | $(a + b)^2$ |
+| `(a + b).p^2` | $(a + b).p^2$ |
+
+To draw round brackets, use `.p`. The editor writes `.p` for you when you type a `(`.
+
+# Grids
+
+A semicolon ends a row of a grid. A comma ends a cell. A grid needs `.grid`, or a form that uses it, such as `.mat`.
+
+| Source | Drawn |
+|:--|:--|
+| `(a, b; c, d).mat` | $(a, b; c, d).mat$ |
+| `(x, x > 0; - x, x < 0).cases` | $(x, x > 0; - x, x < 0).cases$ |
+
+# Relations and signs
+
+The words `eq`, `ne`, `le`, `ge`, `lt`, `gt`, `to` and `in` are relations. A sign such as `=` or `<` is also drawn as a relation. Two signs are never read as one: `<=` is `<` and `=`. Write `le`.

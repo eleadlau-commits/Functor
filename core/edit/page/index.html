@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Functor core editor</title>
+<meta name="claude:search" content="A test page for the editor of the new Functor core. You type maths in the short source; empty boxes and brackets appear as you type, and the page shows the canonical, pure and long forms with any errors. It looks like a single editing field with nested boxes above a list of readouts.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e6ecee);--mut:light-dark(#5b6670,#93a1a8);--line:light-dark(#d8dee2,#2a363b);--box:light-dark(#0b5d63,#5fc4cb);--soft:light-dark(#eef6f6,#13262a);--err:light-dark(#b3261e,#ff8a80);--warn:light-dark(#8a5a00,#ffcc66)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+main{max-width:900px;margin:0 auto;padding:20px 16px 48px}
+h1{font:400 32px/1.05 "Libre Caslon Text",Georgia,serif;margin:0 0 6px}
+p{margin:0 0 12px;color:var(--mut)}
+#ed{position:relative;min-height:120px;border:2px solid var(--box);border-radius:10px;padding:22px 16px;font:26px/1.9 "STIX Two Math","Cambria Math",Georgia,serif;cursor:text;overflow-wrap:anywhere;background:var(--soft)}
+#ed.focus{box-shadow:0 0 0 3px color-mix(in srgb,var(--box) 35%,transparent)}
+#ed b.box{font-weight:400;display:inline-block;border:1.5px solid color-mix(in srgb,var(--box) 55%,transparent);border-radius:5px;padding:0 3px;margin:0 1px;min-width:.7em;line-height:1.3}
+#ed b.empty{min-width:.9em;height:1.1em;vertical-align:middle;border-style:dashed}
+#ed .name{color:var(--box)}
+#ed .op{color:var(--mut);font-size:.8em}
+#ed .sel{background:color-mix(in srgb,var(--box) 30%,transparent);border-radius:4px}
+#ed i.c{display:inline-block;width:2px;height:1.1em;margin:0 -1px;background:var(--ink);vertical-align:middle;animation:b 1s steps(1) infinite}
+@keyframes b{50%{opacity:0}}
+@media(prefers-reduced-motion:reduce){#ed i.c{animation:none}}
+#ed:empty::before{content:"Tap here and type";color:var(--mut);font:16px Inter,system-ui,sans-serif}
+#kb{position:fixed;left:-1000px;top:0;width:10px;height:10px;opacity:0}
+.keys{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+button{font:15px Inter,system-ui,sans-serif;min-height:44px;min-width:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:focus-visible{outline:3px solid var(--box)}
+.ex button{font-family:"STIX Two Math",Georgia,serif;font-size:17px}
+dl{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:6px 14px;margin:18px 0;padding:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+dt{color:var(--mut);font-size:14px}
+dd{margin:0;font:15px/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+#diags div{font:14px/1.4 Inter,system-ui,sans-serif;margin:2px 0}
+.e{color:var(--err)}.w{color:var(--warn)}
+details{margin-top:16px}
+.mode{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:10px;font-size:15px}
+.mode input{width:22px;height:22px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+textarea{width:100%;min-height:110px;font:15px/1.5 ui-monospace,Menlo,monospace;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+pre{overflow-x:auto;font:13px/1.45 ui-monospace,Menlo,monospace;color:var(--mut);max-height:280px}
+@media(max-width:600px){dl{grid-template-columns:minmax(0,1fr)}dt{margin-top:6px}}
+#drawing{font-size:32px;min-height:1.6em;padding:10px 0;overflow-x:auto}
+#drawing svg{max-width:none}
+</style>
+</head>
+<body>
+<main>
+<h1>Functor core editor</h1>
+<p>Built from your notes of 18 Dec. Type in the box below. A space finishes the unit before it and adds its boxes; Unbox (Shift+Backspace) takes them away. Boxes are bracket pairs: they are objects and are never drawn. The page shows the source as boxes, and the drawn formula under the buttons.</p>
+<div id="ed" tabindex="0" role="textbox" aria-label="Short source editor"></div>
+<input id="kb" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-hidden="true">
+<div class="keys">
+<button data-k="ArrowLeft" aria-label="Left">←</button>
+<button data-k="ArrowRight" aria-label="Right">→</button>
+<button data-k="Backspace">⌫</button>
+<button data-k="Delete">Del</button>
+<button data-k="Undo">Undo</button>
+<button data-k="Unbox" title="Shift+Backspace">Unbox</button>
+<button id="clear">Clear</button>
+</div>
+<div class="keys ex" id="ex"></div>
+<div id="drawing" aria-label="Drawn formula"></div>
+<dl>
+<dt>Short source</dt><dd id="text"></dd>
+<dt>Canonical</dt><dd id="canonical"></dd>
+<dt>Pure short</dt><dd id="pure"></dd>
+<dt>Long source</dt><dd id="long"></dd>
+<dt>Pure long</dt><dd id="pure_long"></dd>
+<dt>Notes</dt><dd id="diags"></dd>
+</dl>
+<details>
+<summary>Your own definitions (added after the std)</summary>
+<textarea id="defs" spellcheck="false" placeholder="sym ?a.q &quot;a mark&quot; = ?a.attach(top,dot)"></textarea>
+<div id="lines"></div>
+</details>
+<details>
+<summary>The std file</summary>
+<pre id="std">__STD__</pre>
+</details>
+</main>
+<script>
+{
+const W = "__WASM__";
+const $ = i => document.getElementById(i);
+const ed = $("ed"), kb = $("kb");
+const examples = ["x_i^2", "a/b^2", "sinx^2", "(sin.hat)(x + 1)", "lim_n", "(A, B; C, D).grid.ar(A)(B)(to^f)", "a/b/c", "sin.hat(x)"];
+let w, mem;
+const enc = new TextEncoder(), dec = new TextDecoder();
+function call(name, s) {
+  const b = enc.encode(s), p = w.alloc(b.length);
+  new Uint8Array(w.memory.buffer, p, b.length).set(b);
+  w[name](p, b.length);
+  w.dealloc(p, b.length);
+}
+function render() {
+  const n = w.state();
+  const s = JSON.parse(dec.decode(new Uint8Array(w.memory.buffer, w.out_ptr(), n)));
+  ed.innerHTML = s.html;
+  for (const k of ["text", "canonical", "pure", "long", "pure_long"]) $(k).textContent = s[k] || "—";
+  $("drawing").innerHTML = s.svg || "";
+  const d = $("diags");
+  d.textContent = "";
+  const all = s.diags.concat((s.draw_errors || []).map(t => ({ error: true, text: "Drawing: " + t, at: "" })));
+  if (!all.length) d.textContent = "None";
+  for (const x of all) {
+    const e = document.createElement("div");
+    e.className = x.error ? "e" : "w";
+    e.textContent = (x.error ? "Error: " : "Warning: ") + x.text + (x.at ? "  [" + x.at + "]" : "");
+    d.append(e);
+  }
+  const l = $("lines");
+  l.textContent = "";
+  for (const x of s.lines) {
+    const e = document.createElement("div");
+    e.className = "e";
+    e.textContent = x;
+    l.append(e);
+  }
+  try { localStorage.setItem("fcore-text", s.text); } catch (e) {}
+}
+function key(k) { call("key", k); render(); }
+const SENT = "§§";
+let last = SENT, composing = false;
+function resetKb() { kb.value = SENT; last = SENT; kb.setSelectionRange(2, 2); }
+kb.addEventListener("compositionstart", () => composing = true);
+kb.addEventListener("compositionend", () => { composing = false; setTimeout(resetKb, 0); });
+kb.addEventListener("input", () => {
+  const v = kb.value;
+  let i = 0;
+  while (i < last.length && i < v.length && last[i] === v[i]) i++;
+  for (let n = last.length - i; n > 0; n--) call("key", "Backspace");
+  const add = v.slice(i);
+  if (add) call("key", add);
+  last = v;
+  if (!composing && v !== SENT) resetKb();
+  if (v.length < 1) resetKb();
+  render();
+});
+kb.addEventListener("keydown", e => {
+  const m = { ArrowLeft: 1, ArrowRight: 1, Home: 1, End: 1, Delete: 1 };
+  if (e.key === "Backspace" && e.shiftKey) { e.preventDefault(); key("Unbox"); }
+  else if (m[e.key]) { e.preventDefault(); key(e.key); }
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); key("Undo"); }
+});
+kb.addEventListener("focus", () => ed.classList.add("focus"));
+kb.addEventListener("blur", () => ed.classList.remove("focus"));
+ed.addEventListener("pointerdown", e => {
+  e.preventDefault();
+  const t = e.target.closest("[data-k]");
+  if (t && w) {
+    const r = t.getBoundingClientRect();
+    const k = +t.dataset.k, end = t.dataset.e ? +t.dataset.e : k;
+    w.seek(e.clientX > r.left + r.width / 2 ? end : k);
+    render();
+  } else if (w) { key("End"); }
+  resetKb();
+  kb.focus({ preventScroll: true });
+});
+for (const b of document.querySelectorAll("[data-k]")) if (b.tagName === "BUTTON") b.addEventListener("click", () => { key(b.dataset.k); kb.focus({ preventScroll: true }); });
+$("ex").innerHTML = examples.map((x, i) => `<button data-i="${i}"></button>`).join("");
+for (const b of $("ex").children) { b.textContent = examples[+b.dataset.i]; b.addEventListener("click", () => { call("set_text", examples[+b.dataset.i]); render(); }); }
+$("clear").addEventListener("click", () => { call("set_text", ""); render(); });
+let t;
+$("defs").addEventListener("input", () => {
+  clearTimeout(t);
+  t = setTimeout(() => {
+    try { localStorage.setItem("fcore-defs", $("defs").value); } catch (e) {}
+    call("set_defs", $("defs").value); render();
+  }, 250);
+});
+(async () => {
+  const bin = Uint8Array.from(atob(W), c => c.charCodeAt(0));
+  const { instance } = await WebAssembly.instantiate(bin, {});
+  w = instance.exports;
+  let saved = "", defs = "";
+  try { saved = localStorage.getItem("fcore-text") || ""; defs = localStorage.getItem("fcore-defs") || ""; } catch (e) {}
+  if (defs) { $("defs").value = defs; call("set_defs", defs); }
+  call("set_text", saved || "x_i^2");
+  render();
+  resetKb();
+})();
+}
+</script>
+</body>
+</html>

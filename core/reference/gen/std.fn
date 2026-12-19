@@ -1,0 +1,278 @@
+---
+title: The standard package
+---
+
+This page is made from `core/std/math.fn` by `cargo test -p functor-core-paper --test reference` with `UPDATE=1`. Do not change it by hand.
+
+The standard package is one file of `sym` and `type` lines. Your own lines with the same left side replace them.
+
+# Names
+
+A name with more than one letter is one unit.
+
+| Form | Meaning | Example | Drawn |
+|:--|:--|:--|:--|
+| `lim` | limit | `lim` | $lim$ |
+| `sin` |  | `sin` | $sin$ |
+| `cos` |  | `cos` | $cos$ |
+| `tan` |  | `tan` | $tan$ |
+| `cot` |  | `cot` | $cot$ |
+| `sec` |  | `sec` | $sec$ |
+| `csc` |  | `csc` | $csc$ |
+| `sinh` |  | `sinh` | $sinh$ |
+| `cosh` |  | `cosh` | $cosh$ |
+| `tanh` |  | `tanh` | $tanh$ |
+| `coth` |  | `coth` | $coth$ |
+| `arcsin` |  | `arcsin` | $arcsin$ |
+| `arccos` |  | `arccos` | $arccos$ |
+| `arctan` |  | `arctan` | $arctan$ |
+| `log` |  | `log` | $log$ |
+| `ln` |  | `ln` | $ln$ |
+| `lg` |  | `lg` | $lg$ |
+| `exp` |  | `exp` | $exp$ |
+| `deg` |  | `deg` | $deg$ |
+| `dim` |  | `dim` | $dim$ |
+| `ker` |  | `ker` | $ker$ |
+| `arg` |  | `arg` | $arg$ |
+| `sgn` |  | `sgn` | $sgn$ |
+| `tr` |  | `tr` | $tr$ |
+| `rank` |  | `rank` | $rank$ |
+| `limsup` |  | `limsup` | $limsup$ |
+| `liminf` |  | `liminf` | $liminf$ |
+| `max` |  | `max` | $max$ |
+| `min` |  | `min` | $min$ |
+| `sup` |  | `sup` | $sup$ |
+| `inf` |  | `inf` | $inf$ |
+| `det` |  | `det` | $det$ |
+| `gcd` |  | `gcd` | $gcd$ |
+| `lcm` |  | `lcm` | $lcm$ |
+| `argmax` |  | `argmax` | $argmax$ |
+| `argmin` |  | `argmin` | $argmin$ |
+| `colim` |  | `colim` | $colim$ |
+| `Pr` |  | `Pr` | $Pr$ |
+| `Hom` |  | `Hom` | $Hom$ |
+| `End` |  | `End` | $End$ |
+| `Aut` |  | `Aut` | $Aut$ |
+| `Iso` |  | `Iso` | $Iso$ |
+| `Ext` |  | `Ext` | $Ext$ |
+| `Tor` |  | `Tor` | $Tor$ |
+| `GL` |  | `GL` | $GL$ |
+| `SL` |  | `SL` | $SL$ |
+| `SO` |  | `SO` | $SO$ |
+| `SU` |  | `SU` | $SU$ |
+| `Sp` |  | `Sp` | $Sp$ |
+| `PGL` |  | `PGL` | $PGL$ |
+| `PSL` |  | `PSL` | $PSL$ |
+| `Spec` |  | `Spec` | $Spec$ |
+| `Proj` |  | `Proj` | $Proj$ |
+| `Set` |  | `Set` | $Set$ |
+| `Grp` |  | `Grp` | $Grp$ |
+| `Ab` |  | `Ab` | $Ab$ |
+| `Ring` |  | `Ring` | $Ring$ |
+| `Top` |  | `Top` | $Top$ |
+| `Vect` |  | `Vect` | $Vect$ |
+| `Mod` |  | `Mod` | $Mod$ |
+| `Cat` |  | `Cat` | $Cat$ |
+| `id` |  | `id` | $id$ |
+| `im` |  | `im` | $im$ |
+| `coker` |  | `coker` | $coker$ |
+| `Im` |  | `Im` | $Im$ |
+| `Re` |  | `Re` | $Re$ |
+| `mod` |  | `mod` | $mod$ |
+| `ord` |  | `ord` | $ord$ |
+| `char` |  | `char` | $char$ |
+| `Frac` |  | `Frac` | $Frac$ |
+| `Ann` |  | `Ann` | $Ann$ |
+| `Stab` |  | `Stab` | $Stab$ |
+| `Orb` |  | `Orb` | $Orb$ |
+| `Fix` |  | `Fix` | $Fix$ |
+| `Inn` |  | `Inn` | $Inn$ |
+| `Out` |  | `Out` | $Out$ |
+| `Ind` |  | `Ind` | $Ind$ |
+| `Res` |  | `Res` | $Res$ |
+| `Sym` |  | `Sym` | $Sym$ |
+| `Alt` |  | `Alt` | $Alt$ |
+| `Mat` |  | `Mat` | $Mat$ |
+| `rad` |  | `rad` | $rad$ |
+| `Ass` |  | `Ass` | $Ass$ |
+| `cl` |  | `cl` | $cl$ |
+| `bd` |  | `bd` | $bd$ |
+| `diam` |  | `diam` | $diam$ |
+| `dist` |  | `dist` | $dist$ |
+| `osc` |  | `osc` | $osc$ |
+| `Lip` |  | `Lip` | $Lip$ |
+| `dom` |  | `dom` | $dom$ |
+| `ran` |  | `ran` | $ran$ |
+| `conv` |  | `conv` | $conv$ |
+| `sinc` |  | `sinc` | $sinc$ |
+| `PV` |  | `PV` | $PV$ |
+| `Ob` |  | `Ob` | $Ob$ |
+| `Mor` |  | `Mor` | $Mor$ |
+| `Fun` |  | `Fun` | $Fun$ |
+| `Nat` |  | `Nat` | $Nat$ |
+| `Psh` |  | `Psh` | $Psh$ |
+| `Sh` |  | `Sh` | $Sh$ |
+| `Lan` |  | `Lan` | $Lan$ |
+| `Ran` |  | `Ran` | $Ran$ |
+| `null` |  | `null` | $null$ |
+| `col` |  | `col` | $col$ |
+| `row` |  | `row` | $row$ |
+| `adj` |  | `adj` | $adj$ |
+| `proj` |  | `proj` | $proj$ |
+| `Th` |  | `Th` | $Th$ |
+| `Gen` |  | `Gen` | $Gen$ |
+| `Con` |  | `Con` | $Con$ |
+| `Sub` |  | `Sub` | $Sub$ |
+| `Cn` |  | `Cn` | $Cn$ |
+| `Def` |  | `Def` | $Def$ |
+| `Diag` |  | `Diag` | $Diag$ |
+| `tp` |  | `tp` | $tp$ |
+| `acl` |  | `acl` | $acl$ |
+| `dcl` |  | `dcl` | $dcl$ |
+| `rk` |  | `rk` | $rk$ |
+| `Law` |  | `Law` | $Law$ |
+| `Ber` |  | `Ber` | $Ber$ |
+| `Bin` |  | `Bin` | $Bin$ |
+| `Poi` |  | `Poi` | $Poi$ |
+| `Geom` |  | `Geom` | $Geom$ |
+| `Unif` |  | `Unif` | $Unif$ |
+| `Ent` |  | `Ent` | $Ent$ |
+| `MSE` |  | `MSE` | $MSE$ |
+| `Bias` |  | `Bias` | $Bias$ |
+| `Ex` | expectation | `Ex` | $Ex$ |
+| `interr` | the interior | `interr` | $interr$ |
+| `oppo` | the opposite category | `oppo` | $oppo$ |
+
+# Number sets and signs made from others
+
+| Form | Meaning | Example | Drawn |
+|:--|:--|:--|:--|
+| `NN` | the natural numbers | `NN` | $NN$ |
+| `ZZ` | the integers | `ZZ` | $ZZ$ |
+| `QQ` | the rational numbers | `QQ` | $QQ$ |
+| `RR` | the real numbers | `RR` | $RR$ |
+| `CC` | the complex numbers | `CC` | $CC$ |
+| `infinity` | infinity | `infinity` | $infinity$ |
+| `oo` | infinity | `oo` | $oo$ |
+| `oplus` | a direct sum | `oplus` | $oplus$ |
+| `ominus` |  | `ominus` | $ominus$ |
+| `otimes` | a tensor product | `otimes` | $otimes$ |
+| `odot` |  | `odot` | $odot$ |
+| `notin` | not an element of | `notin` | $notin$ |
+| `nmid` | does not divide | `nmid` | $nmid$ |
+| `nsubseteq` |  | `nsubseteq` | $nsubseteq$ |
+| `nequiv` |  | `nequiv` | $nequiv$ |
+| `leftarrow` |  | `leftarrow` | $leftarrow$ |
+| `uparrow` |  | `uparrow` | $uparrow$ |
+| `downarrow` |  | `downarrow` | $downarrow$ |
+
+# Scripts and fractions
+
+| Form | Meaning | Example | Drawn |
+|:--|:--|:--|:--|
+| `?a^?b` | a superscript | `x^y` | $x^y$ |
+| `?a_?b` | a subscript | `x_y` | $x_y$ |
+| `?a'` | a prime | `x'` | $x'$ |
+| `?a/?b` | a fraction | `(a, b; c, d)/y` | $(a, b; c, d)/y$ |
+
+# Marks
+
+| Form | Meaning | Example | Drawn |
+|:--|:--|:--|:--|
+| `?a.hat` | a hat accent | `x.hat` | $x.hat$ |
+| `?a.bar` |  | `x.bar` | $x.bar$ |
+| `?a.dot` |  | `x.dot` | $x.dot$ |
+| `?a.ddot` |  | `x.ddot` | $x.ddot$ |
+| `?a.tilde` |  | `x.tilde` | $x.tilde$ |
+| `?a.check` |  | `x.check` | $x.check$ |
+| `?a.breve` |  | `x.breve` | $x.breve$ |
+| `?a.ring` |  | `x.ring` | $x.ring$ |
+| `?a.vec` | a vector arrow | `x.vec` | $x.vec$ |
+| `?a.harpoon` |  | `x.harpoon` | $x.harpoon$ |
+| `?a.under` |  | `x.under` | $x.under$ |
+| `?a.ac?b` | an accent | `x.ac(y)` | $x.ac(y)$ |
+| `?a.sq` |  | `x.sq` | $x.sq$ |
+| `?a.not` |  | `x.not` | $x.not$ |
+| `?a.circle` |  | `x.circle` | $x.circle$ |
+| `?a.box` |  | `x.box` | $x.box$ |
+
+# Alphabets
+
+| Form | Meaning | Example | Drawn |
+|:--|:--|:--|:--|
+| `?a.up` |  | `A.up` | $A.up$ |
+| `?a.it` |  | `A.it` | $A.it$ |
+| `?a.bold` |  | `A.bold` | $A.bold$ |
+| `?a.bb` |  | `A.bb` | $A.bb$ |
+| `?a.frak` |  | `A.frak` | $A.frak$ |
+| `?a.script` |  | `A.script` | $A.script$ |
+| `?a.cal` |  | `A.cal` | $A.cal$ |
+| `?a.sf` |  | `A.sf` | $A.sf$ |
+| `?a.tt` |  | `A.tt` | $A.tt$ |
+
+# Shapes
+
+| Form | Meaning | Example | Drawn |
+|:--|:--|:--|:--|
+| `?a.small` |  | `x.small` | $x.small$ |
+| `?a.big` |  | `x.big` | $x.big$ |
+| `?a.flip` |  | `x.flip` | $x.flip$ |
+| `?a.flipv` |  | `x.flipv` | $x.flipv$ |
+| `?a.turn?n` |  | `x.turn(3)` | $x.turn(3)$ |
+| `?a.tall?n` |  | `x.tall(3)` | $x.tall(3)$ |
+| `?a.wide?n` |  | `x.wide(3)` | $x.wide(3)$ |
+| `?a.slant?n` |  | `x.slant(3)` | $x.slant(3)$ |
+
+# Drawn brackets and fences
+
+| Form | Meaning | Example | Drawn |
+|:--|:--|:--|:--|
+| `?a.p` | drawn round brackets | `x.p` | $x.p$ |
+| `?a.brack` |  | `x.brack` | $x.brack$ |
+| `?a.brace` |  | `x.brace` | $x.brace$ |
+| `?a.angle` |  | `x.angle` | $x.angle$ |
+| `abs?a` | an absolute value | `abs(x)` | $abs(x)$ |
+| `norm?a` | a norm | `norm(x)` | $norm(x)$ |
+| `fl?a` | a floor | `fl(x)` | $fl(x)$ |
+| `ce?a` | a ceiling | `ce(x)` | $ce(x)$ |
+| `rt?a` | a square root | `rt(x)` | $rt(x)$ |
+| `rt_?n?a` | a root with an index | `rt_3(y)` | $rt_3(y)$ |
+
+# Grids
+
+| Form | Meaning | Example | Drawn |
+|:--|:--|:--|:--|
+| `?a.mat` | a matrix | `(a, b; c, d).mat` | $(a, b; c, d).mat$ |
+| `?a.bmat` |  | `(a, b; c, d).bmat` | $(a, b; c, d).bmat$ |
+| `?a.vmat` |  | `(a, b; c, d).vmat` | $(a, b; c, d).vmat$ |
+| `?a.cases` |  | `(a, b; c, d).cases` | $(a, b; c, d).cases$ |
+| `?a.ch` | a binomial coefficient | `(a, b; c, d).ch` | $(a, b; c, d).ch$ |
+| `?a.ip` | an inner product | `x.ip` | $x.ip$ |
+| `?d.ar?a?b?c` | an arrow in a diagram |  |  |
+| `?a.cd?b` | a diagram with arrows by cell name |  |  |
+
+# Types
+
+| Form | Meaning | Example | Drawn |
+|:--|:--|:--|:--|
+| `type fn` | a function name | sin, cos, tan, cot, sec, csc, sinh, cosh and 16 more | |
+| `?:fn` |  | `sin` | $sin$ |
+| `type func` | a function with its power or hat | ?f:fn, ?f:fn^?p, ?f:fn.hat, ?f:fn.hat^?p | |
+| `?a:func?x` | a function applied | `sin(y)` | $sin(y)$ |
+| `type call` | a function letter | f, g | |
+| `?a:call?x` |  | `f(y)` | $f(y)$ |
+| `?a:call'?x` | a derivative applied | `f'(y)` | $f'(y)$ |
+| `type name` | an upright name | interr, oppo, Hom, End, Aut, Iso, Ext, Tor and 84 more | |
+| `?:name` |  | `interr` | $interr$ |
+| `type named` | an upright name with its power | ?f:name, ?f:name^?p, ?f:name_?p | |
+| `?a:named?x` | an upright name applied | `interr(y)` | $interr(y)$ |
+| `type op` | an operator with limits below | lim, limsup, liminf, max, min, sup, inf, det and 6 more | |
+| `?:op` |  | `lim` | $lim$ |
+| `type large` | a big operator | sum, prod, coprod, bigcup, bigcap, bigoplus, bigotimes | |
+| `?:large` |  | `sum` | $sum$ |
+| `type int` | an integral | integral, oint | |
+| `?:int` |  | `integral` | $integral$ |
+| `type rel` | a relation | notin, nmid, nsubseteq, nequiv, leftarrow, uparrow, downarrow, tofro and 29 more | |
+| `?:rel` |  | `notin` | $notin$ |
+| `type bin` | a binary operation | oplus, ominus, otimes, odot, uplus, sqcup, sqcap, ltimes and 14 more | |
+| `?:bin` |  | `oplus` | $oplus$ |

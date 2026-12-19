@@ -1,0 +1,54 @@
+---
+title: Functor cheat sheet
+---
+
+This page is for AI models that do not know Functor. Write maths in Functor, never in LaTeX.
+
+# Rules
+
+1. A unit is a letter, a number, a sign, or a name: `x`, `12`, `+`, `alpha`, `sin`. Put a space between units: `2 x + 1`. Glued letters such as `xin` give a warning.
+2. Operations follow a dot: `x.hat`, `v.vec`, `R.bb`.
+3. Round brackets group and are never drawn: `(a + b)^2`. To draw them, add `.p`: `(a + b).p^2`.
+4. Scripts: `x_i^2`, `x^(n + 1)`. Fraction: `a/b`, `(a + b)/(c + d)`.
+5. Functions: `sin(x)`, `log(x)`, `f(x)`, `f'(x)`. The bracket has no space before it.
+6. Relations are words: `eq`, `ne`, `le`, `ge`, `lt`, `gt`, `to`, `in`, `subseteq`, `implies`, `iff`. `=` and `<` also work. `<=` is two signs; write `le`.
+7. Grids: `;` ends a row and `,` ends a cell: `(a, b; c, d).mat`.
+8. Inline maths is `$...$`. Display maths is `$$ ... $$`.
+
+# Common forms
+
+| Source | Drawn |
+|:--|:--|
+| `sum_(i eq 1)^n i` | $sum_(i eq 1)^n i$ |
+| `integral_0^1 f(x) d x` | $integral_0^1 f(x) d x$ |
+| `lim_(n to infty) a_n` | $lim_(n to infty) a_n$ |
+| `rt(x)`, `rt_3(x)` | $rt(x)$, $rt_3(x)$ |
+| `abs(x)`, `norm(v)`, `fl(x)`, `ce(x)` | $abs(x)$, $norm(v)$, $fl(x)$, $ce(x)$ |
+| `(n; k).ch` | $(n; k).ch$ |
+| `x in RR`, `NN`, `ZZ`, `QQ`, `CC` | $x in RR$ |
+| `a oplus b`, `V otimes W` | $a oplus b$, $V otimes W$ |
+| `x notin A`, `a nmid b` | $x notin A$, $a nmid b$ |
+| `(x, x > 0; - x, x lt 0).cases` | $(x, x > 0; - x, x lt 0).cases$ |
+| `(A, B; C, D).cd(A ->^f B, A ->_g C)` | $(A, B; C, D).cd(A ->^f B, A ->_g C)$ |
+
+# Dot operations
+
+Marks: `.hat`, `.bar`, `.dot`, `.ddot`, `.tilde`, `.check`, `.breve`, `.ring`, `.vec`, `.harpoon`, `.under`, `.ac(mark)`, `.sq`, `.not`, `.circle`, `.box`.
+
+Letters: `.up`, `.it`, `.bold`, `.bb`, `.frak`, `.script`, `.cal`, `.sf`, `.tt`.
+
+Shapes: `.small`, `.big`, `.flip`, `.flipv`, `.turn(n)`, `.tall(n)`, `.wide(n)`, `.slant(n)`.
+
+Brackets and grids: `.p`, `.brack`, `.brace`, `.angle`, `.mat`, `.bmat`, `.vmat`, `.cases`, `.ch`, `.ip`, `.cd(arrows)`.
+
+# Types
+
+`fn` (sin, cos, log ...), `func` (a member of `fn` with a power or a hat), `call` (f, g), `name` (upright names such as Hom, ker), `named`, `op` (lim, max, sup ...), `large` (sum, prod, bigcup ...), `int` (integral, oint), `rel` and `bin`.
+
+# Primitives
+
+Every form expands to `.alphabet`, `.deform`, `.join`, `.clip`, `.fill`, `.attach`, `.connect`, `.grid`, `.role`, `.space` and `.align`. Define your own: `sym ?a.mark = ?a.attach(top,star)`.
+
+# Documents
+
+`# Heading`, `*italic*`, `**bold**`, `{#label}` and `@label`, `::: theorem Name` ... `:::`, `^[note]`, `[@key]` with `[key]: Source.`, `let n = 3` and `{n}`, `===` page break, `{-}` no number, head keys `style: quiet|classic|lecture|compact|board`, `notes: margin|end`, `new_page: 1`, `unnumbered: remark`.

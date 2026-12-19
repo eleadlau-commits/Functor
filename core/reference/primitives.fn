@@ -1,0 +1,79 @@
+---
+title: Primitive operations
+---
+
+Every drawing is made from these eleven operations. A definition only gives a short name to a chain of them.
+
+| Operation | Job |
+|:--|:--|
+| `.alphabet(kind)` | Changes the letter form. |
+| `.deform(kind, n)` | Changes the shape of a glyph. |
+| `.join(u, ...)` | Puts glyphs side by side as one glyph. |
+| `.clip(side, n)` | Cuts away part of a glyph. |
+| `.fill` | Fills the inside of a glyph. |
+| `.attach(anchor, u)` | Puts a unit at an anchor of another unit. |
+| `.connect(a, b, u)` | Draws an arrow between two cells of a grid. |
+| `.grid` | Makes a grid from rows and cells. |
+| `.role(kind)` | Sets the spacing class of a unit. |
+| `.space(kind)` | A gap of a fixed size. |
+| `.align(kind, ...)` | Sets the column alignment of a grid. |
+
+The first five change the glyph. Put them first in the chain.
+
+# Glyph operations
+
+`.alphabet` takes one of `up`, `italic`, `bold`, `frak`, `script`, `cal`, `bb`, `sans` and `mono`.
+
+| Source | Drawn |
+|:--|:--|
+| `R.alphabet(bb)` | $R.alphabet(bb)$ |
+| `g.alphabet(frak)` | $g.alphabet(frak)$ |
+| `(s i n).alphabet(up)` | $(s i n).alphabet(up)$ |
+
+`.deform` takes one of `scale`, `wide`, `tall`, `flip`, `turn`, `slant`, `bend`, `taper`, `weight` and `move`, then a number. `flip` takes `x` or `y`. `move` takes two numbers and moves the ink but keeps the box.
+
+| Source | Drawn |
+|:--|:--|
+| `arrow.deform(turn,90)` | $arrow.deform(turn,90)$ |
+| `x.deform(scale,1.5)` | $x.deform(scale,1.5)$ |
+| `arrow.deform(flip,x)` | $arrow.deform(flip,x)$ |
+
+A primitive takes a number only when no answer can be computed.
+
+# Attach
+
+`.attach(anchor, u)` puts the unit `u` at the anchor. Add `fit` to make the attached unit grow to the size of the base.
+
+| Anchor | Place | Source | Drawn |
+|:--|:--|:--|:--|
+| `sup`, `sub` | Scripts | `x.attach(sup,2)` | $x.attach(sup,2)$ |
+| `presup`, `presub` | Scripts on the left | `x.attach(presub,1)` | $x.attach(presub,1)$ |
+| `top`, `bottom` | Marks | `x.attach(top,hat)` | $x.attach(top,hat)$ |
+| `over`, `under` | Small units above or below | `x.attach(over,n)` | $x.attach(over,n)$ |
+| `center` | On the middle | `(a; b).grid.attach(center,rule,fit)` | $(a; b).grid.attach(center,rule,fit)$ |
+| `around` | Around the unit | `x.attach(around,circle,fit)` | $x.attach(around,circle,fit)$ |
+| `left`, `right` | Fences | `x.attach(left,vbar,fit).attach(right,vbar,fit)` | $x.attach(left,vbar,fit).attach(right,vbar,fit)$ |
+| `next` | The input of a function | `f.attach(next,(x).p)` | $f.attach(next,(x).p)$ |
+
+# Grids and arrows
+
+`.grid` reads the rows of a bracket pair. A grid puts its middle on the maths axis. So a fraction is a grid of two rows with a rule in the middle.
+
+`.connect` draws arrows between cells. Name a cell by its content or by its place, such as `1.2`. A label after `^` goes on the left of the arrow, a label after `_` goes on the right.
+
+| Source | Drawn |
+|:--|:--|
+| `(A, B; C, D).grid.connect(A ->^f B, A ->_g C)` | $(A, B; C, D).grid.connect(A ->^f B, A ->_g C)$ |
+
+`.align` takes `left`, `center` or `right` for each column.
+
+# Role and space
+
+`.role` takes `ord`, `func`, `large`, `rel`, `bin` or `punct`. The role sets the space on each side. `large` puts scripts above and below in display maths. `large, side` keeps them at the side.
+
+| Source | Drawn |
+|:--|:--|
+| `a star.role(bin) b` | $a star.role(bin) b$ |
+| `sum.role(large).attach(sub,i)` | $sum.role(large).attach(sub,i)$ |
+
+`.space` takes `thin`, `med`, `thick`, `quad` or `qquad`: `().space(quad)`.
