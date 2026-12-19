@@ -35,6 +35,7 @@ The search bar finds text in the file. Ctrl+F goes to it. Ctrl+K opens the Keep 
 | Ctrl+M | Makes inline maths. |
 | Ctrl+Shift+M | Makes display maths. |
 | Click on maths | Opens it. |
+| `"` in maths | Starts text, such as `I_"st"`. While you edit, the text shows as a box and the caret moves letter by letter. |
 | Escape, Enter or `$` | Closes the maths. |
 
 # Keys in the maths field

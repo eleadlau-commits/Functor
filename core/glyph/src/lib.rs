@@ -5,7 +5,7 @@ pub use functor_symbols::glyph::{Affine, Glyph};
 use functor_prim::{Base, Unit};
 
 pub fn is_name(w: &str) -> bool {
-    names().iter().any(|n| *n == w)
+    names().contains(&w)
 }
 
 pub fn names() -> &'static [&'static str] {

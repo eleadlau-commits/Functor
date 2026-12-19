@@ -1,0 +1,84 @@
+---
+title: Glossary
+---
+
+Every technical word of Functor, from A to Z. A word in code font is a word you type. The other words name ideas.
+
+| Word | Kind | Meaning |
+|:--|:--|:--|
+| `align` | Primitive | Sets the alignment of each column of a grid: `left`, `center` or `right`. |
+| `alphabet` | Primitive | Changes the letter form of a glyph. |
+| anchor | Idea | A place on a unit where `attach` puts another unit, such as `sup` or `top`. |
+| `around` | Anchor | Around the whole unit, as a circle or a box. |
+| `attach` | Primitive | Puts a unit at an anchor of another unit. |
+| `auto` | Value | Lets Functor place the cells of a grid from its arrows. |
+| `bb` | Letter form | Blackboard bold, as in $R.alphabet(bb)$. |
+| `bend` | Shape | Bends a glyph. |
+| `bin` | Role | A binary operator, such as $+$. It has a medium space on each side. |
+| `bold` | Letter form | Bold letters. |
+| `bottom` | Anchor | A mark below the unit. |
+| bracket pair | Idea | Round brackets in the source. They group units and are not drawn. Use `.p` to draw them. |
+| `cal` | Letter form | Calligraphic letters. |
+| canonical print | Idea | The one way Functor writes a source back: one space between units, no brackets that are not needed. |
+| `cell` | Anchor | A cell of a grid. |
+| `center` | Anchor | On the middle of the unit. |
+| chain | Idea | The operations after a base, such as `.alphabet(bb).attach(sup,2)`. |
+| `clip` | Primitive | Cuts away a part of a glyph. |
+| `connect` | Primitive | Draws an arrow between two cells of a grid. |
+| definition line | Idea | A line that starts with `sym` or `type`. It gives a short form to a chain of primitives. |
+| `deform` | Primitive | Changes the shape of a glyph: turn, slant, stretch and more. |
+| display maths | Idea | Maths on its own line, written between `$$` marks. |
+| expand | Idea | The step that turns the short source into the long source. |
+| `fill` | Primitive | Fills the inside of a glyph. |
+| `fit` | Value | Makes an attached unit grow to the size of the base, as fences do. |
+| `flip` | Shape | Mirrors a glyph. It takes `x` or `y`. |
+| `frak` | Letter form | Fraktur letters. |
+| `func` | Role | A function name, such as $sin$. It takes its input at the `next` anchor. |
+| glyph | Idea | One drawn shape: a letter, a digit, a sign or a built symbol. |
+| `grid` | Primitive | Makes a grid from the rows and cells of a bracket pair. |
+| hole | Idea | A place for an input in a definition line, written `?a`. In the editor it shows as an empty box. |
+| `italic` | Letter form | Slanted letters, the default for one letter. |
+| `join` | Primitive | Puts glyphs side by side as one glyph. |
+| `large` | Role | A big operator, such as $sum$. Its scripts go above and below in display maths. |
+| `left`, `right` | Anchor | Fences on the sides of the unit. |
+| long source | Idea | The source written with primitives only. The Compiled panel shows it. |
+| member | Idea | A name in the list of a type, such as `sin` in the type `fn`. |
+| `mid` | Anchor | The middle of an arrow, for its label. |
+| `mono` | Letter form | Letters of one width. |
+| `move` | Shape | Moves the ink of a glyph and keeps its box. |
+| `next` | Anchor | The input of a function, after the name. |
+| object | Idea | What a template makes: one thing the reader sees, such as a fraction. |
+| `ord` | Role | An ordinary symbol, with no extra space. |
+| `over`, `under` | Anchor | A small unit above or below the unit. |
+| pattern | Idea | A definition with signs between its holes, such as `?a/?b`. |
+| `presup`, `presub` | Anchor | Scripts on the left of the unit. |
+| primitive | Idea | One of the operations that every drawing is made of. See the page Primitive operations. |
+| pure form | Idea | The canonical print with no brackets that only group one unit. |
+| `punct` | Role | Punctuation, such as a comma. It has a space after it. |
+| `qquad`, `quad` | Space | Wide gaps: two and one em. |
+| `rel` | Role | A relation, such as $eq$. It has a thick space on each side. |
+| `role` | Primitive | Sets the spacing class of a unit. |
+| row | Idea | Units side by side, such as the inside of a bracket pair. |
+| `sans` | Letter form | Letters with no serifs. |
+| `scale` | Shape | Makes a glyph bigger or smaller. |
+| `script` | Letter form | Script letters. |
+| short source | Idea | What you type. Definitions make it short. |
+| `side` | Value | With `large`: keeps the scripts at the side. |
+| `slant` | Shape | Slants a glyph by an angle. |
+| `space` | Primitive | A gap of a fixed size. |
+| std | Idea | The standard package: the definitions that come with Functor. You can change them in the Compiled panel. |
+| `sup`, `sub` | Anchor | The power and the index, written `^` and `_`. |
+| `sym` | Definition | Gives a short form to a longer source. |
+| `tall` | Shape | Stretches a glyph up. |
+| `taper` | Shape | Makes a glyph narrow at one end. |
+| template | Idea | The right side of a definition line, with its holes. |
+| text in maths | Idea | Words in quotes, such as `I_"st"`. It is drawn upright, and the editor shows it as a box. |
+| `thin`, `med`, `thick` | Space | Small gaps between units. |
+| `top` | Anchor | A mark on top of the unit, such as a hat. |
+| `turn` | Shape | Turns a glyph by any angle. |
+| `type` | Definition | Gives a name to a list of members. Other definitions match any member with `?a:name`. |
+| unit | Idea | The smallest thing the reader sees: a base with its chain and its scripts. |
+| `up` | Letter form | Upright letters, as in names. |
+| `weight` | Shape | Makes the strokes of a glyph thicker or thinner. |
+| `wide` | Shape | Stretches a glyph to the side. |
+| `x`, `y` | Value | The two axes, for `flip`. |

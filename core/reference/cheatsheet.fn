@@ -6,7 +6,7 @@ This page is for AI models that do not know Functor. Write maths in Functor, nev
 
 # Rules
 
-1. A unit is a letter, a number, a sign, or a name: `x`, `12`, `+`, `alpha`, `sin`. Put a space between units: `2 x + 1`.
+1. A unit is a letter, a number, a sign, or a name: `x`, `12`, `+`, `alpha`, `sin`. Put a space between units: `2 x + 1`. Glued letters such as `xin` give a warning.
 2. Operations follow a dot: `x.hat`, `v.vec`, `R.bb`.
 3. Round brackets group and are never drawn: `(a + b)^2`. To draw them, add `.p`: `(a + b).p^2`.
 4. Scripts: `x_i^2`, `x^(n + 1)`. Fraction: `a/b`, `(a + b)/(c + d)`.

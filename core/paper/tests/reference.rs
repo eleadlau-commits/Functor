@@ -59,3 +59,13 @@ fn cheat_sheet_names_every_primitive_type_and_dot_operation() {
     let missing: Vec<&String> = need.iter().filter(|n| !sheet.contains(n.as_str())).collect();
     assert!(missing.is_empty(), "the cheat sheet does not name {missing:?}");
 }
+
+#[test]
+fn glossary_names_every_primitive_and_value_word() {
+    let page = std::fs::read_to_string(dir().join("glossary.fn")).unwrap();
+    let mut need: Vec<&str> = functor_defs::PRIMITIVE_OPS.to_vec();
+    need.extend(functor_prim::VALUE_WORDS);
+    need.extend(["space", "align", "thin", "med", "thick", "quad", "qquad", "sym", "type"]);
+    let missing: Vec<&&str> = need.iter().filter(|w| !page.contains(&format!("`{w}`"))).collect();
+    assert!(missing.is_empty(), "the glossary does not name {missing:?}");
+}

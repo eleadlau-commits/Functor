@@ -2,7 +2,7 @@ fn main() {
     let out = std::env::args().nth(1).expect("give an output file");
     let css = std::env::args().nth(2).map(|p| std::fs::read_to_string(p).unwrap()).unwrap_or_default();
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../reference");
-    let order = ["index", "units", "primitives", "definitions", "gen/std", "gen/glyphs", "text", "editor", "cheatsheet", "latex"];
+    let order = ["index", "units", "primitives", "definitions", "gen/std", "gen/glyphs", "text", "editor", "glossary", "cheatsheet", "latex"];
     let mut nav = String::new();
     let mut body = String::new();
     for name in order {

@@ -312,6 +312,8 @@ fn lex(defs: &Defs, src: &str, vars: bool, diags: &mut Vec<Diag>) -> Vec<T> {
     out
 }
 
+type Match = (usize, usize, usize, Vec<(String, Node)>);
+
 fn err(span: Span, text: &str) -> Diag {
     Diag {
         span,
@@ -374,10 +376,7 @@ impl<'a> R<'a> {
                     let g = std::mem::take(&mut group);
                     out.extend(self.group(g));
                 }
-                Some(_) => match self.u0() {
-                    Some(n) => group.push(n),
-                    None => {}
-                },
+                Some(_) => if let Some(n) = self.u0() { group.push(n) },
             }
         }
         let g = std::mem::take(&mut group);
@@ -615,7 +614,7 @@ impl<'a> R<'a> {
 
     fn unit_stage(&mut self, v: Vec<Node>) -> Vec<Node> {
         let defs = self.defs;
-        let mut matches: Vec<(usize, usize, usize, Vec<(String, Node)>)> = Vec::new();
+        let mut matches: Vec<Match> = Vec::new();
         for &d in &defs.unit_order {
             let pat = &defs.defs[d].left;
             if pat.len() > v.len() {
@@ -636,7 +635,7 @@ impl<'a> R<'a> {
             return v;
         }
         matches.sort_by_key(|m| (m.0, std::cmp::Reverse(m.1)));
-        let mut taken: Vec<(usize, usize, usize, Vec<(String, Node)>)> = Vec::new();
+        let mut taken: Vec<Match> = Vec::new();
         for m in matches {
             if let Some(last) = taken.last() {
                 if m.0 < last.1 {

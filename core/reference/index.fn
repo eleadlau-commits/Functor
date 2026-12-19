@@ -15,6 +15,7 @@ Functor is a language for mathematics. You type a short source. Functor reads it
 | `gen/glyphs.fn` | Every glyph name. |
 | `text.fn` | Documents: headings, paragraphs, maths, labels, blocks, tables, notes and citations. |
 | `editor.fn` | The keys of the maths editor and the Notepad. |
+| `glossary.fn` | Every technical word, from A to Z. |
 | `cheatsheet.fn` | A short guide for AI models that do not know Functor. |
 | `latex.fn` | LaTeX commands and their Functor forms. |
 

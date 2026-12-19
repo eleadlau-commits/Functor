@@ -18,9 +18,9 @@ struct Raw {
 
 fn split_meaning(left: &str) -> (String, Option<String>) {
     let l = left.trim_end();
-    if l.ends_with('"') {
-        if let Some(open) = l[..l.len() - 1].rfind('"') {
-            let m = l[open + 1..l.len() - 1].to_string();
+    if let Some(body) = l.strip_suffix('"') {
+        if let Some(open) = body.rfind('"') {
+            let m = body[open + 1..].to_string();
             return (l[..open].trim().to_string(), Some(m));
         }
     }

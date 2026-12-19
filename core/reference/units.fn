@@ -21,6 +21,8 @@ A digit run is one unit: `12` is one number. Letters with no name are read one b
 
 A name with more than one letter is one unit only when a glyph or a definition has that name. Write `l i m` to get three letters.
 
+A name glued to letters is read as the name, then the letters. A function name takes them as its input: `sinx` is `sin(x)`. Any other name gives a warning: `xin` is read as `xi n`, and `xtr` as `x tr`. Write the spaces.
+
 # Rows
 
 A row is units in a line. A space between two units does not change the meaning. The canonical form puts one space between units, and no space inside a unit.

@@ -547,7 +547,7 @@ function here(el) {
     chain.push(h);
   }
   bar.hidden = !chain.length;
-  bar.innerHTML = chain.map((h, i) => `<button data-here="${hs.indexOf(h)}">${esc(h.textContent.trim())}</button>`).join('<span class="sep">›</span>');
+  bar.innerHTML = chain.map((h, i) => `<button data-here="${hs.indexOf(h)}" title="${esc(h.textContent.trim())}">${esc(h.textContent.trim())}</button>`).join('<span class="sep">›</span>');
 }
 
 function stackNotes(wrap) {
@@ -945,9 +945,10 @@ function openDialog(id) {
   if (f) f.focus();
 }
 
-function openRef() {
+function openRef(at = "") {
   const f = $("#ref-frame");
-  if (!f.getAttribute("src")) f.setAttribute("src", "reference.html");
+  if (!f.getAttribute("src")) f.setAttribute("src", "reference.html" + at);
+  else if (at && f.contentWindow) f.contentWindow.location.hash = at;
   openDialog("dlg-ref");
 }
 
@@ -971,7 +972,8 @@ const KEEP = [
   ["Export options", () => openDialog("dlg-export")],
   ["Print", () => printPage()],
   ["Keyboard keys", () => openDialog("dlg-help")],
-  ["Reference", openRef],
+  ["Reference", () => openRef()],
+  ["Glossary", () => openRef("#glossary")],
   ["Edit the standard package", () => ensurePanel("std")],
   ["Find: search, spelling and contents", () => ensurePanel("find")],
   ["Symbol builder", () => ensurePanel("symbols")],
@@ -1244,6 +1246,7 @@ function bind() {
       if (m === "settings") openDialog("dlg-settings");
       if (m === "help") openDialog("dlg-help");
       if (m === "reference") openRef();
+      if (m === "glossary") openRef("#glossary");
       if (m === "x-fn") doExport("fn");
       if (m === "x-html") doExport("html");
       if (m === "x-opts") openDialog("dlg-export");

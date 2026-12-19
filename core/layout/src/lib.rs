@@ -378,7 +378,7 @@ impl Cx {
                         .ops
                         .iter()
                         .find(|o| o.name == "align")
-                        .map(|o| words(o))
+                        .map(words)
                         .unwrap_or_default();
                     let wide = u.ops.iter().any(|o| o.name == "connect");
                     let (g, cells) = self.grid(r, &aligns, wide, st);
@@ -795,7 +795,7 @@ impl Cx {
     fn stretch_x(&mut self, x: LBox, want: f64) -> LBox {
         let (ix0, _, ix1, _) = x.ink();
         let iw = ix1 - ix0;
-        if !(iw > 0.0) || want <= iw {
+        if iw.is_nan() || iw <= 0.0 || want <= iw {
             return x;
         }
         if x.items.len() == 1 {
@@ -948,7 +948,7 @@ impl Cx {
             y -= h + d;
         }
         let total = -y;
-        let middle = if n % 2 == 0 && n > 0 {
+        let middle = if n.is_multiple_of(2) && n > 0 {
             let k = n / 2;
             let bottom_k = tops[k - 1] - heights[k - 1].0 - heights[k - 1].1;
             (bottom_k + tops[k]) / 2.0
@@ -1286,7 +1286,7 @@ fn ink(g: &Rc<Glyph>) -> (f64, f64, f64, f64) {
 }
 
 thread_local! {
-    static INK: std::cell::RefCell<std::collections::HashMap<usize, (Rc<Glyph>, (f64, f64, f64, f64))>> = Default::default();
+    static INK: std::cell::RefCell<std::collections::HashMap<usize, InkEntry>> = Default::default();
     static GLYPH_SVG: std::cell::RefCell<std::collections::HashMap<usize, (Rc<Glyph>, String)>> = Default::default();
 }
 
@@ -1306,6 +1306,8 @@ pub fn render_pieces(b: &LBox, cuts: &[f64]) -> Vec<String> {
     }
     parts.iter().map(|p| render(p, false)).collect()
 }
+
+type InkEntry = (Rc<Glyph>, (f64, f64, f64, f64));
 
 pub fn render(b: &LBox, display: bool) -> String {
     let pad = 40.0;

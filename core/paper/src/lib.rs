@@ -270,8 +270,8 @@ pub fn compile(src: &str) -> Paper {
     let mut in_display = false;
     for (n, l) in lines.iter().enumerate().skip(body_start) {
         let t = l.trim();
-        if t.starts_with("$$") {
-            let one = t.len() > 4 && t[2..].trim_end().contains("$$");
+        if let Some(after) = t.strip_prefix("$$") {
+            let one = t.len() > 4 && after.trim_end().contains("$$");
             if !one {
                 in_display = !in_display;
             }
@@ -457,8 +457,8 @@ impl Ctx {
                 i += 1;
                 continue;
             }
-            if t.starts_with("$$") {
-                let inner = t[2..].trim_end();
+            if let Some(after) = t.strip_prefix("$$") {
+                let inner = after.trim_end();
                 let mut rows = Vec::new();
                 let mut label = None;
                 if let Some(end) = inner.find("$$") {
@@ -474,8 +474,8 @@ impl Ctx {
                     let mut closed = false;
                     while i < lines.len() {
                         let u = lines[i].trim();
-                        if u.starts_with("$$") {
-                            label = take_label(&u[2..]).1;
+                        if let Some(after) = u.strip_prefix("$$") {
+                            label = take_label(after).1;
                             closed = true;
                             i += 1;
                             break;

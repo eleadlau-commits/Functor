@@ -321,3 +321,6 @@ body.viewing .pane-body{opacity:.55;filter:saturate(.6);transition:opacity .15s}
 #vflip{justify-self:stretch;display:flex;align-items:center;justify-content:center;gap:6px;height:32px;border:1px solid var(--line);background:var(--bg);font-weight:500}
 #vflip svg{width:15px;height:15px}
 .sym-field.mf{box-shadow:none;background:none}
+.here button{flex:0 1000 auto;min-width:2.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.here button:last-child{flex:0 1 auto}
+.here .sep{flex:none}
