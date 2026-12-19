@@ -1,0 +1,100 @@
+---
+title: Glyph names
+---
+
+This page is made from the glyph table by `cargo test -p functor-core-paper --test reference` with `UPDATE=1`. Do not change it by hand.
+
+Each name is one unit. Change a glyph with `.alphabet`, `.deform`, `.join`, `.clip` and `.fill`.
+
+| Name | Drawn | Name | Drawn | Name | Drawn |
+|:--|:--|:--|:--|:--|:--|
+| `Aut` | $Aut$ | `Corr` | $Corr$ | `Cov` | $Cov$ |
+| `Delta` | $Delta$ | `End` | $End$ | `Ext` | $Ext$ |
+| `Gal` | $Gal$ | `Gamma` | $Gamma$ | `Hom` | $Hom$ |
+| `Im` | $Im$ | `Lambda` | $Lambda$ | `Omega` | $Omega$ |
+| `Phi` | $Phi$ | `Pi` | $Pi$ | `Pr` | $Pr$ |
+| `Psi` | $Psi$ | `Re` | $Re$ | `Sigma` | $Sigma$ |
+| `Spec` | $Spec$ | `Theta` | $Theta$ | `Tor` | $Tor$ |
+| `Tr` | $Tr$ | `Upsilon` | $Upsilon$ | `Var` | $Var$ |
+| `Xi` | $Xi$ | `abs` | $abs$ | `aleph` | $aleph$ |
+| `alpha` | $alpha$ | `angle` | $angle$ | `approx` | $approx$ |
+| `arccos` | $arccos$ | `arcsin` | $arcsin$ | `arctan` | $arctan$ |
+| `arg` | $arg$ | `argmax` | $argmax$ | `argmin` | $argmin$ |
+| `arrow` | $arrow$ | `ast` | $ast$ | `asymp` | $asymp$ |
+| `bar` | $bar$ | `because` | $because$ | `beta` | $beta$ |
+| `beth` | $beth$ | `between` | $between$ | `blackstar` | $blackstar$ |
+| `bot` | $bot$ | `bowtie` | $bowtie$ | `breve` | $breve$ |
+| `bullet` | $bullet$ | `cap` | $cap$ | `cd` | $cd$ |
+| `cdot` | $cdot$ | `cdots` | $cdots$ | `ce` | $ce$ |
+| `ch` | $ch$ | `check` | $check$ | `checkmark` | $checkmark$ |
+| `chi` | $chi$ | `circ` | $circ$ | `circle` | $circle$ |
+| `clubs` | $clubs$ | `coker` | $coker$ | `colim` | $colim$ |
+| `complement` | $complement$ | `cong` | $cong$ | `coprod` | $coprod$ |
+| `corner` | $corner$ | `cos` | $cos$ | `cosh` | $cosh$ |
+| `cot` | $cot$ | `coth` | $coth$ | `cs` | $cs$ |
+| `csc` | $csc$ | `cup` | $cup$ | `curl` | $curl$ |
+| `cv` | $cv$ | `dagger` | $dagger$ | `daleth` | $daleth$ |
+| `dd` | $dd$ | `ddagger` | $ddagger$ | `ddot` | $ddot$ |
+| `ddots` | $ddots$ | `deg` | $deg$ | `degree` | $degree$ |
+| `delta` | $delta$ | `det` | $det$ | `diag` | $diag$ |
+| `diameter` | $diameter$ | `diamond` | $diamond$ | `digamma` | $digamma$ |
+| `dim` | $dim$ | `div` | $div$ | `dot` | $dot$ |
+| `dots` | $dots$ | `dvbar` | $dvbar$ | `ell` | $ell$ |
+| `emptyset` | $emptyset$ | `epi` | $epi$ | `epsilon` | $epsilon$ |
+| `eq` | $eq$ | `equil` | $equil$ | `equiv` | $equiv$ |
+| `erf` | $erf$ | `eta` | $eta$ | `exists` | $exists$ |
+| `exp` | $exp$ | `fl` | $fl$ | `flat` | $flat$ |
+| `forall` | $forall$ | `forces` | $forces$ | `fr` | $fr$ |
+| `gamma` | $gamma$ | `gcd` | $gcd$ | `ge` | $ge$ |
+| `gets` | $gets$ | `gimel` | $gimel$ | `grad` | $grad$ |
+| `grid` | $grid$ | `gt` | $gt$ | `harpoon` | $harpoon$ |
+| `hat` | $hat$ | `id` | $id$ | `iff` | $iff$ |
+| `im` | $im$ | `imath` | $imath$ | `implies` | $implies$ |
+| `in` | $in$ | `incl` | $incl$ | `indep` | $indep$ |
+| `inf` | $inf$ | `infty` | $infty$ | `integral` | $integral$ |
+| `inter` | $inter$ | `iota` | $iota$ | `ip` | $ip$ |
+| `jmath` | $jmath$ | `join` | $join$ | `kappa` | $kappa$ |
+| `ker` | $ker$ | `lambda` | $lambda$ | `langle` | $langle$ |
+| `lbrace` | $lbrace$ | `lbracket` | $lbracket$ | `lceil` | $lceil$ |
+| `lcm` | $lcm$ | `le` | $le$ | `lfloor` | $lfloor$ |
+| `lg` | $lg$ | `lightning` | $lightning$ | `lim` | $lim$ |
+| `liminf` | $liminf$ | `limsup` | $limsup$ | `ln` | $ln$ |
+| `lnot` | $lnot$ | `log` | $log$ | `lollipop` | $lollipop$ |
+| `lparen` | $lparen$ | `lt` | $lt$ | `ltimes` | $ltimes$ |
+| `mapsto` | $mapsto$ | `mat` | $mat$ | `max` | $max$ |
+| `med` | $med$ | `mid` | $mid$ | `min` | $min$ |
+| `minus` | $minus$ | `mod` | $mod$ | `models` | $models$ |
+| `mono` | $mono$ | `mp` | $mp$ | `mu` | $mu$ |
+| `nabla` | $nabla$ | `natural` | $natural$ | `ne` | $ne$ |
+| `neg` | $neg$ | `ni` | $ni$ | `norm` | $norm$ |
+| `normal` | $normal$ | `nu` | $nu$ | `omega` | $omega$ |
+| `omicron` | $omicron$ | `par` | $par$ | `parallel` | $parallel$ |
+| `partial` | $partial$ | `permille` | $permille$ | `perp` | $perp$ |
+| `phi` | $phi$ | `pi` | $pi$ | `pitchfork` | $pitchfork$ |
+| `plimsoll` | $plimsoll$ | `plus` | $plus$ | `pm` | $pm$ |
+| `prec` | $prec$ | `prime` | $prime$ | `prod` | $prod$ |
+| `propto` | $propto$ | `proves` | $proves$ | `psi` | $psi$ |
+| `qed` | $qed$ | `qquad` | $qquad$ | `quad` | $quad$ |
+| `radical` | $radical$ | `rangle` | $rangle$ | `rank` | $rank$ |
+| `rbrace` | $rbrace$ | `rbracket` | $rbracket$ | `rceil` | $rceil$ |
+| `res` | $res$ | `rfloor` | $rfloor$ | `rho` | $rho$ |
+| `ring` | $ring$ | `rparen` | $rparen$ | `rt` | $rt$ |
+| `rtimes` | $rtimes$ | `rule` | $rule$ | `sec` | $sec$ |
+| `semi` | $semi$ | `setminus` | $setminus$ | `sgn` | $sgn$ |
+| `sharp` | $sharp$ | `sigma` | $sigma$ | `sim` | $sim$ |
+| `simeq` | $simeq$ | `sin` | $sin$ | `sinh` | $sinh$ |
+| `slash` | $slash$ | `smash` | $smash$ | `span` | $span$ |
+| `sqcap` | $sqcap$ | `sqcup` | $sqcup$ | `square` | $square$ |
+| `stack` | $stack$ | `star` | $star$ | `subset` | $subset$ |
+| `subseteq` | $subseteq$ | `succ` | $succ$ | `sum` | $sum$ |
+| `sup` | $sup$ | `supp` | $supp$ | `supset` | $supset$ |
+| `supseteq` | $supseteq$ | `tan` | $tan$ | `tanh` | $tanh$ |
+| `tau` | $tau$ | `text` | $text$ | `therefore` | $therefore$ |
+| `theta` | $theta$ | `thick` | $thick$ | `thin` | $thin$ |
+| `tilde` | $tilde$ | `times` | $times$ | `to` | $to$ |
+| `tofro` | $tofro$ | `tr` | $tr$ | `triangle` | $triangle$ |
+| `udots` | $udots$ | `union` | $union$ | `uplus` | $uplus$ |
+| `upsilon` | $upsilon$ | `varsigma` | $varsigma$ | `vbar` | $vbar$ |
+| `vdots` | $vdots$ | `vee` | $vee$ | `vol` | $vol$ |
+| `wedge` | $wedge$ | `wp` | $wp$ | `wr` | $wr$ |
+| `wrap` | $wrap$ | `xi` | $xi$ | `zeta` | $zeta$ |

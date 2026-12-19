@@ -1,3 +1,5 @@
+pub mod refgen;
+
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::collections::HashMap;
@@ -124,6 +126,31 @@ struct Ctx {
 
 fn is_name(w: &str) -> bool {
     functor_core_glyph::is_name(w)
+}
+
+fn split_cells(row: &str) -> Vec<String> {
+    let mut cells = Vec::new();
+    let mut cur = String::new();
+    let mut code = false;
+    let mut it = row.strip_prefix('|').unwrap_or(row).chars().peekable();
+    while let Some(c) = it.next() {
+        match c {
+            '\\' if it.peek() == Some(&'|') => {
+                cur.push_str("\\|");
+                it.next();
+            }
+            '`' => {
+                code = !code;
+                cur.push(c);
+            }
+            '|' if !code => cells.push(std::mem::take(&mut cur).trim().to_string()),
+            _ => cur.push(c),
+        }
+    }
+    if !cur.trim().is_empty() {
+        cells.push(cur.trim().to_string());
+    }
+    cells
 }
 
 fn esc(s: &str) -> String {
@@ -418,7 +445,7 @@ impl Ctx {
                 let mut rows = Vec::new();
                 let mut aligns = Vec::new();
                 while i < lines.len() && lines[i].trim().starts_with('|') {
-                    let cells: Vec<String> = lines[i].trim().trim_matches('|').split('|').map(|c| c.trim().to_string()).collect();
+                    let cells = split_cells(lines[i].trim());
                     if cells.iter().all(|c| !c.is_empty() && c.chars().all(|ch| matches!(ch, '-' | ':'))) {
                         aligns = cells
                             .iter()
@@ -548,7 +575,7 @@ impl Ctx {
         while i < c.len() {
             let ch = c[i];
             let at = |p: &str| p.chars().enumerate().all(|(k, x)| c.get(i + k) == Some(&x));
-            if ch == '\\' && i + 1 < c.len() && "$*`@[{\\".contains(c[i + 1]) {
+            if ch == '\\' && i + 1 < c.len() && "$*`@[{\\|".contains(c[i + 1]) {
                 out.push_str(&esc(&c[i + 1].to_string()));
                 i += 2;
                 continue;

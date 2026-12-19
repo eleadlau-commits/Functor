@@ -13,6 +13,27 @@ pub(crate) fn expand(defs: &Defs, row: &[Node]) -> Row {
     Row { units, span }
 }
 
+fn expand_value(defs: &Defs, row: &[Node]) -> Row {
+    let mut r = expand(defs, row);
+    for (u, n) in r.units.iter_mut().zip(row) {
+        if let Some(w) = value_word(defs, n) {
+            *u = Unit::new(Base::Name(w), n.span());
+        }
+    }
+    r
+}
+
+fn value_word(defs: &Defs, n: &Node) -> Option<String> {
+    match n {
+        Node::App { def, binds, .. } => match (defs.defs[*def].word.as_deref(), binds.as_slice()) {
+            (Some(w), []) if is_value_word(w) => Some(w.to_string()),
+            (_, [b]) => value_word(defs, b),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
 fn node(defs: &Defs, n: &Node, depth: usize) -> Unit {
     match n {
         Node::Atom(b, s) => Unit::new(b.clone(), *s),
@@ -28,9 +49,10 @@ fn node(defs: &Defs, n: &Node, depth: usize) -> Unit {
             span,
         } => {
             let mut u = node(defs, subject, depth);
+            let prim = PRIMITIVE_OPS.contains(&name.as_str()) || name == "space" || name == "align";
             u.ops.push(Op {
                 name: name.clone(),
-                input: input.as_ref().map(|r| expand(defs, r)),
+                input: input.as_ref().map(|r| if prim { expand_value(defs, r) } else { expand(defs, r) }),
                 span: *span,
             });
             u.span = *span;
@@ -64,10 +86,11 @@ fn subst(
 ) -> Unit {
     let bare_var = matches!(u.base, Base::Var { .. }) && u.ops.is_empty();
     let mut cur = match &u.base {
-        Base::Var { name, .. } => env
-            .get(name)
-            .cloned()
-            .unwrap_or_else(|| Unit::new(Base::Nil, span)),
+        Base::Var { name, .. } => match env.get(name) {
+            Some(Unit { base: Base::Pair(r), ops, .. }) if value && ops.is_empty() && r.units.len() == 1 => r.units[0].clone(),
+            Some(b) => b.clone(),
+            None => Unit::new(Base::Nil, span),
+        },
         Base::Pair(r) => Unit::new(
             Base::Pair(subst_row(defs, r, env, span, depth, false)),
             span,

@@ -35,4 +35,10 @@ Layout choices (E left them to me, 19 Dec):
 - `connect` takes one arrow (`.ar`, notes 5.15) or a list of arrows `FROM arrow TO` (`.cd`, E 19 Dec). A cell is named by its content or its place, such as `1.2`. A sup label goes on the left of the arrow's way, a sub label on the right. `=` or `eq` draws a double line.
 - In display maths, `role(large)` draws the symbol 1.4 times larger and puts sup and sub above and below; `role(large, side)` keeps them at the side.
 
-Not built yet: Shift selection and up and down keys in the editor, the caret inside the drawn formula, a native PDF writer (the app prints through the print window), editing the std from the app, and line breaks inside long inline maths.
+The reference for the new language is in `core/reference`. Two pages, `gen/std.fn` and `gen/glyphs.fn`, are made from the code: run `UPDATE=1 cargo test -p functor-core-paper --test reference` after a change to the std or the glyph table. The test also checks that every page compiles without problems, and that the cheat sheet names every primitive, type and dot operation. The old `docs/reference` stays until the desktop app moves to the new core.
+
+Speed: `cargo run --release -p functor-core-paper --example bench -- FILE`. A 3000-line file with 2100 different formulas takes about 90 ms the first time and about 10 ms after an edit, because each drawn formula is kept until the definitions change.
+
+PDF: the app prints its A4 pages; the PDF has the same pages as the page view.
+
+Not built yet: editing the std from the app, and line breaks inside long inline maths.

@@ -1,0 +1,51 @@
+---
+title: Definitions
+---
+
+A definition gives a short form to a chain of primitives. There are two kinds of line: `sym` and `type`.
+
+# sym
+
+`sym LEFT "meaning" = RIGHT`
+
+The left side is the short form as you type it. The right side is what it stands for. The meaning is optional. The editor shows it, and a screen reader can read it.
+
+| Line | Then | Drawn |
+|:--|:--|:--|
+| `sym csum "a circled sum" = sum.circle` | `csum` | $sum.circle$ |
+| `sym ?a.hat = ?a.attach(top,hat)` | `x.hat` | $x.hat$ |
+| `sym ?a/?b = (?a; ?b).grid.attach(center,rule,fit)` | `a/b` | $a/b$ |
+
+The `=` has a space on each side.
+
+# Holes
+
+A hole is a name after `?`. Holes are only in definition lines. In the short source, `?` is a sign.
+
+- A hole takes one unit. Use brackets to give it more: `(a + b).hat`.
+- A hole with the same name twice must get the same unit twice.
+- A hole right after a name takes only a bracket pair with no space before it: `abs(x)`.
+- A hole never takes `:`, `,`, `;` or `'`.
+- A typed hole `?a:fn` takes only a member of the type `fn`.
+
+# type
+
+`type NAME "meaning" = MEMBERS`
+
+A type is a list of members. A member is a name, or a shape with holes.
+
+| Line | Job |
+|:--|:--|
+| `type fn "a function name" = sin, cos, tan` | Three names. |
+| `sym ?:fn = ?:fn.alphabet(up)` | Each member of `fn` is upright. |
+| `sym ?a:fn?x = ?a.role(func).attach(next,?x)` | A member of `fn` with an input. |
+
+# Where definitions go
+
+Definition lines count for the whole file. Put them at the top. A definition line after text gives a warning.
+
+Your line replaces a standard line with the same left side. The standard package is on the page `gen/std.fn`.
+
+# Canonical and pure forms
+
+The canonical form is the short source with one space between units. The pure form also removes brackets that change nothing. The editor shows the canonical form when you finish a unit with a space.

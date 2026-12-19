@@ -1,0 +1,64 @@
+---
+title: Documents
+---
+
+A Functor file is a document. Each mark has one meaning and one look.
+
+# The head
+
+The file can start with a head between two `---` lines. It has `title:`, `author:` and `date:`.
+
+# Text
+
+| Source | Result |
+|:--|:--|
+| `# Heading` to `###### Heading` | A heading with a number. |
+| `*words*` | Italic. |
+| `**words**` | Bold. |
+| A word between two backticks | Code. |
+| `\*` | A plain star. A backslash shows the next mark as it is. |
+| `- item` | A list. |
+| `1. item` | A numbered list. |
+| `> words` | A quote. |
+| `---` | A rule. |
+
+An empty line ends a paragraph.
+
+# Maths
+
+Put inline maths between two `$`. Put display maths between two `$$`, on one line or on lines of their own. Each line of a display block is a row. The rows line up at their first relation.
+
+# Labels and references
+
+Add a label at the end of a heading, a display or a block: `{#sec:sums}`. Refer to it with `@sec:sums`. A display with a label gets a number.
+
+| Label on | Reference shows |
+|:--|:--|
+| A heading | Section 2 |
+| A display | (1) |
+| A block | Theorem 1 |
+| A figure | Figure 1 |
+
+# Blocks
+
+A block starts with `::: kind Title {#label}` and ends with `:::`. The kinds are `theorem`, `lemma`, `corollary`, `proposition`, `definition`, `example`, `remark`, `proof`, `note`, `figure` and `quote`. The first seven share one counter.
+
+# Values
+
+`let n = 3` sets a value. Write `{n}` in the text to show it.
+
+# Notes and citations
+
+`^[words]` makes a note at the end of the page. `[@gauss]` cites a source. Give the source on a line of its own: `[gauss]: C. F. Gauss, Disquisitiones Arithmeticae, 1801.`
+
+# Figures and tables
+
+`![A caption](picture.png){#fig:one}` makes a figure. A table has rows between \| signs. The second row sets the alignment: `:--` left, `:-:` center, `--:` right.
+
+| Source | Drawn |
+|:--|:-:|
+| `x_i^2` | $x_i^2$ |
+
+# Definitions in a document
+
+`sym` and `type` lines can go in a document. They count for the whole file.

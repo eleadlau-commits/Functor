@@ -1,0 +1,31 @@
+---
+title: Functor reference
+---
+
+Functor is a language for mathematics. You type a short source. Functor reads it, expands it to primitive operations, and draws it.
+
+# The pages
+
+| Page | What it tells |
+|:--|:--|
+| `units.fn` | Units, rows, brackets and spaces. How the short source is read. |
+| `primitives.fn` | The eleven primitive operations. Every drawing is made from them. |
+| `definitions.fn` | `sym` and `type` lines. How a short form becomes primitives. |
+| `gen/std.fn` | The standard package: every short form that comes with Functor. |
+| `gen/glyphs.fn` | Every glyph name. |
+| `text.fn` | Documents: headings, paragraphs, maths, labels, blocks, tables, notes and citations. |
+| `editor.fn` | The keys of the maths editor and the Notepad. |
+| `cheatsheet.fn` | A short guide for AI models that do not know Functor. |
+| `latex.fn` | LaTeX commands and their Functor forms. |
+
+# The pipeline
+
+Functor reads the text in three steps.
+
+1. The reader cuts the short source into units. A definition line can join some units into one short form.
+2. The expander replaces each short form with the primitives it stands for. The result is the long source.
+3. The layout draws the long source.
+
+For example, the short source `x.hat` becomes the long source `x.attach(top,hat)`, and it draws as $x.hat$.
+
+Each drawn piece remembers its place in the short source. So the editor can put the caret in the drawing.
