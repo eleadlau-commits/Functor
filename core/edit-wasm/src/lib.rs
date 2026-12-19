@@ -1,0 +1,136 @@
+#![allow(clippy::missing_safety_doc)]
+
+use functor_core_edit::{Editor, Key};
+use functor_defs::{Defs, Level};
+use std::cell::RefCell;
+
+thread_local! {
+    static ED: RefCell<Option<Editor>> = const { RefCell::new(None) };
+    static OUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+}
+
+fn with<R>(f: impl FnOnce(&mut Editor) -> R) -> R {
+    ED.with(|e| {
+        let mut e = e.borrow_mut();
+        let ed = e.get_or_insert_with(|| Editor::new(Defs::std()));
+        f(ed)
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn alloc(len: usize) -> *mut u8 {
+    let mut buf = Vec::<u8>::with_capacity(len.max(1));
+    let ptr = buf.as_mut_ptr();
+    std::mem::forget(buf);
+    ptr
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dealloc(ptr: *mut u8, len: usize) {
+    drop(Vec::from_raw_parts(ptr, 0, len.max(1)));
+}
+
+unsafe fn input(ptr: *const u8, len: usize) -> String {
+    String::from_utf8_lossy(std::slice::from_raw_parts(ptr, len)).into_owned()
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn set_text(ptr: *const u8, len: usize) {
+    let s = input(ptr, len);
+    with(|e| e.set_text(&s));
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn set_defs(ptr: *const u8, len: usize) {
+    let s = input(ptr, len);
+    with(|e| e.set_defs(Defs::std_with(&s, Box::new(|_| false))));
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn key(ptr: *const u8, len: usize) {
+    let s = input(ptr, len);
+    let k = match s.as_str() {
+        "Backspace" => Key::Backspace,
+        "Delete" => Key::Delete,
+        "ArrowLeft" => Key::Left,
+        "ArrowRight" => Key::Right,
+        "Home" => Key::Home,
+        "End" => Key::End,
+        "Undo" => Key::Undo,
+        _ => {
+            for c in s.chars() {
+                with(|e| e.key(Key::Char(c)));
+            }
+            return;
+        }
+    };
+    with(|e| e.key(k));
+}
+
+#[no_mangle]
+pub extern "C" fn seek(at: usize) {
+    with(|e| e.seek(at));
+}
+
+fn js(s: &str) -> String {
+    let mut o = String::from("\"");
+    for c in s.chars() {
+        match c {
+            '"' => o.push_str("\\\""),
+            '\\' => o.push_str("\\\\"),
+            '\n' => o.push_str("\\n"),
+            c if (c as u32) < 32 => o.push_str(&format!("\\u{:04x}", c as u32)),
+            c => o.push(c),
+        }
+    }
+    o.push('"');
+    o
+}
+
+#[no_mangle]
+pub extern "C" fn state() -> usize {
+    let s = with(|e| {
+        let d = e.defs();
+        let t = &e.text;
+        let r = d.read(t);
+        let diags: Vec<String> = r
+            .diags
+            .iter()
+            .map(|x| {
+                format!(
+                    "{{\"error\":{},\"text\":{},\"at\":{}}}",
+                    x.level == Level::Error,
+                    js(&x.text),
+                    js(&t[x.span.start.min(t.len())..x.span.end.min(t.len())])
+                )
+            })
+            .collect();
+        let lines: Vec<String> = d
+            .diags
+            .iter()
+            .map(|x| js(&format!("line {}: {}", x.line, x.text)))
+            .collect();
+        format!(
+            "{{\"html\":{},\"text\":{},\"canonical\":{},\"pure\":{},\"long\":{},\"pure_long\":{},\"diags\":[{}],\"lines\":[{}],\"objects\":{}}}",
+            js(&e.html()),
+            js(t),
+            js(&d.canonical(t)),
+            js(&d.pure(t)),
+            js(&functor_prim::print(&d.long(t))),
+            js(&functor_prim::print(&d.pure_long(t))),
+            diags.join(","),
+            lines.join(","),
+            d.objects(t).len()
+        )
+    });
+    OUT.with(|o| {
+        let mut o = o.borrow_mut();
+        *o = s.into_bytes();
+        o.len()
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn out_ptr() -> *const u8 {
+    OUT.with(|o| o.borrow().as_ptr())
+}

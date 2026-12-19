@@ -1,0 +1,14 @@
+[package]
+name = "functor-core-edit-wasm"
+description = "WebAssembly entry points for the core editor test page"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+functor-prim = { path = "../prim" }
+functor-defs = { path = "../defs" }
+functor-core-edit = { path = "../edit" }

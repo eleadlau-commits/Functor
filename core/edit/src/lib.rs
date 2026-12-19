@@ -38,6 +38,84 @@ impl Editor {
         }
     }
 
+    pub fn set_defs(&mut self, defs: Defs) {
+        self.defs = defs;
+        self.seek(self.caret);
+    }
+
+    pub fn set_text(&mut self, text: &str) {
+        self.save();
+        self.text = text.to_string();
+        self.sel = None;
+        self.caret = self.text.len();
+    }
+
+    pub fn seek(&mut self, at: usize) {
+        self.sel = None;
+        let stops = self.stops();
+        self.caret = stops
+            .into_iter()
+            .min_by_key(|&k| k.abs_diff(at))
+            .unwrap_or(0);
+    }
+
+    pub fn html(&self) -> String {
+        let t = &self.text;
+        let atoms = self.defs.atoms(t);
+        let mut out = String::new();
+        let mut k = 0;
+        let caret = |out: &mut String, at: usize| {
+            if self.sel.is_none() && at == self.caret {
+                out.push_str("<i class=c></i>");
+            }
+        };
+        while k < t.len() {
+            caret(&mut out, k);
+            if let Some(s) = self.sel {
+                if s.start == k {
+                    out.push_str("<span class=sel>");
+                }
+            }
+            if t[k..].starts_with(SLOT) {
+                out.push_str(&format!("<b class='box empty' data-k={}>", k + 1));
+                caret(&mut out, k + 1);
+                caret(&mut out, k + 2);
+                caret(&mut out, k + 3);
+                out.push_str("</b>");
+                k += 4;
+            } else if let Some(a) = atoms.iter().find(|a| a.start == k) {
+                let w = &t[a.start..a.end];
+                let cls = if w.starts_with('.') { "op" } else { "name" };
+                out.push_str(&format!(
+                    "<span class={cls} data-k={k} data-e={}>{}</span>",
+                    a.end,
+                    esc(w)
+                ));
+                k = a.end;
+            } else {
+                let ch = t[k..].chars().next().unwrap();
+                match ch {
+                    '(' => out.push_str(&format!("<b class=box data-k={}>", k + 1)),
+                    ')' => out.push_str(&format!("<span class=end data-k={k}></span></b>")),
+                    ' ' => out.push_str(&format!("<span class=sp data-k={k}> </span>")),
+                    _ => out.push_str(&format!(
+                        "<span data-k={k} data-e={}>{}</span>",
+                        k + ch.len_utf8(),
+                        esc(&ch.to_string())
+                    )),
+                }
+                k += ch.len_utf8();
+            }
+            if let Some(s) = self.sel {
+                if s.end == k {
+                    out.push_str("</span>");
+                }
+            }
+        }
+        caret(&mut out, t.len());
+        out
+    }
+
     pub fn defs(&self) -> &Defs {
         &self.defs
     }
@@ -361,4 +439,10 @@ fn match_open(t: &str, close: usize) -> Option<usize> {
         }
     }
     None
+}
+
+fn esc(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
 }
