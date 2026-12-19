@@ -5,6 +5,13 @@ import { core, defLines } from "./core.js";
 import { MathField } from "./mathfield.js";
 
 const drawCache = new Map();
+let drawGen = 0;
+
+export function redrawAll(views) {
+  drawCache.clear();
+  drawGen++;
+  for (const v of views) if (v) v.dispatch({ effects: setEdit.of(v.state.field(editField, false) ?? null) });
+}
 
 function drawn(src, display, defs) {
   const k = defs + "\u0000" + display + "\u0000" + src;
@@ -21,10 +28,10 @@ function drawn(src, display, defs) {
 class MathWidget extends WidgetType {
   constructor(src, display, defs, from, to, kind) {
     super();
-    Object.assign(this, { src, display, defs, from, to, kind });
+    Object.assign(this, { src, display, defs, from, to, kind, gen: drawGen });
   }
   eq(o) {
-    return o.src === this.src && o.display === this.display && o.defs === this.defs && o.kind === this.kind;
+    return o.src === this.src && o.display === this.display && o.defs === this.defs && o.kind === this.kind && o.gen === this.gen;
   }
   toDOM() {
     const el = document.createElement("span");

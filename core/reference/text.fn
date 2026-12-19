@@ -6,7 +6,15 @@ A Functor file is a document. Each mark has one meaning and one look.
 
 # The head
 
-The file can start with a head between two `---` lines. It has `title:`, `author:` and `date:`.
+The file can start with a head between two `---` lines.
+
+| Key | Use |
+|:--|:--|
+| `title:`, `author:`, `date:` | The title block. |
+| `style:` | The look: `quiet` (the default), `classic`, `lecture`, `compact` or `board`. |
+| `notes:` | `margin` puts notes beside the line. `end` puts them at the end. `quiet` and `lecture` use the margin by default. |
+| `new_page:` | A number N. Each heading of level N or less starts a new page. |
+| `unnumbered:` | Kinds without numbers, for example `remark, example`. Use `headings` for all headings. |
 
 # Text
 
@@ -21,12 +29,13 @@ The file can start with a head between two `---` lines. It has `title:`, `author
 | `1. item` | A numbered list. |
 | `> words` | A quote. |
 | `---` | A rule. |
+| `===` | A page break. |
 
 An empty line ends a paragraph.
 
 # Maths
 
-Put inline maths between two `$`. Put display maths between two `$$`, on one line or on lines of their own. Each line of a display block is a row. The rows line up at their first relation.
+Put inline maths between two `$`. Long inline maths can break after a relation, an operator or a comma. Put display maths between two `$$`, on one line or on lines of their own. Each line of a display block is a row. The rows line up at their first relation.
 
 # Labels and references
 
@@ -39,6 +48,8 @@ Add a label at the end of a heading, a display or a block: `{#sec:sums}`. Refer 
 | A block | Theorem 1 |
 | A figure | Figure 1 |
 
+Add `-` in the braces to remove the number: `# Preface {-}` or `::: theorem Gauss {- #thm:gauss}`. A reference to it shows its title.
+
 # Blocks
 
 A block starts with `::: kind Title {#label}` and ends with `:::`. The kinds are `theorem`, `lemma`, `corollary`, `proposition`, `definition`, `example`, `remark`, `proof`, `note`, `figure` and `quote`. The first seven share one counter.
@@ -49,7 +60,7 @@ A block starts with `::: kind Title {#label}` and ends with `:::`. The kinds are
 
 # Notes and citations
 
-`^[words]` makes a note at the end of the page. `[@gauss]` cites a source. Give the source on a line of its own: `[gauss]: C. F. Gauss, Disquisitiones Arithmeticae, 1801.`
+`^[words]` makes a note. The `notes:` key puts it in the margin or at the end. `[@gauss]` cites a source. Give the source on a line of its own: `[gauss]: C. F. Gauss, Disquisitiones Arithmeticae, 1801.`
 
 # Figures and tables
 

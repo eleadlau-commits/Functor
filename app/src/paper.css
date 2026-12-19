@@ -30,3 +30,61 @@
 .fn-paper figure img{max-width:100%}
 .fn-paper blockquote{margin:1em 2em;font-style:italic}
 .fn-paper [data-line]{cursor:default}
+.fn-paper{--fn-acc:#3f6f93;--fn-mut:#5c6670;--fn-rule:#8885;--fn-note-col:170px}
+.fn-paper .fn-pagebreak{break-after:page;height:0}
+.fn-paper.fn-has-notes p,.fn-paper.fn-has-notes li,.fn-paper.fn-has-notes blockquote{position:relative}
+.fn-paper .fn-note{color:var(--fn-acc);font-size:.7em;margin-left:1px}
+.fn-paper .fn-side{position:absolute;left:calc(100% + 26px);width:calc(var(--fn-note-col) - 26px);font-size:.74em;line-height:1.38;color:var(--fn-mut);text-align:left;font-style:normal;hyphens:auto;margin-top:.25em}
+.fn-paper .fn-side b{color:var(--fn-acc);font-weight:400;margin-right:.3em}
+.page.fn-has-notes{padding-right:calc(70px + var(--fn-note-col));padding-left:78px}
+.sheet.fn-has-notes{padding-right:calc(64px + var(--fn-note-col));max-width:calc(46em + var(--fn-note-col))}
+.fn-style-lecture .fn-side{left:auto;right:calc(100% + 26px);text-align:right;border-right:1.5px solid var(--fn-acc);padding-right:8px}
+.page.fn-style-lecture.fn-has-notes{padding-left:calc(70px + var(--fn-note-col));padding-right:78px}
+.sheet.fn-style-lecture.fn-has-notes{padding-right:64px;padding-left:calc(64px + var(--fn-note-col))}
+@media(max-width:700px){.sheet .fn-side{position:static;display:block;width:auto;margin:.3em 0 .3em 1.5em;text-align:left;border:0;padding:0}.sheet.fn-has-notes{padding:28px 20px}}
+.fn-style-quiet{line-height:1.5}
+.fn-style-quiet .fn-head{text-align:left;padding-bottom:1em;border-bottom:1px solid var(--fn-rule)}
+.fn-style-quiet .fn-title{font-size:2em}
+.fn-style-quiet h2,.fn-style-quiet h3,.fn-style-quiet h4{font-weight:400}
+.fn-style-quiet h2{font-size:1.36em}
+.fn-style-quiet h3{font-style:italic}
+.fn-style-quiet .fn-num{color:var(--fn-acc);font-variant-numeric:lining-nums tabular-nums}
+.fn-style-quiet .fn-blk:not(.fn-proof,.fn-quote,.fn-note){padding:.1em 0 .1em 1.1em;border-left:2px solid var(--fn-acc)}
+.fn-style-quiet :is(.fn-definition,.fn-example,.fn-remark){border-left-color:var(--fn-rule)!important}
+.fn-style-quiet :is(.fn-theorem,.fn-lemma,.fn-corollary,.fn-proposition){font-style:normal}
+.fn-style-quiet .fn-blk-head{font-weight:400;font-variant:small-caps;letter-spacing:.05em;color:var(--fn-acc)}
+.fn-style-quiet :is(.fn-definition,.fn-example,.fn-remark) .fn-blk-head{color:inherit}
+.fn-style-quiet .fn-proof .fn-blk-head{font-variant:normal;letter-spacing:0;color:var(--fn-mut)}
+.fn-style-quiet .fn-proof > :last-child::after{color:var(--fn-acc)}
+.fn-style-quiet .fn-eqno{color:var(--fn-mut)}
+.fn-style-lecture{line-height:1.5}
+.fn-style-lecture .fn-head{text-align:left}
+.fn-style-lecture .fn-title{font-size:2em}
+.fn-style-lecture h2,.fn-style-lecture h3{font-weight:400}
+.fn-style-lecture h2{padding-top:.5em;border-top:1px solid var(--fn-rule)}
+.fn-style-lecture h2 .fn-num::before{content:"§"}
+.fn-style-lecture .fn-num{color:var(--fn-acc)}
+.fn-style-lecture :is(.fn-theorem,.fn-lemma,.fn-corollary,.fn-proposition){font-style:normal;background:color-mix(in srgb,var(--fn-acc) 9%,transparent);padding:.5em .8em;border-radius:4px}
+.fn-style-lecture :is(.fn-definition,.fn-example,.fn-remark){padding-left:1em;border-left:2px solid var(--fn-rule)}
+.fn-style-lecture .fn-blk-head{color:var(--fn-acc)}
+.fn-style-compact{font-size:calc(var(--doc-size,17px)*.86);line-height:1.4}
+.page.fn-style-compact{padding:64px 70px}
+.fn-style-compact .fn-head{text-align:left;padding-bottom:.6em;border-bottom:1.2px solid currentColor;margin-bottom:1.2em}
+.fn-style-compact .fn-title{font-size:1.6em;font-weight:700}
+.fn-style-compact h2,.fn-style-compact h3,.fn-style-compact h4{font-size:1em;margin:1.1em 0 .3em}
+.fn-style-compact .fn-num{color:var(--fn-acc)}
+.fn-style-compact p{margin:0}
+.fn-style-compact p + p{text-indent:1.2em}
+.fn-style-compact .fn-blk{margin:.7em 0}
+.fn-style-compact .fn-display{margin:.6em 0}
+.fn-style-compact :is(.fn-theorem,.fn-lemma,.fn-corollary,.fn-proposition){font-style:normal;padding-left:.7em;border-left:1.1px solid var(--fn-acc)}
+.fn-style-board{--fn-acc:#f2c14e;--fn-mut:#b9c4be;--fn-rule:#ffffff40;font-size:calc(var(--doc-size,17px)*1.2);line-height:1.45}
+.page.fn-style-board,.sheet.fn-style-board{background:#1f2b27;color:#eef3ee}
+.fn-style-board .fn-head{text-align:left}
+.fn-style-board h2,.fn-style-board h3{font-weight:400;color:var(--fn-acc)}
+.fn-style-board :is(.fn-theorem,.fn-lemma,.fn-corollary,.fn-proposition){font-style:normal;border:1px solid var(--fn-rule);border-radius:6px;padding:.5em .8em}
+.fn-style-board .fn-blk-head{color:var(--fn-acc)}
+.fn-style-board th,.fn-style-board td{border-color:var(--fn-rule)}
+.fn-paper.fn-has-notes .fn-blk{position:relative}
+.fn-paper.fn-has-notes .fn-blk > p:first-of-type,.fn-paper.fn-has-notes .fn-blk-head + p{position:static}
+.fn-style-quiet.fn-has-notes .fn-blk:not(.fn-proof,.fn-quote,.fn-note) .fn-side{left:calc(100% + 26px)}

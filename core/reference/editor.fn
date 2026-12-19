@@ -4,14 +4,20 @@ title: The editor
 
 # Panes
 
-The app has three editors of the same text, and other panes. Choose a pane in its menu, or with View.
+The app has three editors of the same text, and other panes. Choose the panes with View. Drag a pane by its bar: drop it on the middle of a pane to swap them, or on the left or right half to put it there. Each pane has a bar with its own tools. The arrow folds the bar.
 
 | Pane | Shows |
 |:--|:--|
 | Notepad | The text as you type it, with the maths drawn. |
 | Writer | The text with its look: headings, bold, blocks. The marks are hidden. |
 | Short source | The text with line numbers and colours. |
-| Page view | The pages as they print. |
+| Page view | The pages as they print. A bar at the top shows the current section. |
+| Standard package | The std lines. A change counts for all your files on this computer. Reset goes back to the std of Functor. |
+| Reference | This reference. |
+
+The page view, the errors and the compiled source can open in a window of their own with Pop out.
+
+The search bar finds text in the file and runs commands. Start with `>` to see only commands. Ctrl+K and Ctrl+F go to it.
 
 # Maths in the Notepad and the Writer
 
@@ -20,7 +26,7 @@ The app has three editors of the same text, and other panes. Choose a pane in it
 | `$` | Starts inline maths. |
 | Ctrl+M | Makes inline maths. |
 | Ctrl+Shift+M | Makes display maths. |
-| Click on maths | Opens it. |
+| Click on maths | Opens it. The Maths source tool on the bar shows the short source under it. |
 | Escape, Enter or `$` | Closes the maths. |
 
 # Keys in the maths field

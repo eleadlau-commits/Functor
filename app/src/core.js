@@ -43,6 +43,11 @@ export const core = {
   draw: (src, display) => json(pass("draw", src, display ? 1 : 0)),
   words: () => json(w.words()),
   std: () => out(w.std_text()),
+  stdDefault: () => out(w.std_default()),
+  setStd(text) {
+    defsNow = null;
+    return json(pass("set_std", text));
+  },
 };
 
 export function defLines(text) {

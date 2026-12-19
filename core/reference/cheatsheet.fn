@@ -51,4 +51,4 @@ Every form expands to `.alphabet`, `.deform`, `.join`, `.clip`, `.fill`, `.attac
 
 # Documents
 
-`# Heading`, `*italic*`, `**bold**`, `{#label}` and `@label`, `::: theorem Name` ... `:::`, `^[note]`, `[@key]` with `[key]: Source.`, `let n = 3` and `{n}`.
+`# Heading`, `*italic*`, `**bold**`, `{#label}` and `@label`, `::: theorem Name` ... `:::`, `^[note]`, `[@key]` with `[key]: Source.`, `let n = 3` and `{n}`, `===` page break, `{-}` no number, head keys `style: quiet|classic|lecture|compact|board`, `notes: margin|end`, `new_page: 1`, `unnumbered: remark`.

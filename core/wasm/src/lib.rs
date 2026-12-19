@@ -175,11 +175,12 @@ pub unsafe extern "C" fn compile(ptr: *const u8, len: usize) -> usize {
         .map(|h| format!("{{\"level\":{},\"text\":{},\"line\":{}}}", h.level, js(&h.text), h.line))
         .collect();
     put(format!(
-        "{{\"html\":{},\"title\":{},\"diags\":[{}],\"outline\":[{}],\"errors\":{},\"warnings\":{}}}",
+        "{{\"html\":{},\"title\":{},\"diags\":[{}],\"outline\":[{}],\"classes\":{},\"errors\":{},\"warnings\":{}}}",
         js(&p.html),
         p.title.as_deref().map(js).unwrap_or_else(|| "null".into()),
         diags.join(","),
         outline.join(","),
+        js(&p.classes),
         p.errors(),
         p.warnings()
     ))
@@ -220,7 +221,22 @@ pub extern "C" fn words() -> usize {
 
 #[no_mangle]
 pub extern "C" fn std_text() -> usize {
+    put(functor_defs::std_text())
+}
+
+#[no_mangle]
+pub extern "C" fn std_default() -> usize {
     put(functor_defs::STD.to_string())
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn set_std(ptr: *const u8, len: usize) -> usize {
+    let s = input(ptr, len);
+    functor_defs::set_std(if s.is_empty() { None } else { Some(s) });
+    ED.with(|e| *e.borrow_mut() = None);
+    let d = Defs::std_with("", Box::new(functor_core_glyph::is_name));
+    let rows: Vec<String> = d.diags.iter().map(|x| format!("{{\"line\":{},\"text\":{}}}", x.line, js(&x.text))).collect();
+    put(format!("[{}]", rows.join(",")))
 }
 
 fn marks_js(marks: &[functor_core_layout::Mark]) -> String {

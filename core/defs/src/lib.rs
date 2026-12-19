@@ -15,6 +15,20 @@ pub const PRIMITIVE_OPS: &[&str] = &[
 
 pub const STD: &str = include_str!("../../std/math.fn");
 
+static STD_NOW: std::sync::RwLock<Option<String>> = std::sync::RwLock::new(None);
+
+pub fn set_std(text: Option<String>) {
+    *STD_NOW.write().unwrap() = text.filter(|t| t != STD);
+}
+
+pub fn std_text() -> String {
+    STD_NOW.read().unwrap().clone().unwrap_or_else(|| STD.to_string())
+}
+
+pub fn std_changed() -> bool {
+    STD_NOW.read().unwrap().is_some()
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Node {
     Atom(Base, Span),
@@ -95,11 +109,11 @@ pub struct Short {
 
 impl Defs {
     pub fn std() -> Defs {
-        Self::load(STD, Box::new(|_| false))
+        Self::load(&std_text(), Box::new(|_| false))
     }
 
     pub fn std_with(user: &str, glyph_name: Box<dyn Fn(&str) -> bool + Send + Sync>) -> Defs {
-        let mut text = String::from(STD);
+        let mut text = std_text();
         text.push('\n');
         text.push_str(user);
         Self::load(&text, glyph_name)

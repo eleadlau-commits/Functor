@@ -11,6 +11,7 @@ pub const BLOCKS: &[&str] = &[
     "theorem", "lemma", "corollary", "proposition", "definition", "example", "remark", "proof", "note", "figure", "quote",
 ];
 
+pub const STYLES: &[&str] = &["quiet", "classic", "lecture", "compact", "board"];
 const NUMBERED: &[&str] = &["theorem", "lemma", "corollary", "proposition", "definition", "example", "remark"];
 
 #[derive(Clone, Debug, PartialEq)]
@@ -35,6 +36,7 @@ pub struct Paper {
     pub html: String,
     pub diags: Vec<Diag>,
     pub outline: Vec<Heading>,
+    pub classes: String,
 }
 
 impl Paper {
@@ -58,6 +60,7 @@ enum Block {
     Open { kind: String, title: String, label: Option<String>, number: Option<usize>, line: usize },
     Close,
     Rule,
+    PageBreak,
 }
 
 struct Target {
@@ -68,6 +71,7 @@ struct Target {
 struct Drawn {
     boxed: layout::LBox,
     rel_at: Option<f64>,
+    breaks: Vec<f64>,
     diags: Vec<(bool, String)>,
     svg: std::cell::OnceCell<String>,
 }
@@ -122,6 +126,9 @@ struct Ctx {
     bib: HashMap<String, (String, usize)>,
     notes: Vec<String>,
     diags: Vec<Diag>,
+    margin: bool,
+    new_page: usize,
+    unnumbered: Vec<String>,
 }
 
 fn is_name(w: &str) -> bool {
@@ -158,16 +165,33 @@ fn esc(s: &str) -> String {
 }
 
 fn take_label(s: &str) -> (String, Option<String>) {
+    let (t, l, _) = take_attrs(s);
+    (t, l)
+}
+
+fn take_attrs(s: &str) -> (String, Option<String>, bool) {
     let t = s.trim_end();
     if t.ends_with('}') {
-        if let Some(i) = t.rfind("{#") {
-            let l = &t[i + 2..t.len() - 1];
-            if !l.is_empty() && l.chars().all(label_char) {
-                return (t[..i].trim_end().to_string(), Some(l.to_string()));
+        if let Some(i) = t.rfind('{') {
+            let inner = &t[i + 1..t.len() - 1];
+            let mut label = None;
+            let mut plain = false;
+            let mut ok = !inner.trim().is_empty();
+            for w in inner.split_whitespace() {
+                if w == "-" {
+                    plain = true;
+                } else if let Some(l) = w.strip_prefix('#').filter(|l| !l.is_empty() && l.chars().all(label_char)) {
+                    label = Some(l.to_string());
+                } else {
+                    ok = false;
+                }
+            }
+            if ok {
+                return (t[..i].trim_end().to_string(), label, plain);
             }
         }
     }
-    (t.to_string(), None)
+    (t.to_string(), None, false)
 }
 
 fn label_char(c: char) -> bool {
@@ -198,6 +222,11 @@ pub fn compile(src: &str) -> Paper {
     let lines: Vec<&str> = src.lines().collect();
     let mut paper = Paper::default();
     let mut i = 0;
+    let mut style = "quiet".to_string();
+    let mut notes = String::new();
+    let mut new_page = 0;
+    let mut unnumbered = Vec::new();
+    let mut front_diags = Vec::new();
     if lines.first().map(|l| l.trim()) == Some("---") {
         i = 1;
         while i < lines.len() && lines[i].trim() != "---" {
@@ -207,7 +236,24 @@ pub fn compile(src: &str) -> Paper {
                     "title" => paper.title = Some(v),
                     "author" => paper.author = Some(v),
                     "date" => paper.date = Some(v),
-                    _ => {}
+                    "style" if STYLES.contains(&v.as_str()) => style = v,
+                    "style" => front_diags.push(Diag { line: i + 1, error: true, text: format!("`{v}` is not a style. Use one of: {}.", STYLES.join(", ")) }),
+                    "notes" if v == "margin" || v == "end" => notes = v,
+                    "notes" => front_diags.push(Diag { line: i + 1, error: true, text: "Write `notes: margin` or `notes: end`.".into() }),
+                    "new_page" => match v.parse::<usize>() {
+                        Ok(n) if n <= 6 => new_page = n,
+                        _ => front_diags.push(Diag { line: i + 1, error: true, text: "Write `new_page: N`, where N is a heading level from 1 to 6, or 0 for none.".into() }),
+                    },
+                    "unnumbered" => {
+                        for k in v.split(',').map(|k| k.trim()).filter(|k| !k.is_empty()) {
+                            if NUMBERED.contains(&k) || k == "figure" || k == "headings" {
+                                unnumbered.push(k.to_string());
+                            } else {
+                                front_diags.push(Diag { line: i + 1, error: true, text: format!("`{k}` has no numbers. Use: headings, figure, {}.", NUMBERED.join(", ")) });
+                            }
+                        }
+                    }
+                    _ => front_diags.push(Diag { line: i + 1, error: false, text: format!("`{}` is not a front matter key. It is not used.", k.trim()) }),
                 }
             }
             i += 1;
@@ -219,7 +265,7 @@ pub fn compile(src: &str) -> Paper {
     let mut def_lines = Vec::new();
     let mut lets = HashMap::new();
     let mut bib = HashMap::new();
-    let mut diags = Vec::new();
+    let mut diags = front_diags;
     let mut seen_text = false;
     let mut in_display = false;
     for (n, l) in lines.iter().enumerate().skip(body_start) {
@@ -260,9 +306,9 @@ pub fn compile(src: &str) -> Paper {
             seen_text = true;
         }
     }
-    memo_start(&def_text);
+    memo_start(&(if functor_defs::std_changed() { functor_defs::std_text() } else { String::new() } + "\u{0}" + &def_text));
     let defs = Defs::std_with(&def_text, Box::new(is_name));
-    let offset = (functor_defs::STD.to_string() + "\n").lines().count();
+    let offset = (functor_defs::std_text() + "\n").lines().count();
     for d in &defs.diags {
         let line = d
             .line
@@ -271,7 +317,8 @@ pub fn compile(src: &str) -> Paper {
             .unwrap_or(0);
         diags.push(Diag { line, error: true, text: d.text.clone() });
     }
-    let mut cx = Ctx { defs, lets, labels: HashMap::new(), cites: Vec::new(), bib, notes: Vec::new(), diags };
+    let margin = if notes.is_empty() { style == "quiet" || style == "lecture" } else { notes == "margin" };
+    let mut cx = Ctx { defs, lets, labels: HashMap::new(), cites: Vec::new(), bib, notes: Vec::new(), diags, margin, new_page, unnumbered };
     let blocks = cx.blocks(&lines, body_start, &mut paper.outline);
     let mut html = String::new();
     if paper.title.is_some() || paper.author.is_some() {
@@ -288,7 +335,8 @@ pub fn compile(src: &str) -> Paper {
     for b in &blocks {
         cx.render(b, &mut html);
     }
-    if !cx.notes.is_empty() {
+    paper.classes = format!("fn-style-{style}{}", if margin && !cx.notes.is_empty() { " fn-has-notes" } else { "" });
+    if !cx.notes.is_empty() && !cx.margin {
         html.push_str("<section class=\"fn-notes\"><ol>");
         for (k, n) in cx.notes.iter().enumerate() {
             html.push_str(&format!("<li id=\"fn-note-{}\">{}</li>", k + 1, n));
@@ -328,14 +376,23 @@ impl Ctx {
                 continue;
             }
             if let Some(level) = heading_level(t) {
-                let (text, label) = take_label(&t[level + 1..]);
-                sec[level - 1] += 1;
-                for s in sec.iter_mut().skip(level) {
-                    *s = 0;
-                }
-                let number = sec[..level].iter().map(|n| n.to_string()).collect::<Vec<_>>().join(".");
+                let (text, label, plain) = take_attrs(&t[level + 1..]);
+                let plain = plain || self.unnumbered.iter().any(|k| k == "headings");
+                let number = if plain {
+                    String::new()
+                } else {
+                    sec[level - 1] += 1;
+                    for s in sec.iter_mut().skip(level) {
+                        *s = 0;
+                    }
+                    sec[..level].iter().map(|n| n.to_string()).collect::<Vec<_>>().join(".")
+                };
                 if let Some(l) = &label {
-                    self.label(l, format!("Section {number}"), format!("sec-{l}"), line);
+                    let shown = if plain { format!("“{}”", text) } else { format!("Section {number}") };
+                    self.label(l, shown, format!("sec-{l}"), line);
+                }
+                if level <= self.new_page && !out.is_empty() && !matches!(out.last(), Some(Block::PageBreak)) {
+                    out.push(Block::PageBreak);
                 }
                 outline.push(Heading { level, text: text.clone(), line });
                 out.push(Block::Heading { level, number, text, label, line });
@@ -344,6 +401,11 @@ impl Ctx {
             }
             if t == "---" {
                 out.push(Block::Rule);
+                i += 1;
+                continue;
+            }
+            if t == "===" {
+                out.push(Block::PageBreak);
                 i += 1;
                 continue;
             }
@@ -358,7 +420,7 @@ impl Ctx {
                     i += 1;
                     continue;
                 }
-                let (head, label) = take_label(rest);
+                let (head, label, plain) = take_attrs(rest);
                 let (kind, title) = match head.split_once(' ') {
                     Some((k, t)) => (k.to_string(), t.trim().to_string()),
                     None => (head.clone(), String::new()),
@@ -370,7 +432,10 @@ impl Ctx {
                         text: format!("`{kind}` is not a block. Use one of: {}.", BLOCKS.join(", ")),
                     });
                 }
-                let number = if NUMBERED.contains(&kind.as_str()) {
+                let plain = plain || self.unnumbered.contains(&kind);
+                let number = if plain {
+                    None
+                } else if NUMBERED.contains(&kind.as_str()) {
                     thm += 1;
                     Some(thm)
                 } else if kind == "figure" {
@@ -379,8 +444,13 @@ impl Ctx {
                 } else {
                     None
                 };
-                if let (Some(l), Some(n)) = (&label, number) {
-                    self.label(l, format!("{} {n}", capital(&kind)), format!("blk-{l}"), line);
+                if let Some(l) = &label {
+                    let shown = match number {
+                        Some(n) => format!("{} {n}", capital(&kind)),
+                        None if !title.is_empty() => title.clone(),
+                        None => capital(&kind),
+                    };
+                    self.label(l, shown, format!("blk-{l}"), line);
                 }
                 open.push(line);
                 out.push(Block::Open { kind, title, label, number, line });
@@ -498,6 +568,7 @@ impl Ctx {
                     || skip(u)
                     || heading_level(u).is_some()
                     || u.starts_with(":::")
+                    || u == "==="
                     || u.starts_with("$$")
                     || (u.starts_with('|') && text.is_empty())
                     || (list_marker(u).is_some() && text.is_empty())
@@ -541,7 +612,7 @@ impl Ctx {
             let long = self.defs.expand(&short);
             let out = layout::layout(&long, display);
             diags.extend(out.errors.into_iter().map(|e| (true, e)));
-            let d = Rc::new(Drawn { boxed: out.boxed, rel_at: out.rel_at, diags, svg: Default::default() });
+            let d = Rc::new(Drawn { boxed: out.boxed, rel_at: out.rel_at, breaks: out.breaks, diags, svg: Default::default() });
             memo_put(key, d.clone());
             d
         });
@@ -558,7 +629,13 @@ impl Ctx {
 
     fn math_html(&mut self, src: &str, display: bool, line: usize) -> String {
         let d = self.drawn(src, display, line);
-        let svg = d.svg.get_or_init(|| layout::render(&d.boxed, display));
+        let svg = d.svg.get_or_init(|| {
+            if !display && !d.breaks.is_empty() && d.boxed.w > 4000.0 {
+                layout::render_pieces(&d.boxed, &d.breaks).join("<wbr>")
+            } else {
+                layout::render(&d.boxed, display)
+            }
+        });
         format!(
             "<span class=\"fn-m\" data-src=\"{}\" data-line=\"{line}\">{}</span>",
             esc(src),
@@ -615,7 +692,11 @@ impl Ctx {
                     let body = self.inline(&note, line);
                     self.notes.push(body);
                     let k = self.notes.len();
-                    out.push_str(&format!("<sup class=\"fn-note\"><a href=\"#fn-note-{k}\">{k}</a></sup>"));
+                    if self.margin {
+                        out.push_str(&format!("<sup class=\"fn-note\">{k}</sup><span class=\"fn-side\" id=\"fn-note-{k}\"><b>{k}</b> {}</span>", self.notes[k - 1]));
+                    } else {
+                        out.push_str(&format!("<sup class=\"fn-note\"><a href=\"#fn-note-{k}\">{k}</a></sup>"));
+                    }
                     i = end + 1;
                     continue;
                 }
@@ -725,9 +806,8 @@ impl Ctx {
                 let id = label.as_ref().map(|l| format!(" id=\"sec-{l}\"")).unwrap_or_default();
                 let t = self.inline(text, *line);
                 let h = (*level + 1).min(6);
-                html.push_str(&format!(
-                    "<h{h}{id} data-line=\"{line}\"><span class=\"fn-num\">{number}</span> {t}</h{h}>"
-                ));
+                let num = if number.is_empty() { String::new() } else { format!("<span class=\"fn-num\">{number}</span> ") };
+                html.push_str(&format!("<h{h}{id} data-line=\"{line}\">{num}{t}</h{h}>"));
             }
             Block::Para { text, line } => {
                 let t = self.inline(text, *line);
@@ -801,6 +881,7 @@ impl Ctx {
             }
             Block::Close => html.push_str("</div>"),
             Block::Rule => html.push_str("<hr>"),
+            Block::PageBreak => html.push_str("<div class=\"fn-pagebreak\"></div>"),
         }
     }
 }

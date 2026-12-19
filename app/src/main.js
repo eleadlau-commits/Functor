@@ -1,7 +1,7 @@
 import { EditorState, Annotation } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { load, core, defLines } from "./core.js";
-import { newNotepad } from "./notepad.js";
+import { newNotepad, redrawAll } from "./notepad.js";
 import { newSource } from "./source.js";
 import { MathField } from "./mathfield.js";
 import { SAMPLE } from "./sample.js";
@@ -37,7 +37,27 @@ const PANELS = {
   search: { name: "Search" },
   spelling: { name: "Spelling" },
   reference: { name: "Reference" },
+  stdedit: { name: "Standard package" },
 };
+
+const POP = ["page", "problems", "std"];
+const POPPED = new URLSearchParams(location.search).get("pop");
+const chan = "BroadcastChannel" in window ? new BroadcastChannel("functor-app") : null;
+
+function popOut(kind) {
+  const u = new URL(location.href);
+  u.search = "?pop=" + kind;
+  const w = window.open(u.href, "functor-" + kind, "popup,width=820,height=900");
+  if (!w) return alertBox("The browser stopped the new window. Allow pop-ups for this page and try again.");
+  const i = app.panes.findIndex(p => p.panel === kind);
+  if (i >= 0 && app.panes.length > 1) closePane(i);
+}
+
+function sendPaper() {
+  if (!chan || POPPED || !app.paper) return;
+  const t = tab();
+  chan.postMessage({ paper: app.paper, std: core.std(), defs: t ? defLines(t.text) : "", name: t ? t.name : "" });
+}
 
 const ICON = {
   fold: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 10 4-4 4 4"/></svg>',
@@ -175,6 +195,7 @@ function compileNow() {
   renderStatus();
   for (const p of app.panes) refreshPanel(p.panel);
   if (app.search.q) runSearch(app.search.q, false);
+  sendPaper();
 }
 
 function renderTabs() {
@@ -200,8 +221,12 @@ function paneTools(kind) {
   const src = app.bars["src-" + kind];
   if (kind === "notepad" || kind === "writer")
     return `<button class="chip" data-tool="src" data-k="${kind}" aria-pressed="${!!src}" title="Show the short source under the maths you edit">Maths source</button><select class="chip" data-tool="lang" aria-label="Spelling language"><option value="en-GB"${app.settings.lang === "en-GB" ? " selected" : ""}>English (UK)</option><option value="en-US"${app.settings.lang === "en-US" ? " selected" : ""}>English (US)</option></select>`;
-  if (kind === "page") return `<button class="chip" data-tool="pdf" title="Print or save as PDF">Print</button>`;
+  const pop = POP.includes(kind) && !POPPED ? `<button class="chip" data-tool="pop" data-k="${kind}" title="Open this panel in its own window">Pop out</button>` : "";
+  if (kind === "page") return `<button class="chip" data-tool="pdf" title="Print or save as PDF">Print</button>${pop}`;
+  if (kind === "problems") return pop;
+  if (kind === "stdedit") return `<span class="chip-note" id="std-state">${store.get("std", null) ? "Changed" : "Default"}</span><button class="chip" data-tool="std-reset" title="Go back to the standard package that comes with Functor">Reset</button>`;
   if (kind === "reference") return `<button class="chip" data-tool="ref-tab" title="Open the reference in a new browser tab">Open in a tab</button>`;
+  if (kind === "std") return pop;
   return "";
 }
 
@@ -238,7 +263,7 @@ function renderPanes() {
     }
     mountPanel(p.panel, sec.querySelector(".pane-body"));
   });
-  store.set("panes", app.panes);
+  if (!POPPED) store.set("panes", app.panes);
   renderViewBar();
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
     for (const sec of main.querySelectorAll(".pane")) {
@@ -250,6 +275,28 @@ function renderPanes() {
       } else sec.animate([{ opacity: 0, transform: "scale(.98)" }, { opacity: 1, transform: "none" }], { duration: 200, easing: "ease-out" });
     }
   }
+}
+
+function mountStd(el) {
+  el.innerHTML = `<div class="stde"><p class="hint">Every file loads these lines first. A change counts for all your files on this computer. A sym or type line in a file wins over a line here.</p><div id="std-diags"></div><div class="stde-ed"></div></div>`;
+  app.views.stdedit = newSource(el.querySelector(".stde-ed"), core.std(), () => {
+    clearTimeout(mountStd.t);
+    mountStd.t = setTimeout(applyStd, 350);
+  });
+}
+
+function applyStd(text = app.views.stdedit ? app.views.stdedit.state.doc.toString() : null, quiet = false) {
+  if (text === null) return;
+  const same = text === core.stdDefault();
+  const diags = core.setStd(same ? "" : text);
+  store.set("std", same ? null : text);
+  const st = document.getElementById("std-state");
+  if (st) st.textContent = same ? "Default" : "Changed";
+  const box = document.getElementById("std-diags");
+  if (box) box.innerHTML = diags.length ? `<ul class="probs">${diags.map(d => `<li><span class="e">Line ${d.line}: ${esc(d.text)}</span></li>`).join("")}</ul>` : "";
+  if (quiet) return;
+  redrawAll([app.views.notepad, app.views.writer]);
+  compileNow();
 }
 
 function closePane(i) {
@@ -267,6 +314,7 @@ function mountPanel(kind, el) {
     const st = t.st && t.st[kind];
     if (st && st.doc.toString() === t.text) app.views[kind].setState(st);
   } else if (kind === "symbols") mountSymbols(el);
+  else if (kind === "stdedit") mountStd(el);
   else if (kind === "reference") el.innerHTML = `<iframe class="ref-frame" src="reference.html" title="Functor reference"></iframe>`;
   refreshPanel(kind);
 }
@@ -300,16 +348,21 @@ function refreshPanel(kind) {
 
 const PAGE = { w: 794, h: 1123, pad: 94 };
 
-function paginate(el, html) {
+function paginate(el, html, cls = (app.paper && app.paper.classes) || "") {
   const top = el.scrollTop;
-  el.innerHTML = `<div class="pages"><div class="page measure fn-paper">${html}</div></div>`;
-  const wrap = el.firstChild;
+  el.innerHTML = `<div class="here" hidden></div><div class="pages"><div class="page measure fn-paper ${cls}">${html}</div></div>`;
+  const wrap = el.querySelector(".pages");
   const m = wrap.firstChild;
   const room = PAGE.h - 2 * PAGE.pad;
   const kids = [...m.children];
   const pages = [[]];
   let used = 0;
   for (const k of kids) {
+    if (k.classList.contains("fn-pagebreak")) {
+      if (pages[pages.length - 1].length) pages.push([]);
+      used = 0;
+      continue;
+    }
     const r = k.getBoundingClientRect();
     const cs = getComputedStyle(k);
     const h = r.height + parseFloat(cs.marginTop) + parseFloat(cs.marginBottom);
@@ -331,7 +384,7 @@ function paginate(el, html) {
   wrap.innerHTML = "";
   pages.forEach((list, i) => {
     const pg = document.createElement("div");
-    pg.className = "page fn-paper";
+    pg.className = "page fn-paper " + cls;
     for (const k of list) pg.append(k);
     const n = document.createElement("div");
     n.className = "page-no";
@@ -339,8 +392,43 @@ function paginate(el, html) {
     pg.append(n);
     wrap.append(pg);
   });
+  stackNotes(wrap);
   fitPages(el);
   el.scrollTop = top;
+  if (el.id === "pb-page") {
+    el.onscroll = () => here(el);
+    here(el);
+  }
+}
+
+function here(el) {
+  const bar = el.querySelector(".here");
+  if (!bar) return;
+  const top = el.getBoundingClientRect().top + 44;
+  const hs = [...el.querySelectorAll(".page :is(h2,h3,h4,h5,h6)")];
+  const chain = [];
+  for (const h of hs) {
+    if (h.getBoundingClientRect().top > top) break;
+    const lv = +h.tagName[1];
+    while (chain.length && +chain[chain.length - 1].tagName[1] >= lv) chain.pop();
+    chain.push(h);
+  }
+  bar.hidden = !chain.length;
+  bar.innerHTML = chain.map((h, i) => `<button data-here="${hs.indexOf(h)}">${esc(h.textContent.trim())}</button>`).join('<span class="sep">›</span>');
+}
+
+function stackNotes(wrap) {
+  for (const pg of wrap.querySelectorAll(".page")) {
+    let low = -Infinity;
+    for (const n of pg.querySelectorAll(".fn-side")) {
+      const r = n.getBoundingClientRect();
+      if (r.top < low + 6) {
+        const dy = low + 6 - r.top;
+        n.style.transform = `translateY(${dy}px)`;
+        low = r.bottom + dy;
+      } else low = r.bottom;
+    }
+  }
 }
 
 function fitPages(el) {
@@ -586,6 +674,7 @@ const KEEP = [
   ["Print", () => printPage()],
   ["Keyboard keys", () => openDialog("dlg-help")],
   ["Reference", () => ensurePanel("reference")],
+  ["Edit the standard package", () => ensurePanel("stdedit")],
   ["Export PDF", () => printPage()],
   ["Load the sample file", () => newTab("Sample.fn", SAMPLE)],
 ];
@@ -709,7 +798,7 @@ function pageHtml(opts = {}) {
   const css = [...document.querySelectorAll("style")].map(s => s.textContent).join("\n");
   const t = tab();
   return `<!DOCTYPE html><html lang="${app.settings.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(app.paper.title || t.name)}</title><style>${css}
-@page{size:${opts.size || "A4"};margin:${opts.margin || "2.5cm"}}body{background:#fff;color:#111}</style></head><body class="export"><article class="sheet fn-paper">${app.paper.html}</article></body></html>`;
+@page{size:${opts.size || "A4"};margin:${opts.margin || "2.5cm"}}body{background:#fff;color:#111}</style></head><body class="export"><article class="sheet fn-paper ${app.paper.classes || ""}">${app.paper.html}</article></body></html>`;
 }
 
 function printPage() {
@@ -780,6 +869,18 @@ function bind() {
       return;
     }
     if (el.dataset.tool === "pdf" || el.id === "pdf") return printPage();
+    if (el.dataset.tool === "std-reset") {
+      const d = core.stdDefault();
+      if (app.views.stdedit) app.views.stdedit.dispatch({ changes: { from: 0, to: app.views.stdedit.state.doc.length, insert: d } });
+      return applyStd(d);
+    }
+    if (el.dataset.here !== undefined) {
+      const h = document.querySelectorAll("#pb-page .page :is(h2,h3,h4,h5,h6)")[+el.dataset.here];
+      const sc = document.getElementById("pb-page");
+      if (h && sc) sc.scrollBy({ top: h.getBoundingClientRect().top - sc.getBoundingClientRect().top - 40, behavior: "smooth" });
+      return;
+    }
+    if (el.dataset.tool === "pop") return popOut(el.dataset.k);
     if (el.dataset.tool === "ref-tab") return window.open("reference.html", "_blank", "noopener");
     if (el.dataset.hit !== undefined) {
       app.search.at = +el.dataset.hit;
@@ -808,6 +909,7 @@ function bind() {
     }
     if (el.dataset.line !== undefined && (el.tagName === "BUTTON" || el.closest(".page"))) {
       const at = el.dataset.at;
+      if (POPPED) return chan && chan.postMessage({ jump: +el.dataset.line, at: at !== undefined ? [+at, +at + +el.dataset.len] : null });
       return jumpLine(+el.dataset.line, at !== undefined ? [+at, +at + +el.dataset.len] : null);
     }
     const id = el.id;
@@ -832,6 +934,7 @@ function bind() {
       if (m === "settings") openDialog("dlg-settings");
       if (m === "help") openDialog("dlg-help");
       if (m === "reference") ensurePanel("reference");
+      if (m === "stdedit") ensurePanel("stdedit");
       if (m === "x-fn") doExport("fn");
       if (m === "x-html") doExport("html");
       if (m === "x-opts") openDialog("dlg-export");
@@ -1043,7 +1146,34 @@ function renderHelp() {
   $("#help-keys").innerHTML = KEYS.map(([k, v]) => `<tr><td><kbd>${esc(k)}</kbd></td><td>${esc(v)}</td></tr>`).join("");
 }
 
+async function startPopped() {
+  document.body.classList.add("popped");
+  setTheme(app.settings.theme);
+  setSize(app.settings.size);
+  bind();
+  app.panes = [{ panel: POPPED, w: 1 }];
+  document.title = PANELS[POPPED] ? PANELS[POPPED].name + " · Functor" : "Functor";
+  await load(new URL("core.wasm", document.baseURI).href);
+  app.tabs.push({ id: ++tabSeq, name: "", text: "", saved: "", handle: null });
+  app.cur = tabSeq;
+  renderPanes();
+  $("#st-left").textContent = "Waiting for the main window…";
+  if (!chan) return;
+  chan.onmessage = e => {
+    const m = e.data;
+    if (!m.paper) return;
+    if (m.std !== core.std()) core.setStd(m.std === core.stdDefault() ? "" : m.std);
+    tab().text = m.defs;
+    tab().name = m.name;
+    app.paper = m.paper;
+    $("#st-left").textContent = m.name;
+    for (const p of app.panes) refreshPanel(p.panel);
+  };
+  chan.postMessage({ hello: true });
+}
+
 async function start() {
+  if (POPPED && PANELS[POPPED]) return startPopped();
   setTheme(app.settings.theme);
   setLang(app.settings.lang);
   setSize(app.settings.size);
@@ -1051,6 +1181,8 @@ async function start() {
   bind();
   $("#st-left").textContent = "Loading the Functor core…";
   await load(new URL("core.wasm", document.baseURI).href);
+  const myStd = store.get("std", null);
+  if (myStd) applyStd(myStd, true);
   const saved = store.get("tabs", null);
   if (saved && saved.length) {
     for (const s of saved) {
@@ -1066,6 +1198,12 @@ async function start() {
   renderTabs();
   renderPanes();
   compileNow();
+  if (chan)
+    chan.onmessage = e => {
+      const m = e.data;
+      if (m.hello) sendPaper();
+      if (m.jump) jumpLine(m.jump, m.at);
+    };
 }
 
 start();

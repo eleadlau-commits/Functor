@@ -172,6 +172,7 @@ pub struct Out {
     pub boxed: LBox,
     pub errors: Vec<String>,
     pub rel_at: Option<f64>,
+    pub breaks: Vec<f64>,
 }
 
 struct Cx {
@@ -180,6 +181,7 @@ struct Cx {
     cells: Vec<Cell>,
     top: bool,
     rel_at: Option<f64>,
+    breaks: Vec<f64>,
 }
 
 #[derive(Clone)]
@@ -203,12 +205,13 @@ struct Arrow {
 }
 
 pub fn layout(row: &Row, display: bool) -> Out {
-    let mut cx = Cx { errors: Vec::new(), fit: None, cells: Vec::new(), top: true, rel_at: None };
+    let mut cx = Cx { errors: Vec::new(), fit: None, cells: Vec::new(), top: true, rel_at: None, breaks: Vec::new() };
     let boxed = cx.row(row, St::new(display));
     Out {
         boxed,
         errors: cx.errors,
         rel_at: cx.rel_at,
+        breaks: cx.breaks,
     }
 }
 
@@ -269,6 +272,9 @@ impl Cx {
                 out.w += space(p, it.left, st);
             }
             let x = out.w;
+            if top && matches!(prev, Some(Class::Bin | Class::Rel | Class::Punct)) && it.left != Class::Punct {
+                self.breaks.push(x);
+            }
             if top && self.rel_at.is_none() && it.left == Class::Rel {
                 self.rel_at = Some(x);
             }
@@ -1268,6 +1274,23 @@ fn ink(g: &Rc<Glyph>) -> (f64, f64, f64, f64) {
 thread_local! {
     static INK: std::cell::RefCell<std::collections::HashMap<usize, (Rc<Glyph>, (f64, f64, f64, f64))>> = Default::default();
     static GLYPH_SVG: std::cell::RefCell<std::collections::HashMap<usize, (Rc<Glyph>, String)>> = Default::default();
+}
+
+pub fn render_pieces(b: &LBox, cuts: &[f64]) -> Vec<String> {
+    let mut edges = vec![0.0];
+    edges.extend(cuts.iter().copied().filter(|&c| c > 0.0 && c < b.w));
+    edges.push(b.w);
+    let mut parts: Vec<LBox> = edges
+        .windows(2)
+        .map(|e| LBox { w: e[1] - e[0], h: b.h, d: b.d, items: Vec::new(), marks: Vec::new() })
+        .collect();
+    for (a, d) in &b.items {
+        let x = a.0[4];
+        let k = edges[1..edges.len() - 1].iter().filter(|&&c| x >= c - 1.0).count();
+        let t = Affine::translate(-edges[k], 0.0);
+        parts[k].items.push((a.then(t), d.clone()));
+    }
+    parts.iter().map(|p| render(p, false)).collect()
 }
 
 pub fn render(b: &LBox, display: bool) -> String {
