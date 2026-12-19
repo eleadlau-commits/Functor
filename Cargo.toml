@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/functor-symbols", "crates/functor-math", "crates/functor-paper", "crates/functor-wasm", "crates/functor-cli", "crates/functor-stress", "core/prim", "core/glyph", "core/defs", "core/edit", "core/edit-wasm", "core/layout"]
+members = ["crates/functor-symbols", "crates/functor-math", "crates/functor-paper", "crates/functor-wasm", "crates/functor-cli", "crates/functor-stress", "core/prim", "core/glyph", "core/defs", "core/edit", "core/edit-wasm", "core/layout", "core/paper"]
 
 [workspace.package]
 version = "0.1.15"

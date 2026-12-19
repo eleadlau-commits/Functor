@@ -74,6 +74,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "functor-core-paper"
+version = "0.1.15"
+dependencies = [
+ "functor-core-glyph",
+ "functor-core-layout",
+ "functor-defs",
+ "functor-prim",
+]
+
+[[package]]
 name = "functor-defs"
 version = "0.1.15"
 dependencies = [

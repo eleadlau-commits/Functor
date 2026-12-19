@@ -171,12 +171,15 @@ fn space(a: Class, b: Class, st: St) -> f64 {
 pub struct Out {
     pub boxed: LBox,
     pub errors: Vec<String>,
+    pub rel_at: Option<f64>,
 }
 
 struct Cx {
     errors: Vec<String>,
     fit: Option<(f64, bool, f64)>,
     cells: Vec<Cell>,
+    top: bool,
+    rel_at: Option<f64>,
 }
 
 #[derive(Clone)]
@@ -200,11 +203,12 @@ struct Arrow {
 }
 
 pub fn layout(row: &Row, display: bool) -> Out {
-    let mut cx = Cx { errors: Vec::new(), fit: None, cells: Vec::new() };
+    let mut cx = Cx { errors: Vec::new(), fit: None, cells: Vec::new(), top: true, rel_at: None };
     let boxed = cx.row(row, St::new(display));
     Out {
         boxed,
         errors: cx.errors,
+        rel_at: cx.rel_at,
     }
 }
 
@@ -221,6 +225,7 @@ struct Item {
 
 impl Cx {
     fn row(&mut self, row: &Row, st: St) -> LBox {
+        let top = std::mem::replace(&mut self.top, false);
         let mut items: Vec<Item> = Vec::new();
         for u in &row.units {
             let mut it = self.unit(u, st);
@@ -253,6 +258,9 @@ impl Cx {
                 out.w += space(p, it.left, st);
             }
             let x = out.w;
+            if top && self.rel_at.is_none() && it.left == Class::Rel {
+                self.rel_at = Some(x);
+            }
             out.h = out.h.max(it.b.h);
             out.d = out.d.max(it.b.d);
             out.w += it.b.w;
@@ -1199,6 +1207,37 @@ fn f(x: f64) -> String {
     } else {
         format!("{v}")
     }
+}
+
+pub fn stack(rows: Vec<(LBox, Option<f64>)>) -> LBox {
+    let gap = 450.0;
+    let anchor = rows.iter().filter_map(|r| r.1).fold(0.0f64, f64::max);
+    let lefts: Vec<f64> = rows.iter().map(|(_, r)| match r { Some(x) => anchor - x, None => 0.0 }).collect();
+    let aligned = rows.iter().any(|r| r.1.is_some()) && rows.len() > 1;
+    let width = rows
+        .iter()
+        .zip(&lefts)
+        .map(|((b, _), l)| if aligned { l + b.w } else { b.w })
+        .fold(0.0f64, f64::max);
+    let mut out = LBox::default();
+    let mut y = 0.0;
+    let n = rows.len();
+    for (i, ((b, r), l)) in rows.into_iter().zip(lefts).enumerate() {
+        if i > 0 {
+            y -= b.h + gap;
+        } else {
+            out.h = b.h;
+        }
+        let x = if aligned && r.is_some() { l } else { (width - b.w) / 2.0 };
+        let bd = b.d;
+        out.place(b, x, y);
+        if i + 1 == n {
+            out.d = -y + bd;
+        }
+        y -= bd;
+    }
+    out.w = width;
+    out
 }
 
 pub fn render(b: &LBox, display: bool) -> String {

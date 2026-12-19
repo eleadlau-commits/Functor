@@ -1,0 +1,12 @@
+[package]
+name = "functor-core-paper"
+description = "Documents on the new core: Markdown text with one-to-one marks, maths, labels, blocks"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+functor-prim = { path = "../prim" }
+functor-defs = { path = "../defs" }
+functor-core-glyph = { path = "../glyph" }
+functor-core-layout = { path = "../layout" }
